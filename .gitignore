@@ -5,6 +5,10 @@
 !.env.example
 *.log
 
+# Python (spec tooling)
+__pycache__/
+*.pyc
+
 # Editors / OS
 .idea/
 .vscode/

@@ -1,0 +1,89 @@
+# 9. Android
+
+Android is the first platform. The app is one Flutter application plus a Kotlin plugin in the same repository for everything that must work while the Flutter engine is not running. Exact versions are in [chapter 15](15-pins.md).
+
+## 9.1 Shape of the app
+
+**AND-001** · M1 · android — Application id `app.nagdone`. Minimum Android version: API 31 (Android 12). Target and compile versions as pinned in chapter 15. One activity. The native code is an in-repository Flutter plugin package, `packages/nagdone_native`, so that it is registered on every Flutter engine the app creates, including the headless one (REM-011). It is the only place that touches `AlarmManager`, notifications, receivers, the widget, the tile, Bluetooth events, the backup folder and the native store.
+- Accept: `aapt dump badging` of the release package reports the application id and SDK versions above; a headless engine started by the worker can call `readInbox()` (part of the SPK-002 spike).
+- iPhone: bundle id `app.nagdone`; minimum iOS 17, with the `alarm` level's full behaviour from iOS 26 (IOS-001). The same plugin package carries the Swift side. [Speculative: the minimum iOS version is a design choice, confirmed in Phase 2]
+- Why API 31: the exact-alarm permission, the ban on notification trampolines and the Bluetooth runtime permission all start at 31; supporting older versions would double the test matrix for a first release with one user. Flutter itself would allow API 24. [Speculative: design choice, logged for review in the plan's decisions log]
+- Why a plugin package: plugins are registered automatically on each engine, while channel code placed in the activity is not available to a headless engine. [Unverified: from recall of Flutter's plugin registration; SPK-002 confirms]
+
+**AND-002** · M1 · android — Declared permissions and nothing else: `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE`, `WAKE_LOCK`; from M2 `USE_FULL_SCREEN_INTENT`; from M4 `BLUETOOTH_CONNECT`; from M5 `READ_CALENDAR`. `INTERNET` is absent in Phase 1 (PRD-001). `android:allowBackup` is `false` and data-extraction rules exclude everything, because the user's data is protected by the app's own export (SAF-001).
+- Accept: a CI step compares the merged release manifest's permission list with this list and fails on any difference.
+- iPhone: usage descriptions for notifications, calendars and alarms only; no location, no Bluetooth entitlement. [Inferred: follows from the mechanisms chosen in chapters 3, 6 and 7]
+
+**AND-003** · M1 · android — Layers. `domain` (pure Dart: entities, rules, parser, planner, insight formulas; no Flutter, no database imports), `data` (drift database, repositories, export), `platform` (one Dart interface per system capability: scheduler, native store, widget, Moments, backup folder, calendar; with the channel implementation and a fake for tests), `ui` (Flutter widgets and state). `ui` depends on `domain` and on repository interfaces; `domain` depends on nothing.
+- Accept: an import-rule lint fails the build when `domain` imports Flutter, drift or `platform`, or when `ui` imports drift.
+- iPhone: same layers; only the native side of `platform` differs. [Inferred: design]
+
+**AND-004** · M1 · android — State management uses Riverpod with code generation; navigation uses `go_router`. Database queries exposed to the UI are streams, so lists update when data changes.
+- Accept: completing a task in one screen updates an open list in another tab with no manual refresh call in UI code.
+- iPhone: identical; both packages list Android and iOS as supported. [Verified: https://pub.dev/packages/flutter_riverpod and https://pub.dev/packages/go_router, fetched 2026-11-29; go_router states it "is considered feature-complete", with fixes continuing]
+
+**AND-005** · M1 · android — The Dart–native contract is defined once with Pigeon and generated for both sides; no hand-written channel code exists. Calls from Dart:
+
+| Group | Calls |
+|---|---|
+| Scheduler | `syncRuns(runs)`, `cancelRun(runId)`, `readRunStates()`, `runSelfTest()`, `schedulerHealth()` |
+| Inbox and log | `readInbox()`, `ackInbox(ids)`, `readDeliveries(sinceMs)`, `headlessDone()` |
+| Snapshots | `setWidgetRows(rows)`, `setMomentIndex(rows)`, `setNativeMeta(entries)` |
+| Timer | `showTimer(itemId, title, startedAtMs)`, `hideTimer()` |
+| System | `openSystemScreen(which)`, `listBondedDevices()`, `readCalendarBusy(fromMs, toMs)` |
+| Backup folder | `pickBackupFolder()`, `writeBackup(name, bytes)`, `listBackups()`, `readBackup(name)`, `deleteBackup(name)` |
+
+Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(route)`. `schedulerHealth()` returns whether notifications are on, which channels are blocked, whether exact alarms and full-screen intents are permitted, and the standby bucket; it is what REM-016 reads.
+- Accept: a contract test calls every method against the fake and against the real implementation on an emulator; a search of the repository finds no `MethodChannel(` outside generated files.
+- iPhone: the same Pigeon definition generates the Swift side. [Verified: "Swift and Objective-C code for iOS and macOS", https://pub.dev/packages/pigeon, fetched 2026-11-29]
+
+## 9.2 Notifications
+
+**AND-006** · M1 · android — Notification channels are created once, at first launch, with fixed ids, and never altered afterwards, because a channel's sound and importance cannot be changed by the app after creation. [Verified: https://developer.android.com/develop/ui/views/notifications/channels, fetched 2026-11-29] A change of sound in a later release means a new channel id and deletion of the old one.
+
+| Channel id | Used for | Importance | Sound | Vibration |
+|---|---|---|---|---|
+| `quiet_v1` | whisper level, note reminders, shutdown prompt, backup warnings | low | none | none |
+| `gentle_v1` | step 0 of nudge and nag | high | `nd_gentle` (soft double tone, 1 s) | one short pulse |
+| `firm_v1` | steps 1 and 2 | high | `nd_firm` (rising triple tone, 1.5 s) | two pulses |
+| `insistent_v1` | steps 3 and 4 of nag | high | `nd_insistent` (repeating tone, 3 s) | three long pulses |
+| `urgent_v1` | steps 5 and 6 of nag | high | `nd_urgent` (alarm-like tone, 5 s) | long pattern, 5 s |
+| `alarm_v1` | alarm level | high, alarm audio stream | `nd_alarm` (looping until acted on, 30 s cap) | continuous, 30 s cap |
+| `timer_v1` | running timer | low | none | none |
+
+The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgent`, `alarm`) maps to the id with the `_v1` suffix. The six sound files are original synthesised tones shipped in the app under its licence. All seven are created at first launch; M1 uses only `quiet_v1` and `gentle_v1`, and `timer_v1` is first used in M5.
+- Accept: `dumpsys notification` lists exactly these channels after first launch; updating the app does not recreate or alter them.
+- iPhone: mechanism: no channels; each notification names its sound and interruption level (`passive` for quiet, `active` for gentle and firm, `timeSensitive` for insistent and urgent). The alarm level uses AlarmKit. [Verified: interruption levels, https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel, fetched 2026-11-29]
+
+**AND-007** · M1 · android — Notification buttons are delivered to a `BroadcastReceiver`, never to an intermediate activity. The receiver uses `goAsync()`, does its work in the native store on the store's thread, finishes within 10 seconds, and then either calls `onInboxChanged()` on a live engine or enqueues the headless worker as expedited work. Tapping the notification body, **More** or **Decide** opens the activity directly on the item.
+- Accept: no "trampoline" warning appears in logcat when a button is tapped; the receiver's measured run time in the SPK-002 spike is under 500 ms at the 95th percentile.
+- iPhone: actions are delivered to the app's notification delegate after a background launch. [Verified: URL in REM-007]
+
+**AND-008** · M1 · android — Notifications of one run reuse one notification id, derived from the run id, so each new step replaces the previous one. Runs are grouped under a summary when four or more are visible.
+- Accept: a nag-level chain shows one notification that updates, not seven.
+- iPhone: mechanism: one thread identifier groups a run's notifications; earlier delivered steps are removed when the app next runs. Limit: without the app running, earlier steps stay visible in Notification Centre. [Unverified: Phase 2 spike LTR-003]
+
+## 9.3 Widget, tile, share
+
+**AND-009** · M3 · android — The home-screen widget is written in Kotlin with Glance. It shows the title "Today", up to five rows of `widget_rows` for the current logical day (computed natively from the `day_start` entry of `native_meta`) in `widget_rows.position` order, a checkbox per row and an add button. Ticking a checkbox sets `widget_rows.done`, inserts a `done` action for the item, redraws the widget with the row struck through, and requests a drain; a struck-through row cannot be unticked from the widget. The add button opens the app on quick-add; a tap on a row opens the task. Dart replaces the rows with `setWidgetRows()` after every write that changes Today, sending the rows for the current and the next logical day so that the widget turns the page at `day_start` by itself.
+- Accept: with the app stopped, ticking a task on the widget strikes it through within 1 second and the task is done when the app is next opened; at `day_start` the widget shows the next day's rows without the app having run.
+- iPhone: see CAP-018. [Verified: exploration report §4.3]
+
+**AND-010** · M3 · android — The Quick Settings tile is a `TileService` that opens the activity on quick-add through a pending intent. The share target is an intent filter for `ACTION_SEND` with `text/plain`, handled with the `receive_sharing_intent` package. The app accepts no routing information from an external intent other than this fixed set: quick-add, quick-add with shared text, open item by id, open Today.
+- Accept: an intent carrying an unknown route extra opens Today and logs the refusal; sharing text from another app opens quick-add pre-filled.
+- iPhone: see CAP-015 and CAP-016. [Unverified: Phase 2 spike LTR-004]
+- Basis: release builds of the pinned Flutter version ignore engine routing extras from external intents. [Verified: Flutter 3.50 release notes and announcement post, fetched 2026-11-29; sources listed in chapter 15] The pending-intent requirement for tiles on recent Android versions is from recall. [Unverified: confirmed when the tile is built in M3]
+
+## 9.4 Staying alive
+
+**AND-011** · M1 · android — The app asks to be exempt from battery optimisation only if the self-test fails or the app is found in the Restricted standby bucket, and explains why before opening the system screen. It runs no foreground service for reminders: alarm-clock alarms are delivered in Doze without one. [Verified: `setAlarmClock` behaviour, exploration report §4.1]
+- Accept: on a clean reference phone the app holds no foreground service at any time; the Doze tests of SPK-001 pass without the exemption.
+- iPhone: not applicable; there is no user-facing battery exemption. [Inferred: no equivalent in the research]
+
+**AND-012** · M1 · android — Background work uses one Kotlin worker class on androidx WorkManager, which starts a headless Flutter engine on `headlessMain` with a reason: `drain` (expedited, on demand, REM-011), `maintenance` (once a day near `day_start`: pass, purge of old rows in both stores, widget rows), or `backup` (M4, once a day, SAF-003). No third-party background plugin is used. None of these jobs is needed for a reminder that already has a `run_state` row to fire on time.
+- Accept: with the worker disabled in a test build, ledger updates and backups are delayed and every reminder already synced still fires on time.
+- iPhone: mechanism: background app refresh for maintenance and backup, at the system's discretion. Limit: not guaranteed daily. Fallback: the same work runs on app launch. [Unverified: Phase 2 spike LTR-003]
+
+**AND-013** · M1 · android — Distribution in Phase 1: a signed release package installed over ADB on the author's phone, built by CI from a tagged commit, with the signing key held outside the repository. No store listing.
+- Accept: the CI release job produces a signed package whose signature verifies with `apksigner verify`, and its SHA-256 is printed in the job summary.
+- iPhone: distribution through TestFlight in Phase 2. [Unverified: TestFlight rules not confirmed on the pages fetched; Phase 2 prerequisite]

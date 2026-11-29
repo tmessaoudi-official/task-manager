@@ -1,0 +1,16 @@
+# Test vectors for planChain (NAG-003 to NAG-006). Derived by hand from the rules; tools/nag_plan.py must reproduce them.
+# Times are local wall clock. "d1 07:00" means 07:00 on the day after the reminder was scheduled.
+id	level	t0	quiet_start	quiet_end	plan
+NP01	whisper	09:00	22:00	07:00	d0 09:00/quiet
+NP02	nudge	09:00	22:00	07:00	d0 09:00/gentle, d0 09:10/firm, d0 09:30/firm
+NP03	nag	09:00	22:00	07:00	d0 09:00/gentle, d0 09:05/firm, d0 09:15/firm, d0 09:30/insistent, d0 10:00/insistent, d0 11:00/urgent, d0 13:00/urgent
+NP04	alarm	09:00	22:00	07:00	d0 09:00/alarm, d0 09:02/alarm, d0 09:05/alarm, d0 09:10/alarm, d0 09:15/alarm, d0 09:20/alarm, d0 09:30/alarm
+NP05	nag	21:50	22:00	07:00	d0 21:50/gentle, d0 21:55/firm, d1 07:00/firm, d1 07:15/insistent, d1 07:45/insistent, d1 08:45/urgent, d1 10:45/urgent
+NP06	nudge	23:30	22:00	07:00	d0 23:30/gentle, d1 07:00/firm, d1 07:20/firm
+NP07	alarm	23:30	22:00	07:00	d0 23:30/alarm, d0 23:32/alarm, d0 23:35/alarm, d0 23:40/alarm, d0 23:45/alarm, d0 23:50/alarm, d1 00:00/alarm
+NP08	nudge	06:55	22:00	07:00	d0 06:55/gentle, d0 07:05/firm, d0 07:25/firm
+NP09	nag	18:00	22:00	07:00	d0 18:00/gentle, d0 18:05/firm, d0 18:15/firm, d0 18:30/insistent, d0 19:00/insistent, d0 20:00/urgent, d1 07:00/urgent
+NP10	nag	12:00	00:00	00:00	d0 12:00/gentle, d0 12:05/firm, d0 12:15/firm, d0 12:30/insistent, d0 13:00/insistent, d0 14:00/urgent, d0 16:00/urgent
+NP11	nudge	13:55	14:00	15:00	d0 13:55/gentle, d0 15:00/firm, d0 15:20/firm
+NP12	nag	06:50	22:00	07:00	d0 06:50/gentle, d0 07:00/firm, d0 07:10/firm, d0 07:25/insistent, d0 07:55/insistent, d0 08:55/urgent, d0 10:55/urgent
+NP13	whisper	23:00	22:00	07:00	d0 23:00/quiet

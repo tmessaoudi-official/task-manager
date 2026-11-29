@@ -1,0 +1,150 @@
+# 2. Data model
+
+The executable definitions are [`schema.sql`](schema.sql) for the app database and [`schema-native.sql`](schema-native.sql) for the native store. This chapter explains them and states the rules SQL cannot express. Where a chapter and a schema file disagree, the schema file wins and the chapter has a defect.
+
+## 2.1 Engine and rules
+
+**DAT-001** · M1 · both — The app stores all user data in one SQLite database file named `nagdone.db` in the app's private storage, accessed from Dart through drift, on one background isolate. It is opened in WAL mode with `foreign_keys = ON` and a busy timeout of 5,000 ms. Phase 1 does not use the sync engine's client library.
+- Accept: on a fresh install the file exists after first launch, `PRAGMA journal_mode` returns `wal`, `PRAGMA foreign_keys` returns `1`, and `PRAGMA user_version` returns `1`.
+- Why not the sync engine's local-only mode: switching a local-only table to a synced one deletes its data. [Verified: https://docs.powersync.com/client-sdks/advanced/local-only-usage.md, fetched 2026-11-29]
+
+**DAT-002** · M1 · both — Every table is shaped so it can later be registered as a raw synced table without a rewrite: a single `TEXT` primary key named `id`; no composite keys (join tables carry their own `id`); every foreign key declared `DEFERRABLE INITIALLY DEFERRED`; deletions recorded in `deleted_at`, never by removing the row, for every table that has that column.
+- Accept: `python3 tools/check-spec.py` passes its schema checks; a drift migration test asserts the same three properties against the generated schema.
+- Basis: raw tables accept foreign keys only when deferrable, and their examples use a single `TEXT` id. [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md, fetched 2026-11-29] Whether rows written before sync is switched on are uploaded is not stated there; SPK-006 settles it.
+
+**DAT-003** · M1 · both — Identifiers are UUID version 7, generated on the device, stored as 36-character lower-case text. Exceptions: `settings.id` and `native_meta.id` are setting keys; `applied_actions.id`, `run_state.id`, `widget_rows.id` and `moment_index.id` repeat the id of the row they stand for.
+- Accept: 10,000 ids generated in a loop are unique, match `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, and sort in creation order.
+
+**DAT-004** · M1 · both — Time is stored in three forms and never mixed. An instant is an `INTEGER` of milliseconds since the Unix epoch in UTC (columns ending in `_at`). A calendar date is `TEXT` `YYYY-MM-DD`. A wall-clock time is `TEXT` `HH:MM` in 24-hour form. A time zone is an IANA name, and `NULL` means floating: the same wall-clock time wherever the phone is. A user's intended time ("09:00") is always stored as date + time + zone, never as an instant.
+- Accept: a task due `2027-03-28` `09:00` floating, created in Europe/Paris, is still shown and fired at 09:00 after the phone's zone is changed to America/New_York.
+
+**DAT-005** · M1 · both — Deleting a project, tag, item, reminder, Moment or time entry sets `deleted_at`. Deleted rows are hidden everywhere except Trash, where items stay restorable for 30 days. A daily purge removes rows whose `deleted_at` is older than 30 days, children first.
+- Accept: a deleted task appears in Trash, can be restored with its tags and reminders, and is physically absent 31 days later; `PRAGMA foreign_key_check` returns no row after the purge.
+
+**DAT-006** · M1 · differs — One owner per database file. `nagdone.db` is opened by Dart only. A second file, `native.db`, the native store, is opened by native code only (Kotlin on Android), with the platform's own SQLite. Neither side ever opens the other's file, not even to read. They exchange data only through the generated channel API of AND-005. The native store holds scheduler state, the delivery log, the action inbox and three small snapshots (section 2.4); it is never exported and never synced.
+- Accept: a static check in CI fails when Kotlin source contains the string `nagdone.db` or when Dart source contains `native.db`; the stress test of REM-013 completes with `PRAGMA integrity_check` returning `ok` on both files.
+- iPhone: same rule. The native store lives in the App Group container so that the app and its widget extension, both Swift, share it; Dart still reaches it only through the channel. [Unverified: App Group container sharing not researched; Phase 2 spike LTR-002]
+- Why: Dart uses the SQLite build bundled by the `sqlite3` package, while Kotlin uses the system's SQLite. [Verified: "a recent version of SQLite is automatically bundled with your Flutter app", https://drift.simonbinder.eu/platforms/, fetched 2026-11-29] Two copies of SQLite in one process opening the same file can corrupt it: "A close() operation on one connection might unknowingly clear the locks on a different database connection, leading to database corruption." [Verified: https://www.sqlite.org/howtocorrupt.html section 2.3, fetched 2026-11-29] Notification receivers and the Flutter engine share one process, so the shared-file design is ruled out. A second benefit: when sync arrives, the app database can be handed to the sync engine whole, with no native writer to account for.
+
+**DAT-007** · M1 · both — Schema changes are numbered migrations. `PRAGMA user_version` holds the current number. Each migration has a test that opens a database at the previous version containing sample rows and verifies the data after migrating. A database with a version higher than the app understands is opened read-only and the app shows an "update the app" screen.
+- Accept: the migration test suite has one test per version step; opening a file with `user_version = 99` shows the update screen and writes nothing.
+
+**DAT-008** · M1 · both — A logical day starts at the `day_start` setting (default `04:00`), not at midnight. "Today", the shutdown review, the promise ledger and all per-day insight use logical days. An instant belongs to the logical day whose 24-hour window, starting at `day_start` local time, contains it.
+- Accept: with `day_start = 04:00`, a task completed at 01:30 on 3 December counts for 2 December; one completed at 04:00 counts for 3 December.
+
+**DAT-009** · M1 · both — Manual order is stored in `sort_key` as a fractional index: a base-62 string such that a key can always be generated strictly between two neighbours without changing them. Lists sort by `sort_key`, then by `id`.
+- Accept: 1,000 successive insertions at the top of a list never rewrite another row and never produce a key longer than 64 characters; two rows with equal keys keep a stable order.
+
+**DAT-010** · M1 · both — The domain layer enforces these invariants in the same transaction as the write that could break them:
+  1. `items.parent_id` points to an open task that itself has no parent (one level of sub-tasks) and is in the same project.
+  2. A note has no `relative` reminder; only `absolute` and `moment` reminders.
+  3. A `relative` reminder belongs to a task whose `items.due_kind` is not `none`; removing the due date soft-deletes its relative reminders.
+  4. An item whose status is not `open` has no run with `reminder_runs.outcome` = `live`.
+  5. At most one time entry is running at any moment.
+  6. `items.first_step_for` is set on at most one task per day.
+- Accept: one unit test per invariant attempts the violating write through the domain API and receives a typed error, and the database is unchanged afterwards.
+
+## 2.2 Tables
+
+| Table | Holds | Exported | Written by |
+|---|---|---|---|
+| `projects` | Flat list of projects. An item with no project is in the Inbox. | yes | Dart |
+| `tags` | Tag names, unique without regard to case, no spaces. | yes | Dart |
+| `items` | Tasks and notes. | yes | Dart |
+| `item_tags` | Which tags an item carries. | yes | Dart |
+| `item_links` | Directed links between items: `made_from` (task created from a note line) and `related`. | yes | Dart |
+| `item_events` | Append-only history used by insight: created, completed, reopened, dropped, rescheduled, skipped, snoozed, converted, restored. | yes | Dart |
+| `time_entries` | Start/stop time spent on a task. | yes | Dart |
+| `moments` | Reusable cues: a Bluetooth device connecting or disconnecting. | yes | Dart |
+| `reminders` | What should fire for an item: at an absolute time, relative to the due time, or at a Moment. | yes | Dart |
+| `reminder_runs` | One row per reminder per occurrence: the nag chain instance and its promise-ledger outcome. | yes | Dart |
+| `note_suggestions` | Which detected commitment lines were accepted or dismissed. | yes | Dart |
+| `reviews` | One row per completed or started shutdown review. | yes | Dart |
+| `settings` | Key/value settings. Rows with scope `device` are not exported. | `user` scope only | Dart |
+| `applied_actions` | Ids of native actions already applied, for exactly-once draining (REM-011). Rows older than 30 days are purged. | no | Dart |
+| `backup_log` | Result of each export attempt. | no | Dart |
+
+The full-text index `items_fts` is derived from `items` by triggers and is rebuilt after a restore.
+
+### Items
+
+- `items.kind` is `task` or `note` and never changes. Turning a note into a task creates a new task and links it (NTE-006).
+- `items.status`: a task is `open`, `done` or `dropped`; a note is `open` or `archived`.
+- `items.priority`: 1 is highest, 4 means none.
+- `items.due_kind`, `items.due_date`, `items.due_time`, `items.due_tz`: when the task should happen. `date` means all day. Notes have no due.
+- `items.est_min`: the user's estimate in minutes.
+- `items.rrule`, `items.rrule_mode`, `items.rrule_anchor`, `items.occurrence_key`: recurrence, defined in REC-001 to REC-008. A recurring task is one row whose due moves forward; history is in `item_events` and `reminder_runs`.
+- `items.future_self_msg`: the message shown during a nag (NAG-011).
+- `items.first_step_for`: the day this task is pinned as "first step" by the shutdown review (INS-016).
+- `items.source`: how the item was captured, for insight.
+- `items.pinned`: pins a note to the top of the notes list.
+
+### Reminders and runs
+
+- A reminder says *when in principle*: `reminders.kind` with `reminders.at_date`/`reminders.at_time`/`reminders.at_tz` (absolute), `reminders.offset_min` (relative to the due time, zero or negative) or `reminders.moment_id`.
+- No fire instant is stored on a reminder. The instant is computed (REM-002) and stored on the run as `reminder_runs.scheduled_at`. This resolves the contradiction in the research report, which stored a UTC fire time next to a rule forbidding it.
+- `reminder_runs.occurrence_key` identifies the occurrence: the scheduled local date-time for timed runs, `m:<epoch ms>` for Moment runs. The pair (reminder, occurrence) is unique, which makes run creation idempotent.
+- `reminder_runs.outcome` is the ledger result (NAG-013). `reminder_runs.in_ledger` is 0 for whisper-level runs and for runs on notes.
+- The scheduler's working copy of a live run is its `run_state` row in the native store (section 2.4).
+
+## 2.3 Settings
+
+Every setting is a row in `settings`; a missing row means the default. Values are text.
+
+| Key | Default | Scope | Meaning |
+|---|---|---|---|
+| `language` | `system` | user | `system`, `en` or `fr`. |
+| `week_start` | `MO` | user | First day of the week in date pickers and reviews. |
+| `day_start` | `04:00` | user | Start of the logical day (DAT-008). |
+| `quiet_start` | `22:00` | user | Start of quiet hours (NAG-004). |
+| `quiet_end` | `07:00` | user | End of quiet hours. Equal to `quiet_start` disables them. |
+| `default_nag_level` | `nudge` | user | Level given to new tasks. |
+| `auto_reminder_timed` | `true` | user | A task with a due time gets a reminder at that time (REM-004). |
+| `all_day_reminder_time` | `09:00` | user | Fire time of a reminder on an all-day task. |
+| `daypart_morning` | `09:00` | user | Meaning of "morning" in quick-add and snooze. |
+| `daypart_afternoon` | `14:00` | user | Meaning of "afternoon". |
+| `daypart_evening` | `18:00` | user | Meaning of "evening". |
+| `daypart_night` | `20:00` | user | Meaning of "tonight". |
+| `work_start` | `09:00` | user | Start of the working window for the capacity meter. |
+| `work_end` | `18:00` | user | End of the working window. |
+| `work_break_min` | `60` | user | Minutes removed from the window for breaks. |
+| `work_days` | `MO,TU,WE,TH,FR` | user | Days that have a working window. |
+| `default_est_min` | `30` | user | Estimate assumed for a task without one. |
+| `shutdown_enabled` | `true` | user | Whether the shutdown review prompt fires. |
+| `shutdown_time` | `18:30` | user | When it fires. |
+| `detect_commitments` | `true` | user | Commitment detection in notes (NTE-007). |
+| `calendar_busy` | `false` | device | Subtract the phone's calendar events from capacity (INS-009). |
+| `fullscreen_alarm` | `false` | device | Full-screen tier for alarm-level tasks (NAG-015). |
+| `hide_lock_titles` | `false` | device | Show "Reminder" instead of the title on the lock screen (SAF-010). |
+| `backup_enabled` | `false` | device | Automatic export (SAF-003). |
+| `backup_folder` | empty | device | Persisted folder grant for exports. |
+| `backup_keep` | `14` | device | Number of automatic export files kept. |
+| `last_backup_ok_at` | empty | device | Instant of the last successful export. |
+| `onboarding_done` | `false` | device | Whether onboarding finished. |
+| `last_self_test_at` | empty | device | Instant of the last reliability self-test. |
+| `last_self_test_late_ms` | empty | device | Its measured lateness. |
+| `theme` | `system` | device | `system`, `light` or `dark`. |
+
+**DAT-011** · M1 · both — Settings are read through one typed accessor that returns the default from the table above when the row is missing and rejects a value that does not parse. Unknown keys found in the database are preserved, not deleted.
+- Accept: reading every key on an empty database returns exactly the defaults above; writing `quiet_start = 25:00` returns a validation error.
+
+## 2.4 The native store
+
+File `native.db`, defined in [`schema-native.sql`](schema-native.sql), owned by native code (DAT-006). Every row is either a copy of something in the app database, pushed by Dart, or something that happened while Dart was not running, waiting to be collected.
+
+| Table | Holds | Filled by | Read by Dart through |
+|---|---|---|---|
+| `run_state` | One row per live run: notification text, level, the plan, the next fire, snooze state. Enough to post, re-plan after a snooze and re-arm after a reboot with no Dart running. | `syncRuns()` from Dart; then updated natively as steps fire and buttons are pressed | `readRunStates()` |
+| `deliveries` | One row per notification actually posted, with its lateness. Kept 90 days. | native | `readDeliveries()` |
+| `action_inbox` | Done, snooze, widget ticks, Moment firings, ended chains and requests for a scheduler pass, waiting to be applied. Acknowledged rows are deleted after 7 days. | native | `readInbox()`, `ackInbox()` |
+| `widget_rows` | The tasks the widget shows for the current and the next logical day. | `setWidgetRows()` from Dart; `done` flipped natively on a tick | not read back |
+| `moment_index` | Device address and event kind of each enabled Moment. | `setMomentIndex()` from Dart | not read back |
+| `native_meta` | The six settings native code needs alone: `language`, `quiet_start`, `quiet_end`, `day_start`, `fullscreen_alarm`, `hide_lock_titles`. | `setNativeMeta()` from Dart | not read back |
+
+- `run_state.plan_json` is the output of `planChain` converted to instants. `run_state.next_step` and `run_state.next_fire_at` say what to arm next.
+- `run_state.floating` and `run_state.planned_zone` let native code keep wall-clock times after a zone change without Dart (REM-007).
+- `run_state.decided` is set to `done` or `snooze` when a notification button was handled natively, so that a scheduler pass arriving before the drain does not re-arm a run the user has already answered.
+
+**DAT-012** · M1 · differs — The native store is disposable. If it is missing, unreadable or at an unknown version at start-up, native code recreates it empty and Dart refills it with a full scheduler pass, `setWidgetRows()`, `setMomentIndex()` and `setNativeMeta()`. At most the actions not yet drained and the delivery log are lost.
+- Accept: deleting `native.db` while the app is stopped and starting the app restores every alarm for live runs within 5 seconds, verified with `dumpsys alarm`.
+- iPhone: same rule for the store in the App Group container. [Unverified: Phase 2 spike LTR-002]

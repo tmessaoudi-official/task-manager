@@ -1,0 +1,39 @@
+# Expected output of commitment detection in notes (NTE-007). flag = yes when the line gets a "make it a task" suggestion.
+# Reference clock: Wednesday 2026-12-02 10:00, zone Europe/Paris.
+id	lang	line	flag	reason
+CM01	en	call Sam friday	yes	first word is a cue verb and the line has a date
+CM02	en	- [ ] update the changelog	yes	unchecked checkbox
+CM03	en	need to renew passport before 15/3	yes	obligation phrase and a date
+CM04	en	don't forget the keys tomorrow	yes	obligation phrase and a date
+CM05	en	send invoice to Ana monday 9am	yes	cue verb and a date
+CM06	en	pay rent dec 5	yes	cue verb and a date
+CM07	en	book train tickets tomorrow	yes	cue verb and a date
+CM08	en	remember to water plants tonight	yes	obligation phrase and a time
+CM09	en	we must ship by friday	yes	obligation phrase and a date
+CM10	en	todo: email the landlord today	yes	obligation phrase and a date
+CM11	en	call me maybe was released friday	yes	known false positive: first word is a cue verb and the line has a date
+CM12	en	Met Sam on friday	no	date but no cue
+CM13	en	call volume was high in march	no	a month name alone is not a date token
+CM14	en	- [x] update the changelog	no	checked checkbox
+CM15	en	# call Sam friday	no	heading
+CM16	en	> call Sam friday	no	block quote
+CM17	en	call Sam	no	cue but no date or time
+CM18	en	the meeting is tomorrow at 15:00	no	date but no cue
+CM19	en	should we call Sam friday?	no	question
+CM20	en	great talk yesterday	no	no cue and no supported date token
+CM21	fr	appeler Sam vendredi	yes	first word is a cue verb and the line has a date
+CM22	fr	- [ ] mettre à jour le changelog	yes	unchecked checkbox
+CM23	fr	il faut renouveler le passeport avant le 15/3	yes	obligation phrase and a date
+CM24	fr	ne pas oublier les clés demain	yes	obligation phrase and a date
+CM25	fr	envoyer la facture à Ana lundi 9h	yes	cue verb and a date
+CM26	fr	payer le loyer le 5	yes	cue verb and a date
+CM27	fr	je dois rappeler le notaire jeudi	yes	obligation phrase and a date
+CM28	fr	penser à arroser les plantes ce soir	yes	obligation phrase and a time
+CM29	fr	Vu Sam vendredi	no	date but no cue
+CM30	fr	- [x] payer le loyer	no	checked checkbox
+CM31	fr	appeler Sam	no	cue but no date or time
+CM32	fr	la réunion est demain à 15h	no	date but no cue
+CM33	fr	faut-il appeler Sam vendredi ?	no	question
+CM34	fr	bonne idée pour mai	no	a month name alone is not a date token
+CM35	fr	> payer le loyer le 5	no	block quote
+CM36	fr	## envoyer la facture lundi	no	heading

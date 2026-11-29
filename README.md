@@ -1,22 +1,23 @@
 # Nagdone
 
-A local-first task, todo and reminder app that nags you until it's done. It is built to integrate deeply with daily life: Android phone, Ubuntu desktop, calendars (Google, Microsoft 365, Nextcloud/CalDAV, iCloud), home-screen widgets and notifications.
+A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, and notes that turn into tasks. iPhone, sync and a desktop app follow in Phase 2.
 
-**Status: research and design only. No app code yet.**
+**Status: specification written (2026-11-29). No app code yet.**
 
 ## Documents
 
 | Document | What it is |
 |---|---|
+| [`docs/spec/`](docs/spec/README.md) | The implementation spec: Phase 0 and Phase 1 in full, later phases at interface level. Checked by `python3 tools/check-spec.py`. Where it and the research report disagree, the spec wins. |
 | [`docs/research/exploration.md`](docs/research/exploration.md) | Full exploration report (vision, competitors, feasibility, framework decision, architecture, stack, effort, roadmap, risks, costs, open decisions, 352 sources). Every load-bearing claim carries an evidence grade. |
 | [`docs/research/exploration.html`](docs/research/exploration.html) | The same report as a designed page. |
 | [`docs/research/raw/`](docs/research/raw/) | The six research dives and their adversarial verification reports. |
 | [`docs/research/naming.md`](docs/research/naming.md) | Name availability research: why **Nagdone** (decision D10). The report itself still uses the earlier working name "Holdfast". |
 | [`docs/plans/task-manager-exploration.plan.md`](docs/plans/task-manager-exploration.plan.md) | Decisions log and plan status. |
 
-## Proposed stack (pending validation)
+## Stack
 
-Flutter 3.47.9 with an in-repo Kotlin Android module (Glance widgets, AlarmManager reminder engine) and a Linux tray daemon with a systemd-user fallback. Data is in drift/SQLite, synced by self-hosted PowerSync to Postgres 18 with Keycloak auth. A server-side calendar bridge runs in Docker, and a local MCP server lets AI agents manage tasks.
+Flutter with an in-repository Kotlin plugin for alarms, notifications, the widget and Bluetooth cues. User data is in SQLite through drift; native code keeps its own small store. Phase 1 requests no network permission. Versions and their sources are in [`docs/spec/15-pins.md`](docs/spec/15-pins.md). Sync (self-hosted), the desktop app and calendar integration are Phase 2 and described in [`docs/spec/14-later-phases.md`](docs/spec/14-later-phases.md).
 
 ## Licence
 

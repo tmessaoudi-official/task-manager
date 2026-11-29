@@ -1,0 +1,85 @@
+# 8. Screens and interaction
+
+This chapter fixes structure, content and behaviour of each screen. Visual styling follows Material 3 defaults with the nine project colours; pixel-level design is left to implementation.
+
+## 8.1 Map
+
+```
+Bottom bar:  Today | Inbox | Browse | Mirror          (+) add button on every tab
+
+Today   → Decide card, fix-it banner, capacity meter, first step, task groups
+Inbox   → unsorted tasks and notes
+Browse  → Upcoming, Projects → Project, Notes, Tags → Tag, Search,
+          Dropped, Archived projects, Trash, Settings
+Mirror  → kept rate, ledger, slip reasons, zombies, estimates
+
+Sheets  → Quick-add, Reschedule, Snooze, Decision, Not today, Level picker
+Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
+```
+
+**UIX-001** · M1 · both — The app has four tabs in a bottom bar: Today, Inbox, Browse, Mirror. The add button is present on all four. The app opens on Today. Until milestone M5 ships, the Mirror tab shows the delivery log and a short "more coming" text.
+- Accept: a cold start lands on Today; each tab keeps its scroll position when the user switches away and back.
+
+**UIX-002** · M1 · both — Cold start to an interactive Today takes at most 1,500 ms on the reference phone with 2,000 items; lists scroll without dropped frames at 60 Hz with 10,000 items.
+- Accept: the start-up benchmark and the scrolling benchmark in CI on the reference profile report within those limits.
+
+## 8.2 Today
+
+**UIX-003** · M1 · both — Today shows, top to bottom: the fix-it banner when a condition of REM-016 holds; the Decide card when NAG-014 applies (from M2); the capacity meter (from M5); the first-step task (from M5); then the task groups of TSK-008. When there is nothing to show, an empty state reads "Nothing due today" with the add button.
+- Accept: golden screenshots exist for: empty, one group, all elements present, in light and dark themes and both languages.
+
+**UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a run is live, a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it.
+- Accept: a row for a priority 1 recurring task with a live run shows a red checkbox, the repeat mark and the bell.
+
+## 8.3 Task and note screens
+
+**UIX-005** · M1 · both — The task screen shows, in order: title, due with repeat, reminders, nag level, project, tags, priority, estimate and time spent, future-self message, body, sub-tasks, and "Mentioned in". Each field is edited in place or through a small sheet. Changes save immediately; there is no save button. The overflow menu offers Drop, Delete, Duplicate and, for recurring tasks, Skip this one and Complete and stop repeating.
+- Accept: every field of TSK-001 can be set and cleared from this screen; editing the title and leaving the screen without any other action persists the change.
+
+**UIX-006** · M1 · both — The reminder editor lists a task's reminders and adds one of: at the due time, before the due time (5, 15, 30 minutes, 1 hour, 1 day, or custom), at a specific date and time, or at a Moment (from M4). Each reminder can override the nag level. A task with a due time and no reminder shows "No reminder: this task will stay silent".
+- Accept: adding "1 day before" to a task due 10 December 09:00 creates a reminder with `reminders.offset_min` = -1440 and a run scheduled 9 December 09:00.
+
+**UIX-007** · M2 · both — The level picker presents the four nag levels as a vertical list, each with its name, a one-line description and a small timeline drawing of its fires. A "Preview sound" button plays the level's sounds in order.
+- Accept: the timeline for `nag` shows seven marks at 0, 5, 15, 30, 60, 120 and 240 minutes.
+
+**UIX-008** · M3 · both — The note screen opens in read view when the note has content and in edit view when it is empty. A single button switches views. Commitment suggestions appear in read view as a small "Make it a task" button at the end of the line, with a dismiss control.
+- Accept: a new note opens with the keyboard up; an existing note opens rendered.
+
+## 8.4 Sheets
+
+**UIX-009** · M2 · both — The snooze sheet lists the choices of NAG-008 with the resulting clock time beside each ("1 hour · 16:20"). The decision sheet of NAG-009 shows the future-self message at the top when there is one, then the three choices as large buttons with one line of explanation each, and no way to dismiss other than choosing or going back to the task.
+- Accept: on a run with two snoozes, opening snooze shows the decision sheet instead; the back gesture returns to the task with the run still live.
+
+**UIX-010** · M1 · both — Every destructive or bulk action shows an Undo for 5 seconds instead of asking for confirmation beforehand. Exceptions that confirm first: Delete forever, deleting a project or tag, restoring a backup, and Drop when the task has a future-self message.
+- Accept: deleting a task shows no dialog and an Undo; "Delete forever" shows a dialog.
+
+## 8.5 Browse, search and settings
+
+**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes (from M3), Tags, Search (from M3), Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
+- Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
+
+**UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.
+- Accept: every key of that table whose scope is `user`, and every `device` key the user can change, is reachable in Settings.
+
+## 8.6 Onboarding
+
+**UIX-013** · M1 · differs — Onboarding is at most five screens, each skippable: (1) what makes the app different, in three lines; (2) notification permission with the reason; (3) exact-alarm permission with the reason; (4) the reliability self-test; (5) a first capture in quick-add with a suggested example. From M2 a manufacturer guide is inserted after (3) on affected phones; from M4 nothing about Moments is asked until the user creates one. Skipped permissions surface later through the fix-it banner.
+- Accept: a fresh install reaches a first saved task in under 90 seconds following the default path; skipping every screen still lands on a usable Today with a fix-it banner.
+- iPhone: screens (2) and (4) apply; (3) is replaced by enabling time-sensitive notifications. From iOS 26 the alarm authorisation is asked when the user first picks the `alarm` level. [Verified: AlarmKit authorisation, URL in NAG-015]
+
+## 8.7 Cross-cutting behaviour
+
+**UIX-014** · M1 · both — The user never sees a task they just completed from a notification or the widget as still open. On start and on resume the app drains the action inbox before it draws any list; the widget marks its own row done at once (`widget_rows.done`) without waiting for Dart.
+- Accept: with the headless job disabled by a test flag, completing a task from its notification and opening the app shows the task as done in the first frame that contains the list.
+
+**UIX-015** · M1 · both — Accessibility: every control has a text label for screen readers; touch targets are at least 48 by 48 dp; text scales to 200% without clipping in lists and sheets; colour is never the only carrier of meaning (priority also has a label); contrast meets WCAG 2.2 level AA.
+- Accept: the automated accessibility scan in the widget tests reports no missing label, no small target and no contrast failure on every screen of this chapter.
+
+**UIX-016** · M1 · both — Dates and times are shown in the app language and the phone's 12 or 24 hour preference; relative words are used for today, tomorrow and yesterday; a time zone is shown only when an item has a fixed zone different from the phone's.
+- Accept: a task due tomorrow 15:00 reads "Tomorrow, 15:00" or "Tomorrow, 3:00 PM" according to the phone setting, and "Demain, 15:00" in French.
+
+**UIX-017** · M1 · both — Light and dark themes follow the system by default and can be forced in Settings.
+- Accept: toggling the system theme while the app is open switches it without restart.
+
+**UIX-018** · M1 · both — Every error the user can meet has a message that says what happened and what to do, in both languages. Unexpected errors show "Something went wrong" with a "Copy details" button that copies a text report to the clipboard; nothing is sent anywhere.
+- Accept: forcing a database write failure in a test build shows the generic message and the copied report contains the error type and app version, and no item content.

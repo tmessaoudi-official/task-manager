@@ -1,0 +1,94 @@
+# Expected output of the quick-add parser (CAP-002 to CAP-010, CAP-020).
+# Reference clock for every row: Wednesday 2026-12-02 10:00, zone Europe/Paris, default settings (02-data-model.md section 2.3).
+# lang is the app language for the row. "-" means none. reminders lists offsets in minutes relative to the due time.
+# since is the milestone from which the row must pass.
+# Fixtures: Moments labelled "car" and "voiture" exist. No project and no tag exists beforehand.
+# For a note, level is "-" because a note carries no nag level in the draft.
+id	since	lang	input	title	kind	due_date	due_time	rrule	mode	project	tags	priority	level	est_min	reminders	moment
+QA01	M1	en	call Sam tomorrow 15:00	call Sam	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-
+QA02	M1	en	buy milk	buy milk	task	-	-	-	-	-	-	4	nudge	-	-	-
+QA03	M1	en	dentist friday 9am	dentist	task	2026-12-04	09:00	-	-	-	-	4	nudge	-	0	-
+QA04	M1	en	pay rent next friday	pay rent	task	2026-12-11	-	-	-	-	-	4	nudge	-	-	-
+QA05	M1	en	submit report in 3 days	submit report	task	2026-12-05	-	-	-	-	-	4	nudge	-	-	-
+QA06	M1	en	renew passport 15/3	renew passport	task	2027-03-15	-	-	-	-	-	4	nudge	-	-	-
+QA07	M1	en	party dec 31 8pm	party	task	2026-12-31	20:00	-	-	-	-	4	nudge	-	0	-
+QA08	M2	en	standup every weekday 9:30	standup	task	2026-12-03	09:30	FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR	fixed	-	-	4	nudge	-	0	-
+QA09	M2	en	water plants every! 3 days	water plants	task	2026-12-02	-	FREQ=DAILY;INTERVAL=3	after_completion	-	-	4	nudge	-	-	-
+QA10	M2	en	gym every monday and thursday 18h	gym	task	2026-12-03	18:00	FREQ=WEEKLY;BYDAY=MO,TH	fixed	-	-	4	nudge	-	0	-
+QA11	M1	en	take pills at 8	take pills	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-
+QA12	M1	en	meeting at 5	meeting	task	2026-12-02	17:00	-	-	-	-	4	nudge	-	0	-
+QA13	M1	en	lunch with Ana noon	lunch with Ana	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-
+QA14	M1	en	read chapter tonight	read chapter	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-
+QA15	M1	en	call bank tomorrow morning	call bank	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-
+QA16	M1	en	taxes 2027-01-15 !1	taxes	task	2027-01-15	-	-	-	-	-	1	nudge	-	-	-
+QA17	M1	en	book flight #travel @urgent	book flight	task	-	-	-	-	travel	urgent	4	nudge	-	-	-
+QA18	M1	en	write spec ~2h tomorrow	write spec	task	2026-12-03	-	-	-	-	-	4	nudge	120	-	-
+QA19	M1	en	car inspection dec 10 9:00 ^1d	car inspection	task	2026-12-10	09:00	-	-	-	-	4	nudge	-	0,-1440	-
+QA20	M4	en	buy bread &car	buy bread	task	-	-	-	-	-	-	4	nudge	-	-	car
+QA21	M1	en	call mum sunday 18:00 !!	call mum	task	2026-12-06	18:00	-	-	-	-	4	nag	-	0	-
+QA22	M2	en	insulin every day 7:30 !!!	insulin	task	2026-12-03	07:30	FREQ=DAILY	fixed	-	-	4	alarm	-	0	-
+QA23	M1	en	// idea: weekly review template	idea: weekly review template	note	-	-	-	-	-	-	4	-	-	-	-
+QA24	M1	en	"read 1984" tomorrow	read 1984	task	2026-12-03	-	-	-	-	-	4	nudge	-	-	-
+QA25	M1	en	email \#hashtag report friday	email #hashtag report	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-
+QA26	M1	en	buy 2 apples	buy 2 apples	task	-	-	-	-	-	-	4	nudge	-	-	-
+QA27	M2	en	rent every month on the 1st	rent	task	2027-01-01	-	FREQ=MONTHLY;BYMONTHDAY=1	fixed	-	-	4	nudge	-	-	-
+QA28	M2	en	team lunch every first monday 12:30	team lunch	task	2026-12-07	12:30	FREQ=MONTHLY;BYDAY=1MO	fixed	-	-	4	nudge	-	0	-
+QA29	M2	en	backup laptop every 2 weeks saturday	backup laptop	task	2026-12-05	-	FREQ=WEEKLY;INTERVAL=2	fixed	-	-	4	nudge	-	-	-
+QA30	M1	en	call Sam friday	call Sam	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-
+QA31	M1	en	birthday card for Lea 12/12 !2 @family	birthday card for Lea	task	2026-12-12	-	-	-	-	family	2	nudge	-	-	-
+QA32	M1	en	review PR in 2 hours	review PR	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-
+QA33	M1	en	stretch in 45 min	stretch	task	2026-12-02	10:45	-	-	-	-	4	nudge	-	0	-
+QA34	M1	en	meeting monday 3:30pm ~45m #work	meeting	task	2026-12-07	15:30	-	-	work	-	4	nudge	45	0	-
+QA35	M1	en	release check midnight	release check	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-
+QA36	M1	en	pay invoice next week	pay invoice	task	2026-12-07	-	-	-	-	-	4	nudge	-	-	-
+QA37	M2	en	checkup every year jan 20 10:00	checkup	task	2027-01-20	10:00	FREQ=YEARLY	fixed	-	-	4	nudge	-	0	-
+QA38	M2	en	close books every last friday 17h	close books	task	2026-12-25	17:00	FREQ=MONTHLY;BYDAY=-1FR	fixed	-	-	4	nudge	-	0	-
+QA39	M2	en	water bill every! month	water bill	task	2026-12-02	-	FREQ=MONTHLY	after_completion	-	-	4	nudge	-	-	-
+QA40	M1	en	fix bug today !3 !whisper	fix bug	task	2026-12-02	-	-	-	-	-	3	whisper	-	-	-
+QA41	M1	en	dentiste demain 15h	dentiste	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-
+QA42	M1	en	dinner sam 20h	dinner sam	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-
+QA43	M1	en	plan trip may 5	plan trip	task	2027-05-05	-	-	-	-	-	4	nudge	-	-	-
+QA44	M1	en	we may need a plan	we may need a plan	task	-	-	-	-	-	-	4	nudge	-	-	-
+QA45	M1	en	sunset photos sat 17:00	sunset photos	task	2026-12-05	17:00	-	-	-	-	4	nudge	-	0	-
+QF01	M2	fr	dentiste mar 15h toutes les 2 semaines #santé !1	dentiste	task	2026-12-08	15:00	FREQ=WEEKLY;INTERVAL=2	fixed	santé	-	1	nudge	-	0	-
+QF02	M1	fr	appeler Sam demain 15h30	appeler Sam	task	2026-12-03	15:30	-	-	-	-	4	nudge	-	0	-
+QF03	M1	fr	acheter du pain	acheter du pain	task	-	-	-	-	-	-	4	nudge	-	-	-
+QF04	M1	fr	payer le loyer vendredi prochain	payer le loyer	task	2026-12-11	-	-	-	-	-	4	nudge	-	-	-
+QF05	M1	fr	rendre le rapport dans 3 jours	rendre le rapport	task	2026-12-05	-	-	-	-	-	4	nudge	-	-	-
+QF06	M1	fr	renouveler passeport 15 mars	renouveler passeport	task	2027-03-15	-	-	-	-	-	4	nudge	-	-	-
+QF07	M1	fr	réveillon 31 déc 20h	réveillon	task	2026-12-31	20:00	-	-	-	-	4	nudge	-	0	-
+QF08	M2	fr	arroser les plantes tous les! 3 jours	arroser les plantes	task	2026-12-02	-	FREQ=DAILY;INTERVAL=3	after_completion	-	-	4	nudge	-	-	-
+QF09	M2	fr	sport tous les lundis et jeudis 18h	sport	task	2026-12-03	18:00	FREQ=WEEKLY;BYDAY=MO,TH	fixed	-	-	4	nudge	-	0	-
+QF10	M1	fr	médicament à 8h	médicament	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-
+QF11	M1	fr	réunion à 5	réunion	task	2026-12-02	17:00	-	-	-	-	4	nudge	-	0	-
+QF12	M1	fr	déjeuner avec Ana midi	déjeuner avec Ana	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-
+QF13	M1	fr	lire un chapitre ce soir	lire un chapitre	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-
+QF14	M1	fr	appeler la banque demain matin	appeler la banque	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-
+QF15	M1	fr	impôts 15/01/2027 !1	impôts	task	2027-01-15	-	-	-	-	-	1	nudge	-	-	-
+QF16	M1	fr	réserver le vol #voyage @urgent	réserver le vol	task	-	-	-	-	voyage	urgent	4	nudge	-	-	-
+QF17	M1	fr	rédiger la spec ~2h demain	rédiger la spec	task	2026-12-03	-	-	-	-	-	4	nudge	120	-	-
+QF18	M1	fr	contrôle technique 10 déc 9h ^1j	contrôle technique	task	2026-12-10	09:00	-	-	-	-	4	nudge	-	0,-1440	-
+QF19	M4	fr	acheter du pain &voiture	acheter du pain	task	-	-	-	-	-	-	4	nudge	-	-	voiture
+QF20	M1	fr	appeler maman dimanche 18h !!	appeler maman	task	2026-12-06	18:00	-	-	-	-	4	nag	-	0	-
+QF21	M2	fr	insuline tous les jours 7h30 !!!	insuline	task	2026-12-03	07:30	FREQ=DAILY	fixed	-	-	4	alarm	-	0	-
+QF22	M1	fr	// idée : modèle de revue hebdo	idée : modèle de revue hebdo	note	-	-	-	-	-	-	4	-	-	-	-
+QF23	M2	fr	loyer tous les mois le 1	loyer	task	2027-01-01	-	FREQ=MONTHLY;BYMONTHDAY=1	fixed	-	-	4	nudge	-	-	-
+QF24	M2	fr	déjeuner d'équipe chaque premier lundi 12h30	déjeuner d'équipe	task	2026-12-07	12:30	FREQ=MONTHLY;BYDAY=1MO	fixed	-	-	4	nudge	-	0	-
+QF25	M1	fr	appeler Sam vendredi	appeler Sam	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-
+QF26	M1	fr	carte pour Léa 12/12 !2 @famille	carte pour Léa	task	2026-12-12	-	-	-	-	famille	2	nudge	-	-	-
+QF27	M1	fr	relire la PR dans 2 heures	relire la PR	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-
+QF28	M1	fr	réunion lundi 15h30 ~45m #travail	réunion	task	2026-12-07	15:30	-	-	travail	-	4	nudge	45	0	-
+QF29	M1	fr	payer la facture semaine prochaine	payer la facture	task	2026-12-07	-	-	-	-	-	4	nudge	-	-	-
+QF30	M2	fr	bilan tous les ans 20 janv 10h	bilan	task	2027-01-20	10:00	FREQ=YEARLY	fixed	-	-	4	nudge	-	0	-
+QF31	M2	fr	clôture chaque dernier vendredi 17h	clôture	task	2026-12-25	17:00	FREQ=MONTHLY;BYDAY=-1FR	fixed	-	-	4	nudge	-	0	-
+QF32	M2	fr	facture d'eau chaque! mois	facture d'eau	task	2026-12-02	-	FREQ=MONTHLY	after_completion	-	-	4	nudge	-	-	-
+QF33	M1	fr	après-demain rdv notaire 14h	rdv notaire	task	2026-12-04	14:00	-	-	-	-	4	nudge	-	0	-
+QF34	M1	fr	le 15 virement épargne	virement épargne	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-
+QF35	M1	fr	call Sam tomorrow 15:00	call Sam	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-
+QF36	M1	fr	dîner sam 20h	dîner	task	2026-12-05	20:00	-	-	-	-	4	nudge	-	0	-
+QF37	M1	fr	mise à jour serveur minuit	mise à jour serveur	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-
+QA46	M1	en	Sat 17:00 photos	photos	task	2026-12-05	17:00	-	-	-	-	4	nudge	-	0	-
+QA47	M1	en	Dec 15 party	party	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-
+QA48	M1	en	lunch with Sat friday	lunch with Sat	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-
+QF38	M1	fr	Sam 20h dîner	dîner	task	2026-12-05	20:00	-	-	-	-	4	nudge	-	0	-
+QF39	M1	fr	dîner Sam 20h	dîner Sam	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-

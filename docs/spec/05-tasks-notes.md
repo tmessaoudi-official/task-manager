@@ -1,0 +1,113 @@
+# 5. Tasks, notes and recurrence
+
+## 5.1 Tasks
+
+**TSK-001** · M1 · both — A task has a title (required), a Markdown body, a project or the Inbox, tags, a priority, a due (none, a date, or a date and time), an estimate, a nag level, reminders and an optional future-self message. Only the title is required.
+- Accept: a task saved with only a title has status `open`, priority 4, no due, the default nag level and no reminder.
+
+**TSK-002** · M1 · both — Completing a task sets its status to `done`, stamps `items.completed_at`, records a `completed` event and ends its live runs (REM-020). An "Undo" is offered for 5 seconds; undo restores the task and its runs exactly as they were and records nothing. Reopening a done task later sets it back to `open`, clears `items.completed_at` and records a `reopened` event; ended runs keep their outcome, and runs are created again only for reminders still in the future.
+- Accept: complete then undo leaves the task open, its run `live` and no event recorded; reopening the same task an hour later records `completed` and `reopened` events and leaves the ended run as it was.
+
+**TSK-003** · M1 · both — Dropping a task sets its status to `dropped` and records a `dropped` event. Dropped tasks are hidden from Today, Inbox and Upcoming, listed under Browse → Dropped, and can be reopened. Dropping is distinct from deleting: a dropped task stays in history and in insight.
+- Accept: a dropped task is absent from Today, present under Dropped, and counted as `released` in the ledger if it had a live run.
+
+**TSK-004** · M1 · both — A task can have sub-tasks one level deep. A sub-task is a full task with its own due and reminders, shown indented under its parent and in Today on its own due date. Completing a parent that has open sub-tasks asks "Complete the N open sub-tasks too?" with Yes and No. A sub-task cannot have sub-tasks.
+- Accept: the sub-task editor has no "add sub-task" control; completing a parent with two open sub-tasks and answering Yes completes all three in one undoable action.
+
+**TSK-005** · M1 · both — Projects are a flat list with a name and one of nine colours. A project can be archived: it disappears from pickers and its open tasks stay visible only under Browse → Archived projects. Deleting a project asks whether to move its items to the Inbox or delete them with it.
+- Accept: archiving a project with three open tasks removes them from Today and Upcoming; unarchiving brings them back.
+
+**TSK-006** · M1 · both — Tags are single words, unique without regard to case. Renaming a tag renames it everywhere. Deleting a tag removes it from all items after confirmation.
+- Accept: creating `@Urgent` when `@urgent` exists reuses the existing tag.
+
+**TSK-007** · M1 · both — Changing a task's due date or time records a `rescheduled` event with the old and new values, moves its relative reminders with it, and ends and recreates the affected runs (REM-020, REM-003). If step 0 of a live run had already fired, that run ends as `moved`; otherwise as `cancelled`.
+- Accept: moving a task from today 15:00 to tomorrow 15:00 before 15:00 yields a `cancelled` run and a new live run; doing it at 15:20 yields a `moved` run.
+
+**TSK-008** · M1 · both — Today lists, in this order: overdue tasks (due before today, oldest first), tasks due today with a time (by time), tasks due today all day (by priority, then manual order), and tasks completed today (collapsed). "Today" is the logical day of DAT-008. A task whose reminder has fired and whose run is live is marked with a bell.
+- Accept: a seeded database with one task per group renders the four groups in that order; at 02:00 with the default day start, yesterday's tasks are still under "today".
+
+**TSK-009** · M1 · both — Inbox lists open tasks and notes that have no project, newest first. Upcoming lists open tasks with a due date after today, grouped by day for the next 7 days and then by week, with recurring tasks shown once at their current occurrence.
+- Accept: a new capture with no project appears at the top of Inbox; assigning a project removes it from Inbox.
+
+**TSK-010** · M1 · both — Swipe actions on a task row: swipe right completes; swipe left opens Reschedule with one-tap choices Today, Tomorrow, This weekend, Next week and Pick a date. Long-press starts multi-select with Complete, Reschedule, Move to project and Delete.
+- Accept: rescheduling five selected tasks to Tomorrow records five `rescheduled` events and one Undo restores all five.
+
+**TSK-011** · M1 · both — Within a group that has no natural order, the user can drag rows to reorder; the order is stored in `items.sort_key` (DAT-009).
+- Accept: dragging the third all-day task to the top changes only that row's key.
+
+**TSK-012** · M3 · both — Search matches titles and bodies of tasks and notes through the full-text index, ignoring case and accents, with prefix matching on the last word typed. Results show tasks and notes in separate sections, open items first. Filters: project, tag, kind, status. Results for a 10,000-item database appear within 100 ms on the reference phone.
+- Accept: searching "cafe" finds an item titled "Café avec Léa"; the benchmark over 10,000 seeded items reports a 95th percentile at or under 100 ms.
+
+**TSK-013** · M5 · both — A task has a start/stop timer. Starting a timer on one task stops the timer running on any other. A running timer shows a persistent notification with Stop and Done. Time can also be added or corrected by hand as start and end. The task screen shows total time spent next to the estimate.
+- Accept: starting B while A runs closes A's entry at that instant; the total of a task with entries of 20 and 25 minutes reads 45 min.
+
+**TSK-014** · M1 · both — Deleting an item moves it to Trash (DAT-005). Trash lists deleted items with the days left before purge, and offers Restore and Delete forever. Restoring records a `restored` event and re-creates runs for reminders still in the future.
+- Accept: a task deleted with a reminder two days ahead and restored the same day fires that reminder.
+
+## 5.2 Notes
+
+**NTE-001** · M3 · both — A note is an item of kind `note`: a title, a Markdown body, a project or the Inbox, tags, an optional pin, and optional reminders. Notes have no due, no priority shown, no estimate, no recurrence and no sub-items. There are no notebooks or folders beyond projects.
+- Accept: the note editor shows none of the task-only fields; the schema rejects a note with a due date.
+
+**NTE-002** · M3 · both — The note editor is a plain-text field with a toolbar that inserts Markdown for heading, bold, italic, bullet, numbered list, checkbox, quote, code and link. A read view renders that Markdown; tapping a rendered checkbox toggles `[ ]` and `[x]` in the text. Supported syntax is CommonMark plus task-list checkboxes; HTML in the text is shown as text, never interpreted.
+- Accept: a note containing each toolbar element renders as expected; a `<script>` tag in the body appears as literal text.
+
+**NTE-003** · M3 · both — Notes save automatically 500 ms after the last keystroke and when the editor loses focus or the app goes to the background. There is no save button. Phase 1 keeps no version history; undo and redo work within the editing session only.
+- Accept: killing the app 1 second after typing loses no text.
+
+**NTE-004** · M3 · both — Browse → Notes lists notes with pinned first, then by last edit, with the first line of the body as preview. A project screen shows its tasks and its notes in two sections.
+- Accept: pinning a note moves it above newer unpinned notes.
+
+**NTE-005** · M3 · both — A note can link to other items. Typing `[[` opens a picker of items by title; choosing one inserts `[[Title]]` and records a `related` link. The linked item shows the note under "Mentioned in". Renaming the target updates the text between the brackets in every note that links to it. Deleting the target leaves the text and removes the link.
+- Accept: linking note A to task B shows A under B's "Mentioned in"; renaming B changes the bracket text in A.
+
+**NTE-006** · M3 · both — Any line of a note can be turned into a task: from the line's context menu, or from a commitment suggestion. The line's text, minus list or checkbox markers, is run through the quick-add parser and opened in quick-add for confirmation. On save, the task is created with source `note_line`, a `made_from` link from the task to the note is recorded, and the line in the note is rewritten as `- [ ] [[Task title]]`. Completing the task changes that line to `- [x] [[Task title]]`.
+- Accept: converting "call Sam friday" in a note creates a task due Friday, replaces the line with the checkbox link, and ticking the task off updates the note text.
+
+**NTE-007** · M3 · both — Commitment detection. When a note is saved and the `detect_commitments` setting is `true`, each line is tested and a "Make it a task" suggestion is shown beside lines that pass. A line passes when (a) it is an unchecked checkbox line (`- [ ]` or `* [ ]`) that is not already a task link, or (b) it contains at least one date or time token as defined by CAP-004 and CAP-005 and a cue. A cue is a cue verb as the first word of the line (after list markers), or an obligation phrase anywhere in the line. Lines never tested: headings, block quotes, code blocks and inline code, checked checkboxes, lines ending with a question mark, lines longer than 200 characters, and lines already accepted or dismissed.
+
+| | English | French |
+|---|---|---|
+| Cue verbs | call, email, send, pay, buy, book, renew, cancel, submit, schedule, finish, write, review, fix, update, check, ask, tell, remind, order, return, pick, bring, prepare, reply, confirm, sign, file, register, pack | appeler, rappeler, envoyer, payer, acheter, réserver, renouveler, annuler, rendre, planifier, finir, terminer, écrire, relire, corriger, vérifier, demander, dire, commander, retourner, apporter, préparer, répondre, confirmer, signer, déposer, inscrire, prendre |
+| Obligation phrases | need to, needs to, have to, has to, must, should, don't forget, do not forget, remember to, todo:, to do: | il faut, je dois, on doit, nous devons, à faire, ne pas oublier, n'oublie pas, penser à, pense à |
+
+Both languages are tested on every line. Matching ignores case and accents.
+- Accept: every row of `corpus/commitments.tsv` gets the expected flag, including the documented false positive CM11.
+
+**NTE-008** · M3 · both — A suggestion is only ever a suggestion: nothing is created without a tap. Accepting runs NTE-006. Dismissing hides it for that line for good. Both are recorded in `note_suggestions` keyed by a hash of the line, so editing other lines does not bring a dismissed suggestion back; editing the line itself makes it eligible again.
+- Accept: dismissing a suggestion, editing another line and reopening the note shows no suggestion on the dismissed line.
+
+**NTE-009** · M3 · both — If, over the last 20 suggestions shown, more than half were dismissed, the app asks once: "These suggestions don't seem useful. Turn them off?" with Turn off and Keep. It does not ask again for 60 days.
+- Accept: dismissing 11 of 20 suggestions triggers the prompt exactly once.
+
+**NTE-010** · M3 · both — A note can carry reminders of kind `absolute` or `moment`. They fire once at `whisper` level, are not part of the promise ledger, and open the note when tapped.
+- Accept: a note with a reminder at 18:00 produces one silent notification and a run with `reminder_runs.in_ledger` = 0.
+
+**NTE-011** · M4 · both — A note pinned to a Moment (a `moment` reminder on a note) is shown as a notification each time that Moment fires, until the pin is removed. This is how "the shopping list appears when I get in the car" works.
+- Accept: a note pinned to the "car" Moment notifies on two successive connections that are further apart than the Moment's cooldown.
+
+## 5.3 Recurrence
+
+**REC-001** · M2 · both — A recurring task is a single task whose due moves forward. Completing or skipping it does not create a new row: it records an event, advances `items.due_date`, `items.due_time` and `items.occurrence_key` to the next occurrence, and leaves the status `open`. The series ends, and the task becomes `done`, when the rule has no further occurrence or the user chooses "Complete and stop repeating".
+- Accept: completing a daily task three days in a row leaves one row in `items`, three `completed` events and three ended runs.
+
+**REC-002** · M2 · both — Supported rules are this subset of RFC 5545: `FREQ` of `DAILY`, `WEEKLY`, `MONTHLY` or `YEARLY`; `INTERVAL` from 1 to 999; `BYDAY` with weekday codes, with an ordinal of 1 to 4 or -1 only under `MONTHLY`; `BYMONTHDAY` from 1 to 31 or -1; `UNTIL` as a date; `COUNT`. The week always starts on Monday for rule evaluation. Any other property makes the rule invalid, and it is rejected on save and on restore.
+- Accept: `FREQ=HOURLY`, `BYSETPOS=1` and `WKST=SU` are each rejected with a typed error naming the property.
+
+**REC-003** · M2 · both — In `fixed` mode the series follows the calendar from `items.rrule_anchor`. After completion or skip, the next occurrence is the first occurrence of the rule strictly later than both the current `items.occurrence_key` and the present moment. Occurrences missed while the task sat overdue are not replayed one by one.
+- Accept: a daily 09:00 task left untouched for three days and completed at 10:00 on the fourth day moves to 09:00 on the fifth day, with one `completed` event.
+
+**REC-004** · M2 · both — In `after_completion` mode the next occurrence is counted from the day of completion: completion date plus `INTERVAL` units of `FREQ`, keeping the original time of day. Only `FREQ` and `INTERVAL` are allowed in this mode.
+- Accept: "water plants every! 3 days" completed on 5 December is next due on 8 December, whatever its previous due date was.
+
+**REC-005** · M2 · both — Days that do not exist are skipped, as RFC 5545 specifies: a monthly rule on the 31st has no occurrence in a 30-day month, and a yearly rule on 29 February occurs only in leap years. When a rule is saved with a month day of 29, 30 or 31, the editor shows the hint "Some months are shorter. Use 'last day' to repeat on the final day of every month" with a one-tap switch to `BYMONTHDAY=-1`.
+- Accept: `FREQ=MONTHLY;BYMONTHDAY=31` anchored on 31 January next occurs on 31 March; the hint appears in the editor.
+
+**REC-006** · M2 · both — "Skip this one" advances the series like a completion but records a `skipped` event, and its live run ends as `moved`.
+- Accept: skipping a weekly task leaves it open, due one week later, with a `skipped` event.
+
+**REC-007** · M2 · both — Editing a recurring task's due date or time moves only the current occurrence and asks "Also change the repeat pattern?". Answering yes re-anchors the series at the new date and time. Editing the rule itself re-anchors at the current occurrence.
+- Accept: moving one occurrence of a Monday task to Tuesday and answering No leaves the following occurrence on Monday.
+
+**REC-008** · M2 · both — Recurrence expansion sits behind one Dart interface, `nextOccurrence(rule, anchor, after, zone) → local date-time or none`, implemented with the `rrule` package and verified against a conformance corpus written during SPK-005. Occurrence times are wall-clock times in the task's zone or floating; they are converted to instants only when a run is planned (REM-002).
+- Accept: the conformance corpus of at least 60 cases (month ends, leap years, clock changes in three zones, ordinals, `UNTIL` and `COUNT` boundaries) passes; a daily 02:30 task fires once on each clock-change day.

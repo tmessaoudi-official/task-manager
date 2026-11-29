@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Nagdone spec checker. Exit status 0 means the spec under docs/spec/ is internally consistent.
+
+It proves form, not product quality:
+  1. every chapter listed in REQUIRED exists;
+  2. every requirement has a unique ID, a known milestone, a platform tag and an `- Accept:` line,
+     plus an `- iPhone:` line when the platform tag is `differs` or `android`;
+  3. every requirement ID mentioned anywhere is defined somewhere;
+  4. no placeholder wording is left;
+  5. relative Markdown links resolve;
+  6. docs/spec/schema.sql executes in SQLite, follows the sync-readiness rules, and passes a smoke test;
+  7. every `table.column` named in a chapter exists in the schema, and every table is documented;
+  8. the corpus files are well formed, and the nag-plan vectors match tools/nag_plan.py.
+
+Usage: python3 tools/check-spec.py
+"""
+import csv
+import importlib.util
+import pathlib
+import re
+import sqlite3
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SPEC = ROOT / "docs" / "spec"
+
+REQUIRED = [
+    "README.md", "01-product.md", "02-data-model.md", "03-reminders-nag.md", "04-capture.md",
+    "05-tasks-notes.md", "06-moments.md", "07-insight.md", "08-screens.md", "09-android.md",
+    "10-iphone.md", "11-data-safety.md", "12-quality.md", "13-milestones.md", "14-later-phases.md",
+    "15-pins.md", "schema.sql", "schema-native.sql", "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv",
+]
+PREFIXES = "PRD DAT REM NAG CAP TSK NTE REC MOM INS UIX AND IOS SAF QLT SPK LTR".split()
+MILESTONES = "P0 M1 M2 M3 M4 M5 P2 P3 P4".split()
+BUILD_MILESTONES = "P0 M1 M2 M3 M4 M5".split()
+PLATFORMS = ("both", "differs", "android")
+
+ID = r"(?:%s)-\d{3}" % "|".join(PREFIXES)
+DEFINITION = re.compile(r"^\*\*(%s)\*\* · (\S+) · (\S+) — (.+)$" % ID)
+LOOKS_LIKE_DEFINITION = re.compile(r"^\*\*(%s)\*\*" % ID)
+REFERENCE = re.compile(r"\b(%s)\b" % ID)
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+COLUMN_REF = re.compile(r"`([a-z_]+)\.([a-z_]+)`")
+BANNED = [
+    (re.compile(r"\bTBD\b"), "TBD"),
+    (re.compile(r"\bTODO\b"), "TODO"),
+    (re.compile(r"\bFIXME\b"), "FIXME"),
+    (re.compile(r"\?\?\?"), "???"),
+    (re.compile(r"holdfast", re.I), "old working name"),
+    (re.compile(r"\be\.g\."), "e.g."),
+    (re.compile(r"\betc\b"), "etc"),
+    (re.compile(r"\band so on\b", re.I), "and so on"),
+    (re.compile(r"\bto be (defined|decided|determined)\b", re.I), "to be defined"),
+]
+# One owner per database file (DAT-006): the app database is opened by Dart only, the native store by native code only.
+APP_REQUIRED_TABLES = {"backup_log", "applied_actions"}
+NATIVE_REQUIRED_TABLES = {"run_state", "deliveries", "action_inbox", "widget_rows", "moment_index", "native_meta"}
+
+findings = []
+
+
+def fail(where, message):
+    findings.append("%s: %s" % (where, message))
+
+
+def rel(path):
+    return str(path.relative_to(ROOT))
+
+
+def check_files():
+    missing = [name for name in REQUIRED if not (SPEC / name).is_file()]
+    for name in missing:
+        fail("docs/spec/" + name, "required file is missing")
+    return not missing
+
+
+def check_requirements(chapters):
+    defined = {}
+    per_milestone = {m: 0 for m in MILESTONES}
+    for path in chapters:
+        lines = path.read_text(encoding="utf-8").split("\n")
+        in_fence = False
+        for number, line in enumerate(lines, 1):
+            where = "%s:%d" % (rel(path), number)
+            if line.startswith("```"):
+                in_fence = not in_fence
+            if in_fence or not LOOKS_LIKE_DEFINITION.match(line):
+                continue
+            match = DEFINITION.match(line)
+            if not match:
+                fail(where, "requirement line is not in the form '**ID** · milestone · platform — statement'")
+                continue
+            req_id, milestone, platform, _ = match.groups()
+            if req_id in defined:
+                fail(where, "%s is already defined at %s" % (req_id, defined[req_id]))
+            defined[req_id] = where
+            if milestone not in MILESTONES:
+                fail(where, "%s has unknown milestone '%s'" % (req_id, milestone))
+            else:
+                per_milestone[milestone] += 1
+            if platform not in PLATFORMS:
+                fail(where, "%s has unknown platform tag '%s'" % (req_id, platform))
+            block = []
+            for follower in lines[number:]:
+                if follower.startswith("#") or LOOKS_LIKE_DEFINITION.match(follower):
+                    break
+                block.append(follower.strip())
+            if not any(b.startswith("- Accept:") and len(b) > 20 for b in block):
+                fail(where, "%s has no '- Accept:' line" % req_id)
+            if platform in ("differs", "android") and not any(b.startswith("- iPhone:") and len(b) > 20 for b in block):
+                fail(where, "%s is tagged '%s' but has no '- iPhone:' line" % (req_id, platform))
+    for path in chapters:
+        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            for req_id in REFERENCE.findall(line):
+                if req_id not in defined:
+                    fail("%s:%d" % (rel(path), number), "reference to undefined requirement %s" % req_id)
+    milestones_text = (SPEC / "13-milestones.md").read_text(encoding="utf-8")
+    for milestone in BUILD_MILESTONES:
+        if not re.search(r"^#{2,3} %s\b" % milestone, milestones_text, re.M):
+            fail("docs/spec/13-milestones.md", "no heading for milestone %s" % milestone)
+        if per_milestone[milestone] == 0:
+            fail("docs/spec", "milestone %s has no requirement" % milestone)
+    return defined, per_milestone
+
+
+def check_wording_and_links(chapters):
+    for path in chapters:
+        in_fence = False
+        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            where = "%s:%d" % (rel(path), number)
+            if line.startswith("```"):
+                in_fence = not in_fence
+            for pattern, label in BANNED:
+                if pattern.search(line):
+                    fail(where, "placeholder wording: %s" % label)
+            if in_fence:
+                continue
+            for target in LINK.findall(line):
+                if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
+                    continue
+                file_part = target.split("#", 1)[0]
+                if not (path.parent / file_part).exists():
+                    fail(where, "broken link: %s" % target)
+
+
+def check_schema(chapters):
+    sql = (SPEC / "schema.sql").read_text(encoding="utf-8")
+    db = sqlite3.connect(":memory:")
+    db.execute("PRAGMA foreign_keys = ON")
+    try:
+        db.executescript(sql)
+    except sqlite3.Error as error:
+        fail("docs/spec/schema.sql", "does not execute: %s" % error)
+        return {}
+    tables = {}
+    for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'items_fts%'"):
+        info = db.execute("PRAGMA table_info(%s)" % name).fetchall()
+        tables[name] = {row[1] for row in info}
+        keys = [row for row in info if row[5]]
+        if len(keys) != 1 or keys[0][1] != "id" or keys[0][2].upper() != "TEXT":
+            fail("docs/spec/schema.sql", "table %s must have a single TEXT primary key named id" % name)
+    references = len(re.findall(r"\bREFERENCES\b", sql))
+    deferrable = len(re.findall(r"\bDEFERRABLE INITIALLY DEFERRED\b", sql))
+    if references != deferrable:
+        fail("docs/spec/schema.sql", "%d REFERENCES but %d DEFERRABLE INITIALLY DEFERRED" % (references, deferrable))
+    for table in APP_REQUIRED_TABLES:
+        if table not in tables:
+            fail("docs/spec/schema.sql", "table %s is missing" % table)
+    for table in NATIVE_REQUIRED_TABLES:
+        if table in tables:
+            fail("docs/spec/schema.sql", "table %s belongs to the native store, not to the app database" % table)
+    native = check_native_schema()
+    for name in set(native) & set(tables):
+        fail("docs/spec/schema-native.sql", "table %s is defined in both database files" % name)
+    if not db.execute("PRAGMA user_version").fetchone()[0]:
+        fail("docs/spec/schema.sql", "PRAGMA user_version is not set")
+    smoke(db)
+    model = (SPEC / "02-data-model.md").read_text(encoding="utf-8")
+    tables = dict(tables, **native)
+    for name in tables:
+        if "`%s`" % name not in model:
+            fail("docs/spec/02-data-model.md", "table %s is not documented" % name)
+    for path in chapters:
+        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+            for table, column in COLUMN_REF.findall(line):
+                if table in tables and column not in tables[table]:
+                    fail("%s:%d" % (rel(path), number), "%s.%s is not a column in schema.sql" % (table, column))
+    return tables
+
+
+def check_native_schema():
+    where = "docs/spec/schema-native.sql"
+    sql = (SPEC / "schema-native.sql").read_text(encoding="utf-8")
+    db = sqlite3.connect(":memory:")
+    try:
+        db.executescript(sql)
+    except sqlite3.Error as error:
+        fail(where, "does not execute: %s" % error)
+        return {}
+    tables = {}
+    for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+        info = db.execute("PRAGMA table_info(%s)" % name).fetchall()
+        tables[name] = {row[1] for row in info}
+        keys = [row for row in info if row[5]]
+        if len(keys) != 1 or keys[0][1] != "id" or keys[0][2].upper() != "TEXT":
+            fail(where, "table %s must have a single TEXT primary key named id" % name)
+    for table in NATIVE_REQUIRED_TABLES:
+        if table not in tables:
+            fail(where, "table %s is missing" % table)
+    if re.search(r"\bfts5\b|\bREFERENCES\b", sql, re.I):
+        fail(where, "the native store must not use fts5 or foreign keys (it runs on the system SQLite and stands alone)")
+    if not db.execute("PRAGMA user_version").fetchone()[0]:
+        fail(where, "PRAGMA user_version is not set")
+    return tables
+
+
+def smoke(db):
+    """A few inserts that must succeed and a few that the constraints must reject."""
+    now = 1796000000000
+    good = [
+        ("INSERT INTO projects (id, name, sort_key, created_at, updated_at) VALUES ('p1', 'Home', 'a0', ?, ?)", (now, now)),
+        ("INSERT INTO items (id, kind, project_id, title, sort_key, due_kind, due_date, due_time, created_at, updated_at)"
+         " VALUES ('t1', 'task', 'p1', 'Call the dentist', 'a0', 'datetime', '2026-12-03', '15:00', ?, ?)", (now, now)),
+        ("INSERT INTO items (id, kind, title, body, sort_key, created_at, updated_at)"
+         " VALUES ('n1', 'note', 'Ideas', 'call Sam friday', 'a1', ?, ?)", (now, now)),
+        ("INSERT INTO reminders (id, item_id, kind, offset_min, created_at, updated_at) VALUES ('r1', 't1', 'relative', 0, ?, ?)", (now, now)),
+        ("INSERT INTO reminder_runs (id, reminder_id, item_id, occurrence_key, scheduled_at, level, created_at, updated_at)"
+         " VALUES ('u1', 'r1', 't1', '2026-12-03T15:00', ?, 'nudge', ?, ?)", (now, now, now)),
+    ]
+    bad = [
+        ("a note with a due date", "INSERT INTO items (id, kind, title, sort_key, due_kind, due_date, created_at, updated_at)"
+         " VALUES ('x1', 'note', 'n', 'a2', 'date', '2026-12-03', 1, 1)"),
+        ("a task with status archived", "INSERT INTO items (id, kind, title, sort_key, status, created_at, updated_at)"
+         " VALUES ('x2', 'task', 't', 'a3', 'archived', 1, 1)"),
+        ("a datetime due without a time", "INSERT INTO items (id, kind, title, sort_key, due_kind, due_date, created_at, updated_at)"
+         " VALUES ('x3', 'task', 't', 'a4', 'datetime', '2026-12-03', 1, 1)"),
+        ("a relative reminder with an absolute time", "INSERT INTO reminders (id, item_id, kind, offset_min, at_date, at_time, created_at, updated_at)"
+         " VALUES ('x4', 't1', 'relative', 0, '2026-12-03', '15:00', 1, 1)"),
+        ("a second run for the same occurrence", "INSERT INTO reminder_runs (id, reminder_id, item_id, occurrence_key, scheduled_at, level, created_at, updated_at)"
+         " VALUES ('x5', 'r1', 't1', '2026-12-03T15:00', 1, 'nudge', 1, 1)"),
+    ]
+    try:
+        for statement, values in good:
+            db.execute(statement, values)
+        db.commit()
+        hit = db.execute("SELECT count(*) FROM items_fts WHERE items_fts MATCH 'dentist'").fetchone()[0]
+        if hit != 1:
+            fail("docs/spec/schema.sql", "smoke test: full-text search did not find the inserted task")
+    except sqlite3.Error as error:
+        fail("docs/spec/schema.sql", "smoke test: a valid insert was rejected: %s" % error)
+        return
+    for label, statement in bad:
+        try:
+            db.execute(statement)
+            db.commit()
+            fail("docs/spec/schema.sql", "smoke test: the schema accepted %s" % label)
+        except sqlite3.Error:
+            db.rollback()
+
+
+def read_tsv(name):
+    path = SPEC / "corpus" / name
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = [row for row in csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE) if row and not row[0].startswith("#")]
+    header, body = rows[0], rows[1:]
+    for number, row in enumerate(body, 2):
+        if len(row) != len(header):
+            fail("docs/spec/corpus/%s row %d" % (name, number), "%d cells, header has %d" % (len(row), len(header)))
+        elif any(not cell.strip() for cell in row):
+            fail("docs/spec/corpus/%s row %d" % (name, number), "empty cell (write '-' for none)")
+    return header, [row for row in body if len(row) == len(header)]
+
+
+def check_corpus():
+    counts = {}
+    header, rows = read_tsv("quick-add.tsv")
+    counts["quick-add"] = len(rows)
+    languages = {row[header.index("lang")] for row in rows} if "lang" in header else set()
+    if len(rows) < 50:
+        fail("docs/spec/corpus/quick-add.tsv", "needs at least 50 rows, has %d" % len(rows))
+    if not {"en", "fr"} <= languages:
+        fail("docs/spec/corpus/quick-add.tsv", "needs rows for both en and fr")
+    ids = [row[0] for row in rows]
+    if len(ids) != len(set(ids)):
+        fail("docs/spec/corpus/quick-add.tsv", "duplicate row id")
+
+    header, rows = read_tsv("commitments.tsv")
+    counts["commitments"] = len(rows)
+    expected = [row[header.index("flag")] for row in rows] if "flag" in header else []
+    if expected.count("no") < 10 or expected.count("yes") < 10:
+        fail("docs/spec/corpus/commitments.tsv", "needs at least 10 'yes' rows and 10 'no' rows")
+
+    header, rows = read_tsv("nag-plan.tsv")
+    counts["nag-plan"] = len(rows)
+    spec = importlib.util.spec_from_file_location("nag_plan", ROOT / "tools" / "nag_plan.py")
+    nag_plan = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nag_plan)
+    levels = set()
+    for number, row in enumerate(rows, 2):
+        row_id, level, t0, quiet_start, quiet_end, expected_plan = row
+        levels.add(level)
+        actual = nag_plan.render(level, nag_plan.parse_clock(t0), nag_plan.parse_clock(quiet_start), nag_plan.parse_clock(quiet_end))
+        if actual != expected_plan:
+            fail("docs/spec/corpus/nag-plan.tsv row %d (%s)" % (number, row_id), "expected plan differs from tools/nag_plan.py: %s" % actual)
+    if levels != set(nag_plan.OFFSETS):
+        fail("docs/spec/corpus/nag-plan.tsv", "must cover every level: %s" % ", ".join(sorted(nag_plan.OFFSETS)))
+    return counts
+
+
+def list_milestone(milestone):
+    """Print the requirements tagged with one milestone: the scope list chapter 13 points to."""
+    for path in sorted(SPEC.glob("*.md")):
+        for line in path.read_text(encoding="utf-8").split("\n"):
+            match = DEFINITION.match(line)
+            if match and match.group(2) == milestone:
+                statement = match.group(4)
+                print("%s  %-8s %s" % (match.group(1), match.group(3), statement if len(statement) <= 110 else statement[:107] + "..."))
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--list":
+        list_milestone(sys.argv[2])
+        return
+    if not check_files():
+        report({}, {}, {}, {})
+        return
+    chapters = sorted(SPEC.glob("*.md"))
+    defined, per_milestone = check_requirements(chapters)
+    check_wording_and_links(chapters)
+    tables = check_schema(chapters)
+    counts = check_corpus()
+    report(defined, per_milestone, tables, counts)
+
+
+def report(defined, per_milestone, tables, counts):
+    for finding in findings:
+        print("FAIL  " + finding)
+    print("requirements: %d   tables: %d   corpus rows: %s" % (
+        len(defined), len(tables), ", ".join("%s=%d" % item for item in sorted(counts.items())) or "-"))
+    if per_milestone:
+        print("per milestone: " + "  ".join("%s=%d" % (m, per_milestone[m]) for m in MILESTONES))
+    print("RESULT: %s (%d finding%s)" % ("FAIL" if findings else "PASS", len(findings), "" if len(findings) == 1 else "s"))
+    sys.exit(1 if findings else 0)
+
+
+if __name__ == "__main__":
+    main()
