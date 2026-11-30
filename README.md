@@ -13,7 +13,8 @@ A local-first task and note app for the phone that nags you until it's done. Pha
 | [`docs/research/exploration.html`](docs/research/exploration.html) | The same report as a designed page. |
 | [`docs/research/raw/`](docs/research/raw/) | The six research dives and their adversarial verification reports. |
 | [`docs/research/naming.md`](docs/research/naming.md) | Name availability research: why **Nagdone** (decision D10). The report itself still uses the earlier working name "Holdfast". |
-| [`docs/plans/task-manager-exploration.plan.md`](docs/plans/task-manager-exploration.plan.md) | Decisions log and plan status. |
+| [`docs/plans/task-manager-exploration.plan.md`](docs/plans/task-manager-exploration.plan.md) | Decisions log and plan status. Resuming work? Start with its "Resume brief". |
+| [`docs/resume/`](docs/resume/README.md) | Resume kit for the open step 17 (handoff, sabotage script, cold-read prompt, expertise files), so a session on any machine, a cloud one included, can continue. |
 
 ## Stack
 

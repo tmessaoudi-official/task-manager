@@ -1,7 +1,8 @@
 # Handoff
 
-Copied 2026-11-30 from the PC-only handoff and updated to the state after that day's push. On the PC the original lives in
-`~/.claude/projects/-stack-projects-personal-task-manager/memory/sessions/handoff.md`.
+Copied 2026-11-30 from the PC-only handoff and updated to the state after that day's push. The PC copy
+(`~/.claude/projects/-stack-projects-personal-task-manager/memory/sessions/handoff.md`) was empty after that day's session
+start, so this file is now the reference.
 
 ## State
 The Nagdone spec (`docs/spec/`: 247 requirements, 16 chapters) is written, and `python3 tools/check-spec.py` passes (PASS, 0
