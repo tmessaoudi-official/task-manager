@@ -1,23 +1,24 @@
 # 13. Milestones
 
-Phase 1 is delivered in a Phase 0 of experiments followed by five milestones. Each milestone ends with something the author uses daily. The requirements of a milestone are those tagged with it; list them with:
+Phase 1 is delivered in a Phase 0 of experiments followed by six milestones. Each milestone ends with something the author uses daily. The requirements of a milestone are those tagged with it; list them with:
 
 ```
 python3 tools/check-spec.py --list M1
 ```
 
-Effort figures are rough planning numbers for one developer. [Speculative: derived from the report's 540-hour Phase 1 estimate, re-cut for the new scope; not measured]
+Effort figures are rough planning numbers for one developer. [Speculative: derived from the report's 540-hour Phase 1 estimate, re-cut for the new scope; not measured] The adaptive rules of chapter 16 account for about 125 of these hours: 10 in M2, 35 in M3 and 80 in M6.
 
 | Milestone | Outcome | Effort |
 |---|---|---|
 | P0 | The eight riskiest assumptions are tested on the reference phone | 60 h |
 | M1 | Capture and remind: a usable daily app with reliable one-shot reminders | 195 h |
-| M2 | Nag engine: recurring tasks and reminders that insist until decided | 150 h |
-| M3 | Capture everywhere and notes | 130 h |
+| M2 | Nag engine: recurring tasks and reminders that insist until decided | 160 h |
+| M3 | Capture everywhere and notes | 165 h |
 | M4 | Moments and automatic backup | 75 h |
 | M5 | Honest mirror | 120 h |
+| M6 | Adaptive rules: the app adjusts to its user | 80 h |
 
-Order matters: M1 before everything; M2 before M5 (the ledger needs chains); M3 and M4 can swap.
+Order matters: M1 before everything; M2 before M5 (the ledger needs chains); M3 and M4 can swap; M6 comes last (its rules read the history that M2 to M5 record).
 
 ## P0 — Experiments
 
@@ -67,13 +68,13 @@ In M1 every nag level behaves as a single fire on the `gentle` channel (NAG-001)
 
 ## M2 — Nag engine
 
-Scope: recurrence and its quick-add forms; the four levels and their chains; quiet hours; the snooze sheet; the decision sheet after two snoozes; Not today with slip reasons; outcomes and the Decide card; future-self message; the full-screen alarm tier; the manufacturer guide; catch-up after downtime is already in M1 and is re-tested with chains.
+Scope: recurrence and its quick-add forms; the four levels and their chains; quiet hours; the snooze sheet; the decision sheet after two snoozes; Not today with slip reasons; outcomes and the Decide card; future-self message; the full-screen alarm tier; the manufacturer guide; catch-up after downtime is already in M1 and is re-tested with chains. From chapter 16: the shared rules, recording the snooze choice (ADP-010) and the content of the group summary (ADP-015).
 
 **Exit of M2:** all M2 requirements done; the soak test passes with `nag`-level chains; 14 days of daily use. Decision R7 is confirmed or adjusted by the author from that use (quiet hours, number of steps, gaps), and any change is made in `tools/nag_plan.py`, `corpus/nag-plan.tsv` and NAG-003 together.
 
 ## M3 — Capture everywhere and notes
 
-Scope: widget, Quick Settings tile, share target, app shortcuts; notes with Markdown, links and pins; turning a line into a task; commitment detection; search; readable export.
+Scope: widget, Quick Settings tile, share target, app shortcuts; notes with Markdown, links and pins; turning a line into a task; commitment detection; search; readable export. From chapter 16: the duplicate hint, the project and tag hint, the repeat proposal, the linked note in a reminder and the notes for today, each with its switch.
 
 **Exit of M3:** all M3 requirements done; 7 days of daily use including notes; the commitment corpus passes and the author's dismiss rate over that week is recorded as the first real measure of the detector.
 
@@ -87,4 +88,10 @@ Scope: Moments on Bluetooth connect and disconnect, the `&label` token, notes pi
 
 Scope: time tracking; the ledger and kept rate; slip reasons; estimate ratio and hints; capacity meter with optional calendar busy time; slip forecast; zombies; reliability report; shutdown review.
 
-**Exit of M5 and of Phase 1:** all Phase 1 requirements done; 30 consecutive days of daily use with every reminder accounted for in the delivery log; every figure on the Mirror tab traced by hand once to its rows (PRD-007); the Phase 1 exit report written, including the SAF-012 checklist and the list of what the author would change before Phase 2.
+**Exit of M5:** all M5 requirements done; 30 consecutive days of daily use with every reminder accounted for in the delivery log; every figure on the Mirror tab traced by hand once to its rows (PRD-007).
+
+## M6 — Adaptive rules
+
+Scope: the rules of chapter 16 that read history or capacity: the snooze order, the "At a Moment" snooze, the two level proposals, the day that fits, the blocker follow-up, the Inbox sort and the forgotten lists. M6 comes last on purpose: by then the app holds the weeks of snoozes, outcomes and estimates these rules need, recorded since M2.
+
+**Exit of M6 and of Phase 1:** all Phase 1 requirements done; 14 days of daily use with every rule switched on; for each rule, the number of times it spoke and the author's accept and dismiss counts are recorded, and a rule dismissed more than half the time either has its thresholds changed in `tools/adapt_rules.py`, `corpus/adaptive.tsv` and chapter 16 together, or is removed; the Phase 1 exit report written, including the SAF-012 checklist and the list of what the author would change before Phase 2.

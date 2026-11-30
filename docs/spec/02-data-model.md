@@ -18,7 +18,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 **DAT-004** · M1 · both — Time is stored in three forms and never mixed. An instant is an `INTEGER` of milliseconds since the Unix epoch in UTC (columns ending in `_at`). A calendar date is `TEXT` `YYYY-MM-DD`. A wall-clock time is `TEXT` `HH:MM` in 24-hour form. A time zone is an IANA name, and `NULL` means floating: the same wall-clock time wherever the phone is. A user's intended time ("09:00") is always stored as date + time + zone, never as an instant.
 - Accept: a task due `2027-03-28` `09:00` floating, created in Europe/Paris, is still shown and fired at 09:00 after the phone's zone is changed to America/New_York.
 
-**DAT-005** · M1 · both — Deleting a project, tag, item, reminder, Moment or time entry sets `deleted_at`. Deleted rows are hidden everywhere except Trash, where items stay restorable for 30 days. A daily purge removes rows whose `deleted_at` is older than 30 days, children first.
+**DAT-005** · M1 · both — Deleting a project, tag, item, reminder, Moment or time entry sets `deleted_at`. Deleted rows are hidden everywhere except Trash, where items stay restorable for 30 days. A daily purge removes rows whose `deleted_at` is older than 30 days, children first, and with each purged item the rows of `suggestions` about it.
 - Accept: a deleted task appears in Trash, can be restored with its tags and reminders, and is physically absent 31 days later; `PRAGMA foreign_key_check` returns no row after the purge.
 
 **DAT-006** · M1 · differs — One owner per database file. `nagdone.db` is opened by Dart only. A second file, `native.db`, the native store, is opened by native code only (Kotlin on Android), with the platform's own SQLite. Neither side ever opens the other's file, not even to read. They exchange data only through the generated channel API of AND-005. The native store holds scheduler state, the delivery log, the action inbox and three small snapshots (section 2.4); it is never exported and never synced.
@@ -42,6 +42,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
   4. An item whose status is not `open` has no run with `reminder_runs.outcome` = `live`.
   5. At most one time entry is running at any moment.
   6. `items.first_step_for` is set on at most one task per day.
+  7. A `blocks` link joins two tasks, and no chain of `blocks` links leads from a task back to itself (ADP-031).
 - Accept: one unit test per invariant attempts the violating write through the domain API and receives a typed error, and the database is unchanged afterwards.
 
 ## 2.2 Tables
@@ -52,13 +53,14 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 | `tags` | Tag names, unique without regard to case, no spaces. | yes | Dart |
 | `items` | Tasks and notes. | yes | Dart |
 | `item_tags` | Which tags an item carries. | yes | Dart |
-| `item_links` | Directed links between items: `made_from` (task created from a note line) and `related`. | yes | Dart |
+| `item_links` | Directed links between items: `made_from` (task created from a note line), `related`, and `blocks` (from a blocker to the task it blocks, ADP-031). | yes | Dart |
 | `item_events` | Append-only history used by insight: created, completed, reopened, dropped, rescheduled, skipped, snoozed, converted, restored. | yes | Dart |
 | `time_entries` | Start/stop time spent on a task. | yes | Dart |
 | `moments` | Reusable cues: a Bluetooth device connecting or disconnecting. | yes | Dart |
 | `reminders` | What should fire for an item: at an absolute time, relative to the due time, or at a Moment. | yes | Dart |
 | `reminder_runs` | One row per reminder per occurrence: the nag chain instance and its promise-ledger outcome. | yes | Dart |
 | `note_suggestions` | Which detected commitment lines were accepted or dismissed. | yes | Dart |
+| `suggestions` | Proposals made by the adaptive rules of chapter 16 and what the user did with each (ADP-005). | yes | Dart |
 | `reviews` | One row per completed or started shutdown review. | yes | Dart |
 | `settings` | Key/value settings. Rows with scope `device` are not exported. | `user` scope only | Dart |
 | `applied_actions` | Ids of native actions already applied, for exactly-once draining (REM-011). Rows older than 30 days are purged. | no | Dart |
@@ -82,10 +84,12 @@ The full-text index `items_fts` is derived from `items` by triggers and is rebui
 ### Reminders and runs
 
 - A reminder says *when in principle*: `reminders.kind` with `reminders.at_date`/`reminders.at_time`/`reminders.at_tz` (absolute), `reminders.offset_min` (relative to the due time, zero or negative) or `reminders.moment_id`.
+- `reminders.once` marks a Moment reminder added by the "At a Moment" snooze; it is soft-deleted when the task is completed, skipped or dropped (ADP-012).
 - No fire instant is stored on a reminder. The instant is computed (REM-002) and stored on the run as `reminder_runs.scheduled_at`. This resolves the contradiction in the research report, which stored a UTC fire time next to a rule forbidding it.
 - `reminder_runs.occurrence_key` identifies the occurrence: the scheduled local date-time for timed runs, `m:<epoch ms>` for Moment runs. The pair (reminder, occurrence) is unique, which makes run creation idempotent.
 - `reminder_runs.outcome` is the ledger result (NAG-013). `reminder_runs.in_ledger` is 0 for whisper-level runs and for runs on notes.
 - The scheduler's working copy of a live run is its `run_state` row in the native store (section 2.4).
+- A `snoozed` event records the choice taken in `item_events.to_value` and where it was taken in `item_events.from_value` (ADP-010).
 
 ## 2.3 Settings
 
@@ -113,6 +117,7 @@ Every setting is a row in `settings`; a missing row means the default. Values ar
 | `shutdown_enabled` | `true` | user | Whether the shutdown review prompt fires. |
 | `shutdown_time` | `18:30` | user | When it fires. |
 | `detect_commitments` | `true` | user | Commitment detection in notes (NTE-007). |
+| `adaptive_off` | empty | user | Keys of the adaptive rules that are switched off, separated by commas (ADP-006). |
 | `calendar_busy` | `false` | device | Subtract the phone's calendar events from capacity (INS-009). |
 | `fullscreen_alarm` | `false` | device | Full-screen tier for alarm-level tasks (NAG-015). |
 | `hide_lock_titles` | `false` | device | Show "Reminder" instead of the title on the lock screen (SAF-010). |

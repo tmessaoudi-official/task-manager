@@ -59,7 +59,7 @@ The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgen
 - Accept: no "trampoline" warning appears in logcat when a button is tapped; the receiver's measured run time in the SPK-002 spike is under 500 ms at the 95th percentile.
 - iPhone: actions are delivered to the app's notification delegate after a background launch. [Verified: URL in REM-007]
 
-**AND-008** · M1 · android — Notifications of one run reuse one notification id, derived from the run id, so each new step replaces the previous one. Runs are grouped under a summary when four or more are visible.
+**AND-008** · M1 · android — Notifications of one run reuse one notification id, derived from the run id, so each new step replaces the previous one. Runs are grouped under a summary when four or more are visible; the summary's content is fixed by ADP-015.
 - Accept: a nag-level chain shows one notification that updates, not seven.
 - iPhone: mechanism: one thread identifier groups a run's notifications; earlier delivered steps are removed when the app next runs. Limit: without the app running, earlier steps stay visible in Notification Centre. [Unverified: Phase 2 spike LTR-003]
 

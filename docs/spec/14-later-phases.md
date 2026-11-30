@@ -35,7 +35,7 @@ Phases 2 to 4 are described at interface level only: what each will add, what Ph
 - Accept: the Phase 2 spec contains the desktop reminder design and a statement of which phone-only features (Moments, widget, tile) have no desktop counterpart.
 - Basis: resident scheduler need. [Verified: exploration report §4.2]
 
-**LTR-009** · P2 · both — A local tool server on the desktop that lets an AI assistant on the same machine read and add tasks, with no cloud service involved.
+**LTR-009** · P2 · both — A local tool server on the desktop that lets an AI assistant on the same machine read and add tasks, with no cloud service involved. The assistant is whatever the user already runs on that machine; Nagdone ships none and pays for none (ruling R8).
 - Accept: the Phase 2 spec lists the tools exposed, each mapped to a domain operation of Phase 1, and the confirmation rule for writes.
 
 **LTR-010** · P2 · both — Two-way calendar sync with one provider. Decision D4, which provider comes first, is open and is taken when the Phase 2 spec is written. Phase 1 only reads busy time from the phone's own calendar (INS-009).
@@ -43,10 +43,11 @@ Phases 2 to 4 are described at interface level only: what each will add, what Ph
 
 ## 14.2 Phase 3: assistance
 
-**LTR-011** · P3 · both — AI model features behind one interface, using a hosted model with the user's own key (decision D8): free-text capture beyond the grammar of chapter 4, breaking a task into steps, a weekly summary in words. Interface that Phase 1 guarantees: every such feature produces the same `Draft` object as the quick-add parser or a list of them, and nothing is saved without the user's confirmation; the deterministic parser stays the default and the offline path.
-- Accept: the Phase 3 spec defines the interface, the data sent to the model for each feature, and the off switch; Phase 1 code has no dependency on it.
+**LTR-011** · P3 · differs — Optional on-phone model. No feature of any phase sends the user's data to a paid or remote AI service, and no feature requires a model (ruling R8). Phase 3 may add a model that runs on the phone itself, at no cost per use, on phones that provide one, for three things: free-text capture beyond the grammar of chapter 4, breaking a task into steps, and a weekly summary in words. Each of them is off by default, absent on a phone without a suitable model, and never the only way to do something: the deterministic parser and the rules of chapter 16 stay the default and the offline path. Interface that Phase 1 guarantees: every such feature produces the same `Draft` object as the quick-add parser, or a list of them, and nothing is saved without the user's confirmation.
+- Accept: the Phase 3 spec opens with a research result that names the on-phone model interface, the phones that have it, its licence terms and its cost, each with a source; if the cost is not zero or no such interface qualifies, this requirement is dropped and nothing else in the spec changes. Phase 1 code has no dependency on it.
+- iPhone: mechanism: the platform's own on-phone model, if one is offered to apps at no cost. Limit: not researched. Fallback: the feature is absent. [Unverified: on-phone model availability on Android and on iPhone is from recall, not from a source read for this spec; the research result above settles it]
 
-**LTR-012** · P3 · both — A paid option for hosted sync and AI features (decision D12), with the app itself remaining free and open source.
+**LTR-012** · P3 · both — A paid option for hosted sync (decision D12), with the app itself remaining free and open source. No assistance feature is ever part of a paid option (ruling R8).
 - Accept: the Phase 3 spec states what is paid, what stays free, and that self-hosting remains possible.
 
 **LTR-013** · P3 · both — Voice capture: speech to text feeding the quick-add field.

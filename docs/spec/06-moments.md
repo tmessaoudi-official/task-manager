@@ -27,7 +27,7 @@ Why this exists: a reminder tied to a concrete situation is acted on far more of
 **MOM-007** · M4 · both — Ledger rule for Moment runs: the promise is made when the Moment fires, not before. A Moment run is `kept` if the task is completed within 60 minutes of the firing, and otherwise follows NAG-013. A task that waits for a Moment that never happens makes no promise and is never `broken`.
 - Accept: a task tied to "car" that waits two weeks without a connection has no run and does not appear in the ledger.
 
-**MOM-008** · M4 · both — A task or note can combine a Moment reminder with a due date. The Moment reminder then fires only on firings that occur on or after the due date's logical day; before that day it stays silent.
+**MOM-008** · M4 · both — A task or note can combine a Moment reminder with a due date. The Moment reminder then fires only on firings that occur on or after the due date's logical day; before that day it stays silent. A Moment reminder added by the "At a Moment" snooze (ADP-012) follows the same rule and is removed when that occurrence of the task ends.
 - Accept: "return parcel friday &car" does not notify on Thursday's drive and notifies on Friday's.
 
 **MOM-009** · M4 · both — Settings → Moments lists each Moment with its device, kind, last firing time and the number of items waiting on it, and offers "Test now", which simulates a firing.

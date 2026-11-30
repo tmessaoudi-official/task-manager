@@ -31,6 +31,7 @@
 - [2026-11-29 20:50] AGREED: Smart behaviour packs added to the Phase 1 spec, all four: Reminding (adaptive nag level, snooze choices ordered by what worked, grouped alerts, earned quiet), Notes (linked note shown with a task's reminder, forgotten lists in the evening review, linked notes on Today), Capture (duplicate warning, project and tag suggestions, repeat detection), Planning (reschedule choices that show which day has room, blocker follow-up, inbox sort for old items).
 - [2026-11-29 20:50] AGREED: Autonomy rule for smart behaviour: mixed. The app may order and group on its own; anything that changes a time, a nag level or a task needs one tap; every smart choice carries a 'Why?' line with the numbers behind it.
 - [2026-11-29 20:52] AGREED: Spec update plan approved (steps 11-17): smart behaviour goes into a new chapter 16 (prefix ADP) with one shared suggestion mechanism and reference functions with test rows; Phase 1 gains a sixth milestone M6 for the history-based rules (grouped alerts in M2, capture pack and note links in M3); the existing spec is committed locally as a checkpoint before any edit, without push.
+- [2026-11-29 21:09] ASSUMED (review): Adaptive rule thresholds and details in chapter 16, picked as first values to be confirmed at the exit of M6: snooze order needs 5 uses and a 50% done rate over 90 days and moves only the best choice; stronger level at 3 broken of the newest 5 runs, quieter level at 8 kept runs with no snooze, both for recurring tasks only, floor nudge, alarm never proposed, 30-day pause; duplicate at 75% shared words; project or tag hint at 3 tasks and 80% over 180 days; repeat proposal on six exact spacings of three tasks; day fits at 80% of capacity; Inbox sort at 5 items older than 7 days; forgotten list at 14 days; turn-off question at 6 of 10 dismissed. Also: a reminders.once column for the At a Moment snooze, and the blocker link changes no reminder — because each is the simplest rule consistent with the approved packs and the mixed autonomy ruling. Alternatives: per-project levels, looser spacing tolerance for repeats, pausing a blocked task's reminders
 
 ## Formal Plan
 1. Repo setup: git init + local identity/signing (done), README + .gitignore, gh repo create --public, signed initial commit, push.
@@ -52,6 +53,46 @@ Goal: an implementation-ready spec for Nagdone as a mobile app (Android built fi
 Acceptance: checker reports zero findings; schema executes; every Phase 0-1 requirement has an ID, a platform tag and an acceptance line; the cold-read returns no blocking question for milestone M1.
 Rollback: `git checkout -- README.md docs/plans/` and delete `docs/spec/` and `tools/`. Nothing is committed unless the user asks.
 
+### Spec update plan (approved 2026-11-29, evening)
+
+Goal: remove paid AI from the spec and add rule-based adaptive behaviour (four families: reminding, capture, planning, notes) as chapter 16, with a sixth milestone M6; then run the certification step 10 never reached. Rulings: the three AGREED entries of 2026-11-29 20:50 and the plan approval that follows them.
+
+11. Checker first, run red: require `16-adaptive.md`, prefix `ADP`, milestone M6, `corpus/adaptive.tsv` checked against `tools/adapt_rules.py`; fail on paid-AI wording.
+12. AI rule: D8 withdrawn, D12 hosted sync only, LTR-011 rewritten as an optional free on-phone model, LTR-012 reworded (`01-product.md`, `14-later-phases.md`, spec `README.md`).
+13. Data: `suggestions` table, `blocks` link kind, snooze choice in `item_events.to_value`, setting `adaptive_off` (`schema.sql`, `02-data-model.md`).
+14. Reference functions and hand-written test rows (`tools/adapt_rules.py`, `corpus/adaptive.tsv`).
+15. Chapter 16: shared rules, then reminding, capture, planning, notes (22 requirements: 2 in M2, 12 in M3, 8 in M6, after 6C round 1 moved ADP-001 to ADP-004 from M2 to M3).
+16. Knock-on edits: chapters 3, 5, 7, 8, 9, 10, 12, 13, spec `README.md`, top `README.md`.
+17. Checker green, one sabotage run per new check, then 6C on the whole spec (advisor + cold read of the M1 chapters). Supersedes step 10.
+
+Acceptance: checker reports zero findings; every adaptive rule passes its rows, with at least one "no proposal" row per rule; no paid-AI wording remains; the cold read returns no blocking question for M1.
+Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/spec/16-adaptive.md`, `docs/spec/corpus/adaptive.tsv`, `tools/adapt_rules.py` (6d4f3f7 is the checkpoint commit of the spec as the first session left it).
+
+### Resume brief (written 2026-11-30 from the raw transcripts; read this first)
+
+Where it stopped: session `f84f518e` hit the 5-hour usage limit on 2026-11-29 at 21:18, inside step 17 (gate 6C). Steps 11 to 16 are complete on disk. Nothing after the checkpoint `6d4f3f7` is committed, and `6d4f3f7` itself is not pushed (`origin/master` is at `075c55c`). The next session runs on Opus and resumes at step 17.
+
+Verified on 2026-11-30: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 22 tables, 76 adaptive test rows; per milestone P0=9 M1=110 M2=31 M3=32 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2. Every design and scope answer the user gave in sessions `016f4e97` and `f84f518e` has its entry in the Decisions Log above (checked answer by answer; size, tier and model gate answers are not logged, by design).
+
+What step 17 still needs, in order:
+
+- 17a. Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
+- 17b. Sabotage script: it lived in the dead session's `/tmp` scratchpad, which is gone. Recover it from `~/.claude/projects/-stack-projects-personal-task-manager/f84f518e-4752-49f0-877d-cb8ab2c60c70.jsonl`: the commands naming `sabotage.py` are in lines 529 (the heredoc that creates it), 535, 545, 550, 552, 642 (where `shown=` became `later=`) and 654; replay the ones that write the file, in order. Last result: 20 of 20 mutations caught. Propose keeping it in `tools/` so it cannot be lost again.
+- 17c. Cold read of the M1 chapters by a fresh agent. The user chose "Advisor + cold read" on opus on 2026-11-29; in spec mode the tier and the model are asked again. The agent read chapters 1, 2, 3, 4, 5, 8, 9, 11, 12, 13 and both schemas, then died with the usage limit and returned no finding. Its full prompt is in the same `.jsonl`, line 617. The expertise gate is satisfied: `~/.claude/projects/-stack-projects-personal-task-manager/expertise/index.md` and `practices.md` exist (the scan flags the two `.sql` schemas as dumps; that is a false positive).
+- 17d. Apply the cold reader's findings, re-run the checker and the sabotage script, then 6C round 2 with `advisor()`. Round 1 is done: requirements tagged before their milestone and five wording defects in chapter 16, all applied (17 edits in `16-adaptive.md`, the `inbox_sort` input renamed from `shown` to `later`, rows AD08 and AD09 added).
+- 17e. Closing: the four-row evidence table, Phase 7, Phase 8, then ask the user about committing (spec mode: only on request, by pathspec, no Co-Authored-By, no force-push).
+
+To tell the user plainly at the close (never delivered, the session died first):
+
+- Earned quiet is narrow: only recurring tasks set to `nag` or `alarm`.
+- Grouped alerts already existed (NAG-006, AND-008); ADP-015 only specifies the summary content.
+- The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 195 + 160 + 165 + 75 + 120 + 80). Speculative.
+- Three `ASSUMED (review)` entries above await a ruling: two of 16:03 and the thresholds of 21:09.
+
+Stance to keep (user rulings 2026-11-29): a mobile app with "maximum imagination and innovation"; in every brainstorm set one unconventional option beside the conventional one; intelligence is rule-based and on the phone, never a paid or hosted model; the app may order and group alone, anything that changes a time, a level or a task needs one tap, and every smart choice shows a "Why?" line with its numbers. Work as the specialist of each domain (Android alarms and background limits, iOS notifications, SQLite, Flutter), with every unverified fact tied to a Phase 0 experiment (SPK-001 to SPK-008).
+
+After step 17: implementation starts with Phase 0 (the eight experiments in `docs/spec/13-milestones.md`), and only when the user says so.
+
 ## Status
 <!-- progress-block v1 -->
 | # | Step | Size | State | Evidence | Files |
@@ -65,13 +106,28 @@ Rollback: `git checkout -- README.md docs/plans/` and delete `docs/spec/` and `t
 | 7 | Spec foundations: schema, data model, reminders and nag | L | done | checker PASS, 0 findings | docs/spec/** |
 | 8 | Spec chapters: product, capture, tasks and notes, Moments, insight, screens, platforms, safety, quality, milestones, later phases, pins | L | done | checker PASS: 225 requirements, 21 tables | docs/spec/** |
 | 9 | Spec index + top-level README update | S | done | - | docs/spec/README.md, README.md |
-| 10 | Checker green + 6C certification with cold-read | M | doing | checker green and 8 sabotage checks red; 6C advisor + cold-read NOT yet run; nothing committed | - |
+| 10 | Checker green + 6C certification with cold-read | M | deferred | 6d4f3f7 | - |
+| 11 | Checker extended and run red | S | done | - | tools/check-spec.py |
+| 12 | AI rule: no paid AI, optional on-phone model only | S | done | - | docs/spec/01-product.md, docs/spec/14-later-phases.md, docs/spec/README.md |
+| 13 | Data for adaptive rules | S | done | - | docs/spec/schema.sql, docs/spec/02-data-model.md |
+| 14 | Reference functions and test rows | M | done | - | tools/adapt_rules.py, docs/spec/corpus/adaptive.tsv |
+| 15 | Chapter 16: adaptive behaviour | L | done | - | docs/spec/16-adaptive.md |
+| 16 | Knock-on edits and milestone M6 | M | done | - | docs/spec/** README.md |
+| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); sabotage 20 of 20 (2026-11-29); 6C round 1 applied; 17a to 17e open, see Resume brief | docs/spec/13-milestones.md |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
-- D1–D3, D5–D14 decided (see Decisions Log). D4 (first calendar provider) stays open for the Phase 2 spec.
+- D1–D3, D5–D7, D9–D14 decided (see Decisions Log); D8 withdrawn and replaced by the AI rule of 2026-11-29 (no paid AI). D4 (first calendar provider) stays open for the Phase 2 spec.
+- User: review the ASSUMED (review) entries of 2026-11-29, including the adaptive rule thresholds.
 - User: register nagdone.app + GitHub org; formal EUIPO/INPI trademark check.
 - User, before iPhone work starts (Phase 2): a Mac or rented macOS build time, a test iPhone, Apple Developer Program membership.
+- User: the one-time certification-schedule question for this project is still owed (only matters in autonomous mode; no `certification-schedule` file exists).
+- User: say when to commit and push; `6d4f3f7` is local only and 18 modified plus 3 new files are uncommitted.
 ### Needs research
+- LTR-011: whether any phone offers a suitable on-phone model at no cost (Phase 3 spec, not before).
 ### Fragile
+- All spec work since `6d4f3f7` exists only in the working tree (no commit, no push).
+- The sabotage script is lost with the `/tmp` scratchpad of session `f84f518e`; it survives only inside that session's `.jsonl` (Resume brief 17b).
 ### Known issues
+- `docs/spec/13-milestones.md` lines 9, 15, 16, 71 and 77 still describe the milestone split from before 6C round 1 (Resume brief 17a). The checker does not catch this.
+- Every Bash call on this machine prints `bash: command not found: php-config`; it is harmless.

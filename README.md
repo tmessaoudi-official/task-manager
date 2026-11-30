@@ -1,6 +1,6 @@
 # Nagdone
 
-A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, and notes that turn into tasks. iPhone, sync and a desktop app follow in Phase 2.
+A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, notes that turn into tasks, and rules that adapt to how you actually work. No AI service is involved and none is planned. iPhone, sync and a desktop app follow in Phase 2.
 
 **Status: specification written (2026-11-29). No app code yet.**
 

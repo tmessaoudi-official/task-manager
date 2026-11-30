@@ -10,7 +10,9 @@ It proves form, not product quality:
   5. relative Markdown links resolve;
   6. docs/spec/schema.sql executes in SQLite, follows the sync-readiness rules, and passes a smoke test;
   7. every `table.column` named in a chapter exists in the schema, and every table is documented;
-  8. the corpus files are well formed, and the nag-plan vectors match tools/nag_plan.py.
+  8. the corpus files are well formed, the nag-plan vectors match tools/nag_plan.py, and the
+     adaptive-rule vectors match tools/adapt_rules.py, with every rule named in chapter 16;
+  9. no chapter plans a paid or hosted AI service (ruling R8).
 
 Usage: python3 tools/check-spec.py
 """
@@ -28,11 +30,12 @@ REQUIRED = [
     "README.md", "01-product.md", "02-data-model.md", "03-reminders-nag.md", "04-capture.md",
     "05-tasks-notes.md", "06-moments.md", "07-insight.md", "08-screens.md", "09-android.md",
     "10-iphone.md", "11-data-safety.md", "12-quality.md", "13-milestones.md", "14-later-phases.md",
-    "15-pins.md", "schema.sql", "schema-native.sql", "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv",
+    "15-pins.md", "16-adaptive.md", "schema.sql", "schema-native.sql",
+    "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv", "corpus/adaptive.tsv",
 ]
-PREFIXES = "PRD DAT REM NAG CAP TSK NTE REC MOM INS UIX AND IOS SAF QLT SPK LTR".split()
-MILESTONES = "P0 M1 M2 M3 M4 M5 P2 P3 P4".split()
-BUILD_MILESTONES = "P0 M1 M2 M3 M4 M5".split()
+PREFIXES = "PRD DAT REM NAG CAP TSK NTE REC MOM INS UIX AND IOS SAF QLT SPK LTR ADP".split()
+MILESTONES = "P0 M1 M2 M3 M4 M5 M6 P2 P3 P4".split()
+BUILD_MILESTONES = "P0 M1 M2 M3 M4 M5 M6".split()
 PLATFORMS = ("both", "differs", "android")
 
 ID = r"(?:%s)-\d{3}" % "|".join(PREFIXES)
@@ -52,6 +55,16 @@ BANNED = [
     (re.compile(r"\band so on\b", re.I), "and so on"),
     (re.compile(r"\bto be (defined|decided|determined)\b", re.I), "to be defined"),
 ]
+# Ruling R8 (2026-11-29): no paid or hosted AI service in any phase. The word "AI" itself is allowed
+# ("no AI model", the optional on-phone model of LTR-011); what is banned is planning a paid one.
+PAID_AI = [
+    (re.compile(r"\bhosted (AI )?model\b", re.I), "hosted model"),
+    (re.compile(r"\bown (API )?key\b", re.I), "the user's own key"),
+    (re.compile(r"\bBYOK\b"), "BYOK"),
+    (re.compile(r"\b(Anthropic|OpenAI|ChatGPT|Claude|Haiku)\b"), "AI vendor or model name"),
+    (re.compile(r"paid option for [^.]*\bAI\b"), "AI in a paid option"),
+]
+ADAPTIVE_HEADER = ["id", "rule", "since", "input", "expected", "note"]
 # One owner per database file (DAT-006): the app database is opened by Dart only, the native store by native code only.
 APP_REQUIRED_TABLES = {"backup_log", "applied_actions"}
 NATIVE_REQUIRED_TABLES = {"run_state", "deliveries", "action_inbox", "widget_rows", "moment_index", "native_meta"}
@@ -133,6 +146,9 @@ def check_wording_and_links(chapters):
             for pattern, label in BANNED:
                 if pattern.search(line):
                     fail(where, "placeholder wording: %s" % label)
+            for pattern, label in PAID_AI:
+                if pattern.search(line):
+                    fail(where, "paid AI wording (ruling R8): %s" % label)
             if in_fence:
                 continue
             for target in LINK.findall(line):
@@ -178,7 +194,8 @@ def check_schema(chapters):
     model = (SPEC / "02-data-model.md").read_text(encoding="utf-8")
     tables = dict(tables, **native)
     for name in tables:
-        if "`%s`" % name not in model:
+        # the table's own row in section 2.2 or 2.4, not a mention of its name elsewhere in the chapter
+        if not re.search(r"^\| `%s` \|" % re.escape(name), model, re.M):
             fail("docs/spec/02-data-model.md", "table %s is not documented" % name)
     for path in chapters:
         for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
@@ -226,6 +243,10 @@ def smoke(db):
         ("INSERT INTO reminders (id, item_id, kind, offset_min, created_at, updated_at) VALUES ('r1', 't1', 'relative', 0, ?, ?)", (now, now)),
         ("INSERT INTO reminder_runs (id, reminder_id, item_id, occurrence_key, scheduled_at, level, created_at, updated_at)"
          " VALUES ('u1', 'r1', 't1', '2026-12-03T15:00', ?, 'nudge', ?, ?)", (now, now, now)),
+        ("INSERT INTO items (id, kind, title, sort_key, created_at, updated_at) VALUES ('t2', 'task', 'Find the insurance number', 'a5', ?, ?)", (now, now)),
+        ("INSERT INTO item_links (id, from_item_id, to_item_id, kind, created_at) VALUES ('l1', 't2', 't1', 'blocks', ?)", (now,)),
+        ("INSERT INTO suggestions (id, rule, subject_id, proposal, evidence, shown_at, created_at, updated_at)"
+         " VALUES ('s1', 'level_raise', 't1', 'nag', '{\"broken\":3,\"of\":5}', ?, ?, ?)", (now, now, now)),
     ]
     bad = [
         ("a note with a due date", "INSERT INTO items (id, kind, title, sort_key, due_kind, due_date, created_at, updated_at)"
@@ -238,6 +259,12 @@ def smoke(db):
          " VALUES ('x4', 't1', 'relative', 0, '2026-12-03', '15:00', 1, 1)"),
         ("a second run for the same occurrence", "INSERT INTO reminder_runs (id, reminder_id, item_id, occurrence_key, scheduled_at, level, created_at, updated_at)"
          " VALUES ('x5', 'r1', 't1', '2026-12-03T15:00', 1, 'nudge', 1, 1)"),
+        ("a suggestion with an unknown rule", "INSERT INTO suggestions (id, rule, proposal, evidence, shown_at, created_at, updated_at)"
+         " VALUES ('x6', 'guess', 'p', '{}', 1, 1, 1)"),
+        ("a one-time reminder that is not a Moment reminder", "INSERT INTO reminders (id, item_id, kind, offset_min, once, created_at, updated_at)"
+         " VALUES ('x8', 't1', 'relative', 0, 1, 1, 1)"),
+        ("an accepted suggestion with no decision time", "INSERT INTO suggestions (id, rule, state, proposal, evidence, shown_at, created_at, updated_at)"
+         " VALUES ('x7', 'repeat', 'accepted', 'FREQ=WEEKLY', '{}', 1, 1, 1)"),
     ]
     try:
         for statement, values in good:
@@ -304,7 +331,52 @@ def check_corpus():
             fail("docs/spec/corpus/nag-plan.tsv row %d (%s)" % (number, row_id), "expected plan differs from tools/nag_plan.py: %s" % actual)
     if levels != set(nag_plan.OFFSETS):
         fail("docs/spec/corpus/nag-plan.tsv", "must cover every level: %s" % ", ".join(sorted(nag_plan.OFFSETS)))
+    counts["adaptive"] = check_adaptive()
     return counts
+
+
+def check_adaptive():
+    """Every row of adaptive.tsv must equal the reference function, and every rule must be exercised and documented."""
+    where = "docs/spec/corpus/adaptive.tsv"
+    header, rows = read_tsv("adaptive.tsv")
+    if header != ADAPTIVE_HEADER:
+        fail(where, "header must be: %s" % " ".join(ADAPTIVE_HEADER))
+        return len(rows)
+    spec = importlib.util.spec_from_file_location("adapt_rules", ROOT / "tools" / "adapt_rules.py")
+    adapt_rules = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapt_rules)
+    ids = [row[0] for row in rows]
+    if len(ids) != len(set(ids)):
+        fail(where, "duplicate row id")
+    seen = {}
+    for number, row in enumerate(rows, 2):
+        row_id, rule, since, given, expected, _ = row
+        at = "%s row %d (%s)" % (where, number, row_id)
+        if rule not in adapt_rules.RULES:
+            fail(at, "unknown rule '%s'" % rule)
+            continue
+        if since not in BUILD_MILESTONES:
+            fail(at, "unknown milestone '%s'" % since)
+        try:
+            actual = adapt_rules.run(rule, given)
+        except Exception as error:  # a malformed input cell is a finding, not a crash
+            fail(at, "tools/adapt_rules.py cannot read the input: %s" % error)
+            continue
+        if actual != expected:
+            fail(at, "expected result differs from tools/adapt_rules.py: %s" % actual)
+        seen.setdefault(rule, []).append(expected)
+    chapter = (SPEC / "16-adaptive.md").read_text(encoding="utf-8")
+    for rule, (_, silent) in sorted(adapt_rules.RULES.items()):
+        results = seen.get(rule, [])
+        if len(results) < 4:
+            fail(where, "rule %s needs at least 4 rows, has %d" % (rule, len(results)))
+        if not any(result.split("|")[0] == silent for result in results):
+            fail(where, "rule %s needs at least one row where it stays silent ('%s')" % (rule, silent))
+        if not any(result.split("|")[0] != silent for result in results):
+            fail(where, "rule %s needs at least one row where it speaks" % rule)
+        if "`%s`" % rule not in chapter:
+            fail("docs/spec/16-adaptive.md", "rule `%s` of tools/adapt_rules.py is not named in the chapter" % rule)
+    return len(rows)
 
 
 def list_milestone(milestone):

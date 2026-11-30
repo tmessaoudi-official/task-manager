@@ -107,7 +107,7 @@ CREATE TABLE item_links (
   id           TEXT    NOT NULL PRIMARY KEY,
   from_item_id TEXT    NOT NULL REFERENCES items (id) DEFERRABLE INITIALLY DEFERRED,
   to_item_id   TEXT    NOT NULL REFERENCES items (id) DEFERRABLE INITIALLY DEFERRED,
-  kind         TEXT    NOT NULL CHECK (kind IN ('made_from','related')),
+  kind         TEXT    NOT NULL CHECK (kind IN ('made_from','related','blocks')),  -- blocks: from the blocker to the blocked task
   created_at   INTEGER NOT NULL,
   deleted_at   INTEGER,
   CHECK (from_item_id <> to_item_id)
@@ -172,9 +172,11 @@ CREATE TABLE reminders (
   moment_id  TEXT    REFERENCES moments (id) DEFERRABLE INITIALLY DEFERRED,
   nag_level  TEXT    CHECK (nag_level IS NULL OR nag_level IN ('whisper','nudge','nag','alarm')),  -- NULL = the item's level
   enabled    INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+  once       INTEGER NOT NULL DEFAULT 0 CHECK (once IN (0, 1)),  -- 1 = added by the "At a Moment" snooze, removed when the occurrence ends (ADP-012)
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER,
+  CHECK (once = 0 OR kind = 'moment'),
   CHECK ((kind = 'absolute' AND at_date IS NOT NULL AND at_time IS NOT NULL AND offset_min IS NULL AND moment_id IS NULL)
       OR (kind = 'relative' AND offset_min IS NOT NULL AND at_date IS NULL AND at_time IS NULL AND at_tz IS NULL AND moment_id IS NULL)
       OR (kind = 'moment'   AND moment_id IS NOT NULL AND at_date IS NULL AND at_time IS NULL AND at_tz IS NULL AND offset_min IS NULL))
@@ -217,6 +219,25 @@ CREATE TABLE note_suggestions (
   CHECK ((state = 'accepted') = (task_id IS NOT NULL))
 );
 CREATE UNIQUE INDEX note_suggestions_line ON note_suggestions (note_id, line_hash);
+
+-- Proposals made by the adaptive rules of chapter 16 and what the user did with each (ADP-005).
+-- subject_id names the item the proposal is about. It is not a foreign key: some proposals are
+-- about no single item (NULL), and the daily purge removes a row together with its item.
+CREATE TABLE suggestions (
+  id         TEXT    NOT NULL PRIMARY KEY,
+  rule       TEXT    NOT NULL
+             CHECK (rule IN ('level_raise','level_lower','repeat','inbox_sort','forgotten_list','unblocked','rule_off')),
+  subject_id TEXT,
+  state      TEXT    NOT NULL DEFAULT 'shown' CHECK (state IN ('shown','accepted','dismissed')),
+  proposal   TEXT    NOT NULL,              -- what is proposed: a level, an RRULE value, a rule key, an item id
+  evidence   TEXT    NOT NULL,              -- JSON: the numbers the "Why?" sentence shows (ADP-003)
+  shown_at   INTEGER NOT NULL,
+  decided_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK ((state = 'shown') = (decided_at IS NULL))
+);
+CREATE INDEX suggestions_rule ON suggestions (rule, subject_id, shown_at);
 
 CREATE TABLE reviews (
   id                 TEXT    NOT NULL PRIMARY KEY,

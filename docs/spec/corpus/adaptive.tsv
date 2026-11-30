@@ -1,0 +1,79 @@
+# Test rows for the adaptive rules of 16-adaptive.md. Expected values are written from the chapter text;
+# tools/check-spec.py verifies that tools/adapt_rules.py returns each of them. Input format: see that file.
+id	rule	since	input	expected	note
+AD01	snooze_order	M6	10m=12/3;1h=8/6;evening=2/2	1h,10m,evening	1h ends in done 75% of the time against 25% for 10m; evening has too few uses
+AD02	snooze_order	M6	10m=4/4;1h=4/4;evening=4/4	10m,1h,evening	no choice has 5 uses
+AD03	snooze_order	M6	10m=10/8;1h=10/8;evening=10/8	10m,1h,evening	a tie keeps the default order
+AD04	snooze_order	M6	10m=10/2;1h=10/4;evening=10/3	10m,1h,evening	the best choice works less than half the time
+AD05	snooze_order	M6	10m=3/0;1h=6/2;evening=5/4	evening,10m,1h	evening qualifies with exactly 5 uses and 80%
+AD06	snooze_order	M6	10m=5/5;1h=20/19;evening=0/0	10m,1h,evening	the best choice is already first
+AD07	snooze_order	M6	10m=20/10;1h=5/3;evening=4/4	1h,10m,evening	60% beats 50%; evening with 4 uses does not count
+AD08	snooze_order	M6	10m=10/4;1h=10/5;evening=2/2	1h,10m,evening	exactly one half is enough for a choice that is not first
+AD09	snooze_order	M6	10m=10/4;1h=11/5;evening=2/2	10m,1h,evening	5 of 11 is just under one half
+AD10	level	M6	level=nudge;runs=B,B,K,B,K;snoozes=0,0,0,0,0;changed=-;dismissed=-	raise:nag	3 of the newest 5 runs broken
+AD11	level	M6	level=nudge;runs=B,K,B,K,K;snoozes=0,0,0,0,0;changed=-;dismissed=-	none	2 of 5 broken is below the threshold
+AD12	level	M6	level=nudge;runs=B,B,B;snoozes=0,0,0;changed=-;dismissed=-	raise:nag	three runs, all broken
+AD13	level	M6	level=nudge;runs=B,B,B,B,B;snoozes=0,0,0,0,0;changed=12;dismissed=-	none	a level proposal was accepted 12 days ago
+AD14	level	M6	level=nudge;runs=B,B,B,B,B;snoozes=0,0,0,0,0;changed=-;dismissed=29	none	a proposal was dismissed 29 days ago
+AD15	level	M6	level=nudge;runs=B,B,B,B,B;snoozes=0,0,0,0,0;changed=-;dismissed=30	raise:nag	the 30-day pause has ended
+AD16	level	M6	level=nag;runs=B,B,B,B,B;snoozes=0,0,0,0,0;changed=-;dismissed=-	none	the alarm level is never proposed
+AD17	level	M6	level=nag;runs=K,K,K,K,K,K,K,K;snoozes=0,0,0,0,0,0,0,0;changed=45;dismissed=-	lower:nudge	8 runs kept with no snooze: earned quiet
+AD18	level	M6	level=nag;runs=K,K,K,K,K,K,K;snoozes=0,0,0,0,0,0,0;changed=-;dismissed=-	none	7 runs is one short
+AD19	level	M6	level=nag;runs=K,K,K,K,K,K,K,K;snoozes=0,0,1,0,0,0,0,0;changed=-;dismissed=-	none	one of the 8 runs was snoozed
+AD20	level	M6	level=alarm;runs=K,K,K,K,K,K,K,K,L;snoozes=0,0,0,0,0,0,0,0,0;changed=-;dismissed=-	lower:nag	only the newest 8 runs count; alarm steps down to nag
+AD21	level	M6	level=nudge;runs=K,K,K,K,K,K,K,K;snoozes=0,0,0,0,0,0,0,0;changed=-;dismissed=-	none	nudge is the floor
+AD22	level	M6	level=nag;runs=K,K,K,K,K,K,K,L;snoozes=0,0,0,0,0,0,0,0;changed=-;dismissed=-	none	a late run among the newest 8
+AD23	level	M6	level=whisper;runs=-;snoozes=-;changed=-;dismissed=-	none	whisper runs are not in the ledger
+AD24	level	M6	level=nudge;runs=K,K,K,B,B,B;snoozes=0,0,0,0,0,0;changed=-;dismissed=-	none	only 2 broken among the newest 5
+AD30	duplicate	M3	Call Sam | call sam!	yes	case and punctuation ignored
+AD31	duplicate	M3	Renew car insurance | Renew the car insurance policy	yes	3 of 4 words shared
+AD32	duplicate	M3	Call Sam | Call Sam about the invoice	no	2 of 4 words shared
+AD33	duplicate	M3	Café avec Léa | cafe avec lea	yes	accents ignored
+AD34	duplicate	M3	Payer le loyer | Payer l'électricité	no	1 of 3 words shared
+AD35	duplicate	M3	Buy milk | Buy bread	no	1 of 3 words shared
+AD36	duplicate	M3	To do | the	no	nothing significant on one side
+AD37	duplicate	M3	Acheter du pain à la boulangerie | acheter pain boulangerie	yes	small words ignored
+AD38	duplicate	M3	Book flight to Lyon for March | Book flight to Lyon for May	no	3 of 5 words shared
+AD39	duplicate	M3	Laundry | laundry	yes	a single identical word
+AD40	label	M3	dentist=4/4:Health	Health	4 tasks, all in one project
+AD41	label	M3	call=5/2:Work;sam=3/3:Friends	Friends	call is spread out; sam points to one project
+AD42	label	M3	report=2/2:Work	none	2 tasks is below the minimum of 3
+AD43	label	M3	call=5/3:Work	none	60% is below 80%
+AD44	label	M3	rent=5/4:Home	Home	exactly 80%
+AD45	label	M3	gift=3/3:Family;sam=3/3:Friends	none	two words point to different projects with equal weight
+AD46	label	M3	gift=4/4:Family;sam=3/3:Friends	Family	the word with more tasks wins
+AD47	label	M3	invoice=6/5:Work;client=4/4:Work	Work	two words agree
+AD50	repeat	M3	2026-10-01,2026-11-01,2026-12-01	FREQ=MONTHLY;BYMONTHDAY=1	same day of three months in a row
+AD51	repeat	M3	2026-11-18,2026-11-25,2026-12-02	FREQ=WEEKLY;BYDAY=WE	7 days apart twice
+AD52	repeat	M3	2026-11-04,2026-11-18,2026-12-02	FREQ=WEEKLY;INTERVAL=2;BYDAY=WE	14 days apart twice
+AD53	repeat	M3	2026-11-30,2026-12-01,2026-12-02	FREQ=DAILY	three days in a row
+AD54	repeat	M3	2026-09-30,2026-10-31,2026-11-30	FREQ=MONTHLY;BYMONTHDAY=-1	the last day of three months in a row
+AD55	repeat	M3	2026-11-18,2026-11-25	none	two dates are not enough
+AD56	repeat	M3	2026-11-17,2026-11-25,2026-12-02	none	gaps of 8 and 7 days
+AD57	repeat	M3	2026-10-01,2026-11-02,2026-12-01	none	the day of the month differs
+AD58	repeat	M3	2024-12-02,2025-12-02,2026-12-02	FREQ=YEARLY	same date three years in a row
+AD59	repeat	M3	2026-08-01,2026-10-01,2026-12-01	none	every two months is not proposed
+AD5A	repeat	M3	2026-10-28,2026-11-28,2026-12-28	FREQ=MONTHLY;BYMONTHDAY=28	the 28th of three months in a row
+AD60	day_fit	M6	task=45;days=300/480,470/480,0/0,200/480	1|fits,over,-,fits	tomorrow has room
+AD61	day_fit	M6	task=60;days=400/480,440/480,0/0,0/0,100/480	5|tight,over,-,-,fits	the first day with room is the fifth; days off have no label
+AD62	day_fit	M6	task=30;days=354/480	1|fits	exactly 80% of capacity fits
+AD63	day_fit	M6	task=30;days=355/480	none|tight	one minute above 80% is tight
+AD64	day_fit	M6	task=30;days=450/480,451/480	none|tight,over	exactly 100% is tight; one minute more is over
+AD65	day_fit	M6	task=30;days=0/0,0/0	none|-,-	only days off
+AD70	inbox_sort	M6	ages=9,8,8,10,12,3;later=-	show:5	five items older than 7 days
+AD71	inbox_sort	M6	ages=8,8,8,8,7;later=-	none	an item exactly 7 days old does not count
+AD72	inbox_sort	M6	ages=8,8,8,8,8;later=6	none	Later was chosen 6 days ago
+AD73	inbox_sort	M6	ages=8,8,8,8,8;later=7	show:5	a week has passed since Later was chosen
+AD74	inbox_sort	M6	ages=-;later=-	none	empty Inbox
+AD80	forgotten_list	M6	unchecked=2;idle=14;archived=0;dismissed=-	yes	untouched for 14 days with open boxes
+AD81	forgotten_list	M6	unchecked=2;idle=13;archived=0;dismissed=-	no	13 days is one short
+AD82	forgotten_list	M6	unchecked=0;idle=40;archived=0;dismissed=-	no	no open box
+AD83	forgotten_list	M6	unchecked=3;idle=40;archived=1;dismissed=-	no	archived notes are left alone
+AD84	forgotten_list	M6	unchecked=3;idle=40;archived=0;dismissed=29	no	dismissed 29 days ago
+AD85	forgotten_list	M6	unchecked=3;idle=40;archived=0;dismissed=30	yes	the 30-day pause has ended
+AD90	fatigue	M3	states=D,D,A,D,D,D,A,D,A,A;asked=-	ask	6 of the last 10 dismissed
+AD91	fatigue	M3	states=D,A,D,A,D,A,D,A,D,A;asked=-	none	5 of 10 is not more than half
+AD92	fatigue	M3	states=D,D,D,D,D,D,D,D,D;asked=-	none	only 9 proposals decided
+AD93	fatigue	M3	states=D,D,D,D,D,D,D,D,D,D;asked=59	none	the question was asked 59 days ago
+AD94	fatigue	M3	states=D,D,D,D,D,D,D,D,D,D;asked=60	ask	60 days have passed
+AD95	fatigue	M3	states=A,A,A,A,D,D,D,D,D,D,D,D;asked=-	ask	only the newest 10 count: 6 dismissed

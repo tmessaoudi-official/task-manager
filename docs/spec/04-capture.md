@@ -94,10 +94,10 @@ The first occurrence is the date token when one is given, otherwise the first da
 **CAP-010** · M1 · both — The title is what remains after recognised tokens are removed, with runs of spaces collapsed and ends trimmed. A draft whose title is empty cannot be saved, and the field says why.
 - Accept: typing only "tomorrow 15:00" disables Save and shows "Add a few words to describe it".
 
-**CAP-011** · M1 · both — While typing, each recognised token is highlighted as a chip inside the field, and a preview line under the field states the result in words ("Thu 3 Dec, 15:00 · Inbox · nudge"). Tapping a chip turns that token back into plain text for this capture.
+**CAP-011** · M1 · both — While typing, each recognised token is highlighted as a chip inside the field, and a preview line under the field states the result in words ("Thu 3 Dec, 15:00 · Inbox · nudge"). Tapping a chip turns that token back into plain text for this capture. From M3 the preview line can also carry the duplicate hint of ADP-020 and the project and tag chips of ADP-021.
 - Accept: typing "sunset photos sat 17:00" highlights "sat" and "17:00"; tapping the "sat" chip restores it to the title and the preview changes to "Today, 17:00".
 
-**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" for 5 seconds, clears the field and keeps the sheet open for the next capture. Closing the sheet with unsaved text keeps the text as a draft for the next opening. An item with no project goes to the Inbox.
+**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" for 5 seconds, clears the field and keeps the sheet open for the next capture. From M3 that confirmation can carry the repeat proposal of ADP-022. Closing the sheet with unsaved text keeps the text as a draft for the next opening. An item with no project goes to the Inbox.
 - Accept: three captures in a row need three lines of typing and three presses of the send key, with no other tap.
 
 **CAP-013** · M1 · both — Parsing a 200-character input takes at most 5 ms at the median and 20 ms at the 99th percentile on the reference phone, so the chips keep up with typing.

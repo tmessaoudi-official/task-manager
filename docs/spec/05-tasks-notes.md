@@ -29,7 +29,7 @@
 **TSK-009** · M1 · both — Inbox lists open tasks and notes that have no project, newest first. Upcoming lists open tasks with a due date after today, grouped by day for the next 7 days and then by week, with recurring tasks shown once at their current occurrence.
 - Accept: a new capture with no project appears at the top of Inbox; assigning a project removes it from Inbox.
 
-**TSK-010** · M1 · both — Swipe actions on a task row: swipe right completes; swipe left opens Reschedule with one-tap choices Today, Tomorrow, This weekend, Next week and Pick a date. Long-press starts multi-select with Complete, Reschedule, Move to project and Delete.
+**TSK-010** · M1 · both — Swipe actions on a task row: swipe right completes; swipe left opens Reschedule with one-tap choices Today, Tomorrow, This weekend, Next week and Pick a date. From M6 each day shows whether it has room (ADP-030). Long-press starts multi-select with Complete, Reschedule, Move to project and Delete.
 - Accept: rescheduling five selected tasks to Tomorrow records five `rescheduled` events and one Undo restores all five.
 
 **TSK-011** · M1 · both — Within a group that has no natural order, the user can drag rows to reorder; the order is stored in `items.sort_key` (DAT-009).
@@ -58,7 +58,7 @@
 **NTE-004** · M3 · both — Browse → Notes lists notes with pinned first, then by last edit, with the first line of the body as preview. A project screen shows its tasks and its notes in two sections.
 - Accept: pinning a note moves it above newer unpinned notes.
 
-**NTE-005** · M3 · both — A note can link to other items. Typing `[[` opens a picker of items by title; choosing one inserts `[[Title]]` and records a `related` link. The linked item shows the note under "Mentioned in". Renaming the target updates the text between the brackets in every note that links to it. Deleting the target leaves the text and removes the link.
+**NTE-005** · M3 · both — A note can link to other items. Typing `[[` opens a picker of items by title; choosing one inserts `[[Title]]` and records a `related` link. The linked item shows the note under "Mentioned in". Renaming the target updates the text between the brackets in every note that links to it. Deleting the target leaves the text and removes the link. A note linked to a task is named in that task's reminder and listed on Today (ADP-040, ADP-041).
 - Accept: linking note A to task B shows A under B's "Mentioned in"; renaming B changes the bracket text in A.
 
 **NTE-006** · M3 · both — Any line of a note can be turned into a task: from the line's context menu, or from a commitment suggestion. The line's text, minus list or checkbox markers, is run through the quick-add parser and opened in quick-add for confirmation. On save, the task is created with source `note_line`, a `made_from` link from the task to the note is recorded, and the line in the note is rewritten as `- [ ] [[Task title]]`. Completing the task changes that line to `- [x] [[Task title]]`.

@@ -7,11 +7,11 @@ This chapter fixes structure, content and behaviour of each screen. Visual styli
 ```
 Bottom bar:  Today | Inbox | Browse | Mirror          (+) add button on every tab
 
-Today   → Decide card, fix-it banner, capacity meter, first step, task groups
+Today   → Decide card, fix-it banner, adaptive card, capacity meter, first step, task groups, notes for today
 Inbox   → unsorted tasks and notes
 Browse  → Upcoming, Projects → Project, Notes, Tags → Tag, Search,
           Dropped, Archived projects, Trash, Settings
-Mirror  → kept rate, ledger, slip reasons, zombies, estimates
+Mirror  → kept rate, ledger, slip reasons, zombies, estimates, forgotten lists
 
 Sheets  → Quick-add, Reschedule, Snooze, Decision, Not today, Level picker
 Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
@@ -25,7 +25,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.2 Today
 
-**UIX-003** · M1 · both — Today shows, top to bottom: the fix-it banner when a condition of REM-016 holds; the Decide card when NAG-014 applies (from M2); the capacity meter (from M5); the first-step task (from M5); then the task groups of TSK-008. When there is nothing to show, an empty state reads "Nothing due today" with the add button.
+**UIX-003** · M1 · both — Today shows, top to bottom: the fix-it banner when a condition of REM-016 holds; the Decide card when NAG-014 applies (from M2); at most one adaptive card (ADP-007, from M6); the capacity meter (from M5); the first-step task (from M5); then the task groups of TSK-008; then the notes for today (ADP-041, from M3). When there is nothing to show, an empty state reads "Nothing due today" with the add button.
 - Accept: golden screenshots exist for: empty, one group, all elements present, in light and dark themes and both languages.
 
 **UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a run is live, a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it.
@@ -33,7 +33,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.3 Task and note screens
 
-**UIX-005** · M1 · both — The task screen shows, in order: title, due with repeat, reminders, nag level, project, tags, priority, estimate and time spent, future-self message, body, sub-tasks, and "Mentioned in". Each field is edited in place or through a small sheet. Changes save immediately; there is no save button. The overflow menu offers Drop, Delete, Duplicate and, for recurring tasks, Skip this one and Complete and stop repeating.
+**UIX-005** · M1 · both — The task screen shows, in order: title, due with repeat, reminders, nag level, project, tags, priority, estimate and time spent, future-self message, body, sub-tasks, and "Mentioned in". From M3 linked notes appear as chips under the title (ADP-040), and from M6 a blocked task shows what it waits on (ADP-031). Each field is edited in place or through a small sheet. Changes save immediately; there is no save button. The overflow menu offers Drop, Delete, Duplicate and, for recurring tasks, Skip this one and Complete and stop repeating.
 - Accept: every field of TSK-001 can be set and cleared from this screen; editing the title and leaving the screen without any other action persists the change.
 
 **UIX-006** · M1 · both — The reminder editor lists a task's reminders and adds one of: at the due time, before the due time (5, 15, 30 minutes, 1 hour, 1 day, or custom), at a specific date and time, or at a Moment (from M4). Each reminder can override the nag level. A task with a due time and no reminder shows "No reminder: this task will stay silent".
@@ -47,7 +47,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.4 Sheets
 
-**UIX-009** · M2 · both — The snooze sheet lists the choices of NAG-008 with the resulting clock time beside each ("1 hour · 16:20"). The decision sheet of NAG-009 shows the future-self message at the top when there is one, then the three choices as large buttons with one line of explanation each, and no way to dismiss other than choosing or going back to the task.
+**UIX-009** · M2 · both — The snooze sheet lists the choices of NAG-008 with the resulting clock time beside each ("1 hour · 16:20"). From M6 their order and the extra choice follow ADP-011 and ADP-012. The decision sheet of NAG-009 shows the future-self message at the top when there is one, then the three choices as large buttons with one line of explanation each, and no way to dismiss other than choosing or going back to the task.
 - Accept: on a run with two snoozes, opening snooze shows the decision sheet instead; the back gesture returns to the task with the run still live.
 
 **UIX-010** · M1 · both — Every destructive or bulk action shows an Undo for 5 seconds instead of asking for confirmation beforehand. Exceptions that confirm first: Delete forever, deleting a project or tag, restoring a backup, and Drop when the task has a future-self message.
@@ -58,7 +58,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes (from M3), Tags, Search (from M3), Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
 - Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
 
-**UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.
+**UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Smart behaviour (from M3: one switch per adaptive rule, ADP-006), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.
 - Accept: every key of that table whose scope is `user`, and every `device` key the user can change, is reachable in Settings.
 
 ## 8.6 Onboarding

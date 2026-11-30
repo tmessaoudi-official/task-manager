@@ -6,7 +6,7 @@ The author has neither a Mac nor an iPhone today. [Verified: user answer 2026-11
 
 ## 10.1 What carries over unchanged
 
-All Dart code: the domain layer (parser, recurrence, `planChain`, ledger rules, insight formulas), the data layer (drift, the app database, export and restore), the UI, both languages. The Pigeon contract of AND-005 generates the Swift side. The test corpora in `corpus/` apply as they are; `planChain` gets a third implementation in Swift verified against `corpus/nag-plan.tsv`.
+All Dart code: the domain layer (parser, recurrence, `planChain`, ledger rules, insight formulas), the data layer (drift, the app database, export and restore), the UI, both languages. The Pigeon contract of AND-005 generates the Swift side. The test corpora in `corpus/` apply as they are; `planChain` gets a third implementation in Swift verified against `corpus/nag-plan.tsv`. The adaptive rules of chapter 16 are Dart only and carry over with their corpus, `corpus/adaptive.tsv`.
 
 ## 10.2 What differs
 
@@ -18,6 +18,7 @@ All Dart code: the domain layer (parser, recurrence, `planChain`, ledger rules, 
 | Varying sounds | One channel per tier | A sound file named per notification | Sound length capped by the system | Default sound | [Unverified: recall; LTR-003] |
 | Quiet hours | Applied by `planChain` | Applied by `planChain`; Focus modes may hide more | The app cannot read Focus state reliably | Time-sensitive level for the insistent and urgent tiers | [Verified: "breaks through system notification controls", https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel] |
 | Alarm level | Full-screen intent | AlarmKit alarm with a stop button and a secondary button bound to an app action | iOS 26 or later; one-time authorisation | Time-sensitive notification below iOS 26 | [Verified: https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit.md] |
+| Group summary | A summary notification listing the titles (ADP-015) | The system groups by itself; the app supplies the summary wording | The order inside the group is the system's | The system's default group | [Unverified: recall; LTR-003] |
 | Boot and zone change | Native receivers re-arm | Not needed: pending notifications survive a restart and use calendar triggers | None known | None needed | [Unverified: calendar-trigger behaviour from recall; LTR-003] |
 | Moments | Bluetooth broadcast to a manifest receiver | A personal automation in Shortcuts runs an app action | One manual setup per Moment; connect and disconnect triggers not confirmed separately | Moment shown as "Needs setup" | [Verified: Bluetooth and CarPlay automations can run automatically, https://support.apple.com/guide/shortcuts/apdfbdbd7123/ios. Unverified: app action in the background; LTR-005] |
 | Widget | Glance, checkboxes | WidgetKit with buttons backed by app actions | Buttons and toggles only; inactive on a locked phone | Tap opens the app | [Verified: exploration report §4.3] |

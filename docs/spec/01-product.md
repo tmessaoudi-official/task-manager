@@ -13,6 +13,8 @@ Four packs make it different, and all four run on the phone with no AI model and
 | Moments | "Remind me when I get in the car, not at 17:42." | [6](06-moments.md) |
 | Living notes | "When I write 'call Sam friday' in a note, the app offers to make it a task." | [5](05-tasks-notes.md) |
 
+On top of the packs, a set of adaptive rules makes the app adjust to its user: the snooze that works for them comes first, a task they keep creating again is offered as a repeating one, a note linked to a task shows up with its reminder. These are fixed rules computed on the phone, specified in [chapter 16](16-adaptive.md).
+
 ## 1.2 Who it is for
 
 One person organising their own life on their own phone. No teams, no sharing, no accounts in Phase 1. The first user is the author, on Android, in English and French.
@@ -20,7 +22,7 @@ One person organising their own life on their own phone. No teams, no sharing, n
 ## 1.3 Principles
 
 **PRD-001** · M1 · both — Phase 1 works fully offline and the app does not request the network permission. No account, no sign-in, no telemetry, no crash reporting service.
-- Accept: the merged Android manifest of a release build contains no `android.permission.INTERNET`; every feature of milestones M1 to M5 passes its acceptance test in airplane mode.
+- Accept: the merged Android manifest of a release build contains no `android.permission.INTERNET`; every feature of milestones M1 to M6 passes its acceptance test in airplane mode.
 
 **PRD-002** · M1 · both — A reminder ends only through a decision by the user. The app never silently drops, expires or forgets a reminder, and it never punishes: no streaks, no points, no shaming copy.
 - Accept: a review of every user-facing string finds no streak counter and no reproach; the nag chain behaviour is covered by NAG-007 and NAG-013.
@@ -46,9 +48,9 @@ One person organising their own life on their own phone. No teams, no sharing, n
 
 ## 1.4 Scope of Phase 1
 
-In scope: tasks, sub-tasks (one level), projects, tags, notes, quick-add, recurring tasks, reminders, the nag engine, Moments (Bluetooth), widget, tile, share target, search, time tracking, the promise ledger and the Mirror tab, the shutdown review, encrypted export and automatic backup, English and French.
+In scope: tasks, sub-tasks (one level), projects, tags, notes, quick-add, recurring tasks, reminders, the nag engine, Moments (Bluetooth), widget, tile, share target, search, time tracking, the promise ledger and the Mirror tab, the shutdown review, the adaptive rules of chapter 16, encrypted export and automatic backup, English and French.
 
-Out of scope for Phase 1, with the phase that takes each up in [chapter 14](14-later-phases.md): iPhone build, sync between devices, desktop app, calendar sync, AI model features, attachments and images, voice capture, hard deadlines distinct from due dates, sharing with other people, location-based Moments, end-to-end encrypted sync.
+Out of scope for Phase 1, with the phase that takes each up in [chapter 14](14-later-phases.md): iPhone build, sync between devices, desktop app, calendar sync, an optional on-phone model (LTR-011), attachments and images, voice capture, hard deadlines distinct from due dates, sharing with other people, location-based Moments, end-to-end encrypted sync.
 
 **PRD-009** · M1 · both — A feature absent from this spec is not built in Phase 1. A change to scope is made by editing this spec first.
 - Accept: every merged feature pull request cites at least one requirement ID from this spec in its description.
@@ -64,11 +66,11 @@ Out of scope for Phase 1, with the phase that takes each up in [chapter 14](14-l
 | D5 | No Google Tasks integration | all phases |
 | D6 | Android distribution: sideload over ADB first, then limited distribution | Phase 1 |
 | D7 | Exact alarms through `SCHEDULE_EXACT_ALARM` only; no `USE_EXACT_ALARM` | Phase 1 |
-| D8 | AI model features use a hosted model with the user's own key | Phase 3 |
+| D8 | Withdrawn on 2026-11-29 and replaced by R8 | — |
 | D9 | End-to-end encryption in Phase 4; the schema is ready for it now | Phase 4 |
 | D10 | Name: Nagdone; application id `app.nagdone` | now |
 | D11 | Research report kept as the historical record | now |
-| D12 | Free and open source; paid option for hosted sync and AI later | Phase 3 |
+| D12 | Free and open source; paid option for hosted sync later | Phase 3 |
 | D13 | Desktop package: `.deb` first | Phase 2 |
 | D14 | Watch: notification mirroring only | Phase 1 |
 | R1 | Phase 1 is phone only; the desktop app, sync and the local tool server move to Phase 2 | 2026-11-29 |
@@ -78,5 +80,8 @@ Out of scope for Phase 1, with the phase that takes each up in [chapter 14](14-l
 | R5 | iPhone-ready spec; iPhone built first in Phase 2 | 2026-11-29 |
 | R6 | Automatic daily encrypted export, last 14 kept | 2026-11-29 |
 | R7 | Nag chain: quiet hours 22:00 to 07:00, six escalation steps at most, then broken; to be confirmed in daily use during M2 | 2026-11-29 |
+| R8 | No paid or remote AI service in any phase; at most an optional model that runs on the phone at no cost and is never required (LTR-011) | 2026-11-29 |
+| R9 | Adaptive rules in Phase 1, in four families: reminding, capture, planning, notes (chapter 16) | 2026-11-29 |
+| R10 | An adaptive rule may arrange what is shown by itself; any change to a time, a level or a task needs a tap; every rule explains itself | 2026-11-29 |
 
 Where this spec and `docs/research/exploration.md` disagree, this spec wins; the differences are listed in the [index](README.md).
