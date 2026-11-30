@@ -70,15 +70,15 @@ Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/s
 
 ### Resume brief (written 2026-11-30 from the raw transcripts; read this first)
 
-Where it stopped: session `f84f518e` hit the 5-hour usage limit on 2026-11-29 at 21:18, inside step 17 (gate 6C). Steps 11 to 16 are complete on disk. Nothing after the checkpoint `6d4f3f7` is committed, and `6d4f3f7` itself is not pushed (`origin/master` is at `075c55c`). The next session runs on Opus and resumes at step 17.
+Where it stopped: session `f84f518e` hit the 5-hour usage limit on 2026-11-29 at 21:18, inside step 17 (gate 6C). Steps 11 to 16 are complete on disk. Update 2026-11-30: everything is committed and pushed to `origin/master` (`6d4f3f7`, then the uncertified checkpoint `6223fe3`, then the resume kit `docs/resume/`). A session on the PC or in the cloud resumes at step 17; read `docs/resume/README.md` too.
 
 Verified on 2026-11-30: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 22 tables, 76 adaptive test rows; per milestone P0=9 M1=110 M2=31 M3=32 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2. Every design and scope answer the user gave in sessions `016f4e97` and `f84f518e` has its entry in the Decisions Log above (checked answer by answer; size, tier and model gate answers are not logged, by design).
 
 What step 17 still needs, in order:
 
 - 17a. Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
-- 17b. Sabotage script: it lived in the dead session's `/tmp` scratchpad, which is gone. Recover it from `~/.claude/projects/-stack-projects-personal-task-manager/f84f518e-4752-49f0-877d-cb8ab2c60c70.jsonl`: the commands naming `sabotage.py` are in lines 529 (the heredoc that creates it), 535, 545, 550, 552, 642 (where `shown=` became `later=`) and 654; replay the ones that write the file, in order. Last result: 20 of 20 mutations caught. Propose keeping it in `tools/` so it cannot be lost again.
-- 17c. Cold read of the M1 chapters by a fresh agent. The user chose "Advisor + cold read" on opus on 2026-11-29; in spec mode the tier and the model are asked again. The agent read chapters 1, 2, 3, 4, 5, 8, 9, 11, 12, 13 and both schemas, then died with the usage limit and returned no finding. Its full prompt is in the same `.jsonl`, line 617. The expertise gate is satisfied: `~/.claude/projects/-stack-projects-personal-task-manager/expertise/index.md` and `practices.md` exist (the scan flags the two `.sql` schemas as dumps; that is a false positive).
+- 17b. Done 2026-11-30: the sabotage script was rebuilt from transcript `f84f518e` (lines 529, 550, 642) into `docs/resume/sabotage.py`; run against the tree it caught 20 of 20. Still to propose: moving it to `tools/`.
+- 17c. Cold read of the M1 chapters by a fresh agent. The user chose "Advisor + cold read" on opus on 2026-11-29; in spec mode the tier and the model are asked again. The agent read chapters 1, 2, 3, 4, 5, 8, 9, 11, 12, 13 and both schemas, then died with the usage limit and returned no finding. Its full prompt is in `docs/resume/cold-read-prompt.md` (from the `.jsonl`, line 617; substitute the two PC paths it names). The expertise gate is satisfied: `index.md` and `practices.md` exist in `~/.claude/projects/-stack-projects-personal-task-manager/expertise/`, copied to `docs/resume/expertise/` (the scan flags the two `.sql` schemas as dumps; that is a false positive).
 - 17d. Apply the cold reader's findings, re-run the checker and the sabotage script, then 6C round 2 with `advisor()`. Round 1 is done: requirements tagged before their milestone and five wording defects in chapter 16, all applied (17 edits in `16-adaptive.md`, the `inbox_sort` input renamed from `shown` to `later`, rows AD08 and AD09 added).
 - 17e. Closing: the four-row evidence table, Phase 7, Phase 8, then ask the user about committing (spec mode: only on request, by pathspec, no Co-Authored-By, no force-push).
 
@@ -113,7 +113,7 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 | 14 | Reference functions and test rows | M | done | - | tools/adapt_rules.py, docs/spec/corpus/adaptive.tsv |
 | 15 | Chapter 16: adaptive behaviour | L | done | - | docs/spec/16-adaptive.md |
 | 16 | Knock-on edits and milestone M6 | M | done | - | docs/spec/** README.md |
-| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); sabotage 20 of 20 (2026-11-29); 6C round 1 applied; 17a to 17e open, see Resume brief | docs/spec/13-milestones.md |
+| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); sabotage 20 of 20 (2026-11-30, docs/resume/sabotage.py); 6C round 1 applied; checkpoint 6223fe3 pushed; 17a, 17c to 17e open, see Resume brief | docs/spec/13-milestones.md |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
@@ -122,12 +122,10 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 - User: register nagdone.app + GitHub org; formal EUIPO/INPI trademark check.
 - User, before iPhone work starts (Phase 2): a Mac or rented macOS build time, a test iPhone, Apple Developer Program membership.
 - User: the one-time certification-schedule question for this project is still owed (only matters in autonomous mode; no `certification-schedule` file exists).
-- User: say when to commit and push; `6d4f3f7` is local only and 18 modified plus 3 new files are uncommitted.
 ### Needs research
 - LTR-011: whether any phone offers a suitable on-phone model at no cost (Phase 3 spec, not before).
 ### Fragile
-- All spec work since `6d4f3f7` exists only in the working tree (no commit, no push).
-- The sabotage script is lost with the `/tmp` scratchpad of session `f84f518e`; it survives only inside that session's `.jsonl` (Resume brief 17b).
+- `6223fe3` is pushed but uncertified: gate 6C round 2 and the cold read have not run.
 ### Known issues
 - `docs/spec/13-milestones.md` lines 9, 15, 16, 71 and 77 still describe the milestone split from before 6C round 1 (Resume brief 17a). The checker does not catch this.
 - Every Bash call on this machine prints `bash: command not found: php-config`; it is harmless.

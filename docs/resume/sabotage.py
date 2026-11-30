@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Run each mutation on a throwaway copy of the spec and require the checker to fail for the stated reason."""
+import pathlib, shutil, subprocess, sys, tempfile, re
+REPO = pathlib.Path(sys.argv[1])
+
+def sub(path, old, new, count=1):
+    def apply(root):
+        p = root / path; s = p.read_text(encoding="utf-8")
+        assert old in s, "mutation target not found in %s: %r" % (path, old[:50])
+        p.write_text(s.replace(old, new, count), encoding="utf-8")
+    return apply
+
+def drop_lines(path, predicate):
+    def apply(root):
+        p = root / path; lines = p.read_text(encoding="utf-8").split("\n")
+        kept = [l for l in lines if not predicate(l)]
+        assert len(kept) < len(lines), "no line dropped in %s" % path
+        p.write_text("\n".join(kept), encoding="utf-8")
+    return apply
+
+C16 = "docs/spec/16-adaptive.md"; TSV = "docs/spec/corpus/adaptive.tsv"
+CASES = [
+ ("hosted model wording", sub("docs/spec/14-later-phases.md", "Optional on-phone model.", "Optional hosted model."), "paid AI wording (ruling R8): hosted model"),
+ ("own key wording", sub("docs/spec/01-product.md", "Withdrawn on 2026-11-29", "Uses the user's own key; withdrawn on 2026-11-29"), "paid AI wording (ruling R8): the user's own key"),
+ ("vendor name", sub(C16, "no AI model, no network, no cost per use", "no AI model except Anthropic, no network"), "AI vendor or model name"),
+ ("AI in a paid option", sub("docs/spec/14-later-phases.md", "A paid option for hosted sync (decision D12)", "A paid option for hosted sync and AI (decision D12)"), "AI in a paid option"),
+ ("expected value changed in a test row", sub(TSV, "rent=5/4:Home\tHome\t", "rent=5/4:Home\tnone\t"), "(AD44): expected result differs from tools/adapt_rules.py: Home"),
+ ("threshold changed in the reference function", sub("tools/adapt_rules.py", "top * 5 >= total * 4", "top * 2 >= total"), "(AD43): expected result differs from tools/adapt_rules.py: Work"),
+ ("level floor removed in the reference function", sub("tools/adapt_rules.py", 'LEVEL_DOWN = {"alarm": "nag", "nag": "nudge"}', 'LEVEL_DOWN = {"alarm": "nag", "nag": "nudge", "nudge": "whisper"}'), "(AD21): expected result differs from tools/adapt_rules.py: lower:whisper"),
+ ("all silent rows of one rule removed", drop_lines(TSV, lambda l: "\tduplicate\t" in l and "\tno\t" in l), "rule duplicate needs at least one row where it stays silent"),
+ ("rule not named in the chapter", sub(C16, "`forgotten_list`", "forgotten list", 99), "rule `forgotten_list` of tools/adapt_rules.py is not named in the chapter"),
+ ("unknown rule in a test row", sub(TSV, "AD74\tinbox_sort", "AD74\tinbox_guess"), "unknown rule 'inbox_guess'"),
+ ("milestone M6 heading removed", sub("docs/spec/13-milestones.md", "## M6 — Adaptive rules", "## Adaptive rules"), "no heading for milestone M6"),
+ ("requirement tagged with an unknown milestone", sub(C16, "**ADP-032** · M6 · both", "**ADP-032** · M7 · both"), "ADP-032 has unknown milestone 'M7'"),
+ ("accept line removed", drop_lines(C16, lambda l: l.startswith("- Accept: the `inbox_sort` rows")), "ADP-032 has no '- Accept:' line"),
+ ("reference to an undefined requirement", sub(C16, "(ADP-031), a level proposal", "(ADP-099), a level proposal"), "reference to undefined requirement ADP-099"),
+ ("blocks link kind removed from the schema", sub("docs/spec/schema.sql", "'made_from','related','blocks'", "'made_from','related'"), "smoke test: a valid insert was rejected"),
+ ("suggestions state rule removed from the schema", sub("docs/spec/schema.sql", "  CHECK ((state = 'shown') = (decided_at IS NULL))\n", "  CHECK (1)\n"), "the schema accepted an accepted suggestion with no decision time"),
+ ("one-time rule removed from the schema", sub("docs/spec/schema.sql", "  CHECK (once = 0 OR kind = 'moment'),\n", ""), "the schema accepted a one-time reminder that is not a Moment reminder"),
+ ("suggestions table not documented", drop_lines("docs/spec/02-data-model.md", lambda l: l.startswith("| `suggestions` |")), "table suggestions is not documented"),
+ ("malformed input cell in a test row", sub(TSV, "ages=-;later=-", "ages=x;later=-"), "tools/adapt_rules.py cannot read the input"),
+ ("column that does not exist", sub(C16, "`suggestions.evidence`", "`suggestions.reason`"), "suggestions.reason is not a column in schema.sql"),
+]
+failed = 0
+def run(root):
+    r = subprocess.run([sys.executable, str(root / "tools" / "check-spec.py")], capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+with tempfile.TemporaryDirectory() as tmp:
+    base = pathlib.Path(tmp) / "base"
+    shutil.copytree(REPO / "docs", base / "docs"); shutil.copytree(REPO / "tools", base / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    code, out = run(base)
+    print("%-52s %s" % ("control: untouched copy", "PASS as expected" if code == 0 else "UNEXPECTED FAIL\n" + out)); failed += code != 0
+    for number, (name, mutate, expect) in enumerate(CASES, 1):
+        root = pathlib.Path(tmp) / ("case%d" % number); shutil.copytree(base, root)
+        mutate(root)
+        code, out = run(root)
+        ok = code == 1 and expect in out
+        failed += not ok
+        print("%2d %-49s %s" % (number, name, "caught" if ok else "NOT CAUGHT (exit %d)\n%s" % (code, out[-600:])))
+print("sabotage result: %d of %d caught" % (len(CASES) - failed, len(CASES)))
+sys.exit(1 if failed else 0)
