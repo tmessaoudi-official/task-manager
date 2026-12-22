@@ -154,6 +154,10 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
         }
 
+        /** For the emulators: WorkManager refuses to run a periodic job before its time, even when the system forces it. */
+        fun once(context: Context) =
+            WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<BackupWorker>().build()).let { }
+
         fun stop(context: Context) =
             listOf(24, 6).forEach { WorkManager.getInstance(context).cancelUniqueWork("backup-$it") }
     }

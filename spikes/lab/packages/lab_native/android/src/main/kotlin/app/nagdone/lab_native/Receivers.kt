@@ -183,6 +183,7 @@ class CommandReceiver : BroadcastReceiver() {
             )
             "report" -> File(context.getExternalFilesDir(null), "report.json").writeText(lab.report())
             "clear" -> lab.clearResults()
+            "backup" -> BackupWorker.once(context)
             "ui" -> {
                 val ui = LabRuntime.uiApi
                 if (ui == null) resultData = "app not open"

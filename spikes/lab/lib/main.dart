@@ -423,12 +423,19 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     if (uri == null) return 'Not saved.';
     Object? error;
     final same = await api.holdsBytes('$uri', bytes).catchError((Object e) {
-      error = e.runtimeType;
+      error = e;
       return false;
     });
     await api.logEvent(
       'report_saved',
-      jsonEncode({'bytes': bytes.length, 'scheme': uri.scheme, 'same': same, 'error': error?.toString()}),
+      jsonEncode({
+        'bytes': bytes.length,
+        'scheme': uri.scheme,
+        // Without the file name: folders of the user stay out of the report.
+        'place': RegExp(r'^/document/[a-z]+(?=:|%3A)').stringMatch('$uri') ?? 'other',
+        'same': same,
+        'error': error?.toString().split('\n').first.replaceAll(RegExp(r'\S*/\S*'), '…'),
+      }),
     );
     return null;
   }

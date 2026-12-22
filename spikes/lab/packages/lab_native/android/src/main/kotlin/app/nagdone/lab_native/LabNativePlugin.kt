@@ -211,14 +211,15 @@ class LabHost(private val context: Context) :
 
     /**
      * file_picker 13.6.3 returns only the path of the address it saved to: `/document/primary:Download/x.json` without
-     * the provider in front. The two providers of Android itself are tried; a cloud folder stays unread.
+     * the provider in front. The two providers of Android itself are tried; a cloud folder stays unread. The path is
+     * looked at first, because Uri.parse takes all that stands before the first colon for the scheme.
      */
     private fun readable(uri: String): List<Uri> = when {
-        Uri.parse(uri).scheme != null -> listOf(Uri.parse(uri))
         uri.startsWith("/document/") -> listOf("providers.downloads", "externalstorage").map {
             DocumentsContract.buildDocumentUri("com.android.$it.documents", Uri.decode(uri).removePrefix("/document/"))
         }
-        else -> listOf(Uri.fromFile(File(uri)))
+        uri.startsWith("/") -> listOf(Uri.fromFile(File(uri)))
+        else -> listOf(Uri.parse(uri))
     }
 
     override fun logEvent(kind: String, dataJson: String) = store.event(kind, JSONObject(dataJson)).let { }

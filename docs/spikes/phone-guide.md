@@ -21,33 +21,35 @@ You need about two and a half hours on one day, most of it waiting, then one nig
 
 ## 2. Short tests (one day)
 
-| | Test | What you do | Wait |
-|---|---|---|---|
-| 1 | 200 presses in a row | **Start**, keep the app open. | 1 min |
-| 2 | Both databases under load | **Start**, keep the app open. | 3 min |
-| 3 | Press Done yourself | **Start**, close the app, tap **Done** on the notification. | |
-| 4 | Screen off | **Start**, turn the screen off. This one makes a sound. | 8 min |
-| 5 | App closed (under Reminders) | **Start**, close the app. | 8 min |
-| 6 | Restart | **Start**, restart the phone at once and unlock it. | 17 min |
-| 7 | Restart, left locked | **Start**, restart the phone at once and leave it locked for **12 minutes**. Then unlock it. | 17 min |
-| 8 | Force stop | **Start**. Open the app's page in the phone's settings and tap **Force stop**. Open the app after the wait. | 8 min |
-| 9 | Permission withdrawn | **Start**. Open the phone's settings yourself, switch off **Alarms & reminders** for the app, then press **Home, not Back**. After the wait, open the app and switch it on again. | 14 min |
-| 10 | Restricted battery use | In the phone's settings, set battery use of the app to **Restricted**; on newer phones, switch off **Allow background usage**. Then **Start**, close the app. After the wait, **set battery use back as it was**. | 8 min |
-| 11 | App closed (under Done on a notification) | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
-| 12 | Bluetooth | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again ten times**, about 20 seconds apart, and count. A silent notification appears each time. Then open the app, tap **Stop** and answer. | 10 min |
-| 13 | Put the widget on the home screen | **Add**, then confirm. | |
-| 14 | Tick and page turn | **Start**, close the app, tick two rows on the widget, wait until it shows "Next day". Open the app and tap **Answer**. | 5 min |
+The order below differs from the order in the app; the second column says in which section of the app you find the test.
+
+| | Section | Test | What you do | Wait |
+|---|---|---|---|---|
+| 1 | 3 | 200 presses in a row | **Start**, keep the app open. | 1 min |
+| 2 | 3 | Both databases under load | **Start**, keep the app open. | 3 min |
+| 3 | 3 | Press Done yourself | **Start**, close the app, tap **Done** on the notification. | |
+| 4 | 2 | Screen off | **Start**, turn the screen off. This one makes a sound. | 8 min |
+| 5 | 2 | App closed | **Start**, close the app. | 8 min |
+| 6 | 2 | Restart | **Start**, restart the phone at once and unlock it. | 17 min |
+| 7 | 2 | Restart, left locked | **Start**, restart the phone at once and leave it locked for **12 minutes**. Then unlock it. | 17 min |
+| 8 | 2 | Force stop | **Start**. Open the app's page in the phone's settings and tap **Force stop**. Open the app after the wait. | 8 min |
+| 9 | 2 | Permission withdrawn | **Start**. Open the phone's settings yourself, switch off **Alarms & reminders** for the app, then press **Home, not Back**. After the wait, open the app and switch it on again. | 14 min |
+| 10 | 2 | Restricted battery use | In the phone's settings, set battery use of the app to **Restricted**; on newer phones, switch off **Allow background usage**. Then **Start**, close the app. After the wait, **set battery use back as it was**. | 8 min |
+| 11 | 3 | App closed | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
+| 12 | 4 | Connect and disconnect | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again ten times**, about 20 seconds apart, and count. A silent notification appears each time. Then open the app, tap **Stop** and answer. | 10 min |
+| 13 | 5 | Put the widget on the home screen | **Add**, then confirm. | |
+| 14 | 5 | Tick and page turn | **Start**, close the app, tick two rows on the widget, wait until it shows "Next day". Open the app and tap **Answer** next to **What you saw**. | 5 min |
 
 If a number under **Packages** or in tests 1 to 3 is red, send the report now instead of going on: then the lab itself is probably wrong.
 
 ## 3. One night
 
-At bedtime, with the battery above half: **unplug** the phone, tap **Start** next to **Night**, turn the screen off and leave the phone lying still. The test makes no sound and ends after 6½ hours. In the morning, look at the result.
+At bedtime, with the battery above half: **unplug** the phone, tap **Start** next to **Night** in section 2, turn the screen off and leave the phone lying still. The test makes no sound and ends after 6½ hours. In the morning, look at the result.
 
 ## 4. Three days alone
 
-1. Under **Backup**, tap **Choose** and pick a folder, for example **Documents**.
-2. Tap **Start** next to **A file every day**, then **Start** next to **Three days alone**.
+1. In section 6, tap **Choose** next to **Folder** and pick a folder, for example **Documents**.
+2. Tap **Start** next to **A file every day**, then **Start** next to **Three days alone** in section 2.
 3. **Restart the phone**, unlock it, and use it as you always do.
 4. Do not open the lab. After a little more than three days a silent notification tells you: **"Lab: the three days are done"**.
 

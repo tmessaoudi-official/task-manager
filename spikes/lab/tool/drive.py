@@ -208,6 +208,9 @@ def real_done():
         def shade():
             sh("cmd statusbar expand-notifications")
             time.sleep(2)
+            if not on_screen(title):
+                sh("input swipe 540 5 540 1600 400")
+                time.sleep(2)
             return on_screen(title)
         wait_for("the notification", shade, 40, 1)
         shot("notification")
@@ -291,9 +294,7 @@ def restart():
     time.sleep(15)
     wait_boot()
     fires("restart", 4, 420)
-    if not [e for e in events("backup") if e["data"]["opened_since_boot"] is False]:
-        for job in re.findall(rf"JOB #u?0?a?\d*/(\d+): \S+ {re.escape(APP)}/", sh("dumpsys jobscheduler")):
-            log(f"job {job}: " + sh(f"cmd jobscheduler run -f {APP} {job}", check=False))
+    send("backup")
     wait_for("backup after the restart", lambda: [e for e in events("backup") if e["data"]["opened_since_boot"] is False], 120)
     log("files: " + sh("ls /sdcard/Documents"))
 
