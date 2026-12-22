@@ -97,7 +97,7 @@ CREATE TABLE diag_log (
 CREATE INDEX diag_log_at ON diag_log (at);
 
 -- Settings native code needs with no Dart running, replaced by Dart through setNativeMeta().
--- Keys: language, quiet_start, quiet_end, day_start, fullscreen_alarm, hide_lock_titles.
+-- Keys: language, quiet_start, quiet_end, day_start, fullscreen_alarm, hide_titles.
 CREATE TABLE native_meta (
   id    TEXT NOT NULL PRIMARY KEY,
   value TEXT NOT NULL

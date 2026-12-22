@@ -120,7 +120,7 @@ Every setting is a row in `settings`; a missing row means the default. Values ar
 | `adaptive_off` | empty | user | M3 | Keys of the adaptive rules that are switched off, separated by commas (ADP-006). |
 | `calendar_busy` | `false` | device | M5 | Subtract the phone's calendar events from capacity (INS-009). |
 | `fullscreen_alarm` | `false` | device | M2 | Full-screen tier for alarm-level tasks (NAG-015). |
-| `hide_lock_titles` | `false` | device | M1 | Show "Reminder" instead of the title on the lock screen (SAF-010). |
+| `hide_titles` | `false` | device | M1 | Show "Reminder" instead of the title in every notification (SAF-010). |
 | `backup_enabled` | `false` | device | M4 | Automatic export (SAF-003). |
 | `backup_folder` | empty | device | M4 | Persisted folder grant for exports. |
 | `backup_keep` | `14` | device | M4 | Number of automatic export files kept. |
@@ -146,7 +146,7 @@ File `native.db`, defined in [`schema-native.sql`](schema-native.sql), owned by 
 | `widget_rows` | The tasks the widget shows for the current and the next logical day. | `setWidgetRows()` from Dart; `done` flipped natively on a tick | not read back |
 | `moment_index` | Device address and event kind of each enabled Moment. | `setMomentIndex()` from Dart | not read back |
 | `diag_log` | Events of the diagnostic log, from both sides, the newest 2,000 (QLT-011). It lives here because a failing app database must still be able to record its own error. | native, and `appendDiagnostics()` from Dart | `readDiagnostics()` |
-| `native_meta` | The six settings native code needs alone: `language`, `quiet_start`, `quiet_end`, `day_start`, `fullscreen_alarm`, `hide_lock_titles`. | `setNativeMeta()` from Dart | not read back |
+| `native_meta` | The six settings native code needs alone: `language`, `quiet_start`, `quiet_end`, `day_start`, `fullscreen_alarm`, `hide_titles`. | `setNativeMeta()` from Dart | not read back |
 
 - `run_state.plan_json` is the output of `planChain` converted to instants. `run_state.next_step` and `run_state.next_fire_at` say what to arm next.
 - `run_state.floating` and `run_state.planned_zone` let native code keep wall-clock times after a zone change without Dart (REM-007).

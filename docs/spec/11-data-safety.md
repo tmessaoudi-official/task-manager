@@ -55,8 +55,8 @@ Phase 1 has no sync, so the phone holds the only copy of the user's data. Backup
 - Accept: `adb backup` and device-to-device transfer carry no app data; on a non-rooted phone `run-as` from another package cannot read the files.
 - iPhone: files are stored with the "complete until first user authentication" protection class so that reminders can be handled while the phone is locked. [Unverified: protection class behaviour from recall; Phase 2 spike LTR-002]
 
-**SAF-010** · M1 · both — Notification privacy. Reminder notifications show the title on the lock screen by default. A setting, "Hide titles on the lock screen", replaces the title with "Reminder" while the phone is locked.
-- Accept: with the setting on and the phone locked, a fired reminder shows "Reminder" and the Done button still works.
+**SAF-010** · M1 · both — Notification privacy. Reminder notifications show their title and text by default, also on the lock screen, where the phone's own setting can hide them. The app's setting "Hide titles in notifications" replaces the title with "Reminder" and the text with the due time alone, whether or not the phone is locked. It does not depend on the lock, because the system hides a private notification only when the user has chosen so in the phone's settings, and a notification posted before the phone was locked would keep its title. [Verified: `NotificationLockscreenUserManagerImpl.needsRedaction`, Android 14 source, read 2026-12-21]
+- Accept: with the setting on, a fired reminder shows "Reminder" and the due time, no project and no title, both on the lock screen and in the open shade, and the Done button still works.
 
 **SAF-011** · M1 · both — The app collects nothing. No analytics, no crash reporting, no advertising identifier, no remote configuration. Diagnostic information leaves the phone only when the user copies and sends it (UIX-018), and it contains no item titles or bodies.
 - Accept: a dependency audit in CI fails when a package that declares `android.permission.INTERNET` or an analytics SDK is added; the "Copy details" text of a forced error contains no seeded title.
