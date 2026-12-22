@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -159,7 +160,12 @@ class LabHost(private val context: Context) :
     override suspend fun pickBackupFolder(): Boolean {
         val shown = activity ?: return false
         val chosen = CompletableDeferred<Boolean>().also { folderChosen = it }
-        shown.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER_REQUEST)
+        // Start in Documents: the root of the storage and Download cannot be granted.
+        val documents = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
+        shown.startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, documents),
+            FOLDER_REQUEST,
+        )
         return chosen.await()
     }
 

@@ -1,0 +1,119 @@
+name: Phase 0 lab
+
+on:
+  push:
+    paths:
+      - "spikes/lab/**"
+      - "spikes/toolchain.sh"
+      - "docs/spec/schema*.sql"
+      - ".github/workflows/lab.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v5
+        with:
+          path: |
+            var/toolchain
+            !var/toolchain/dl
+          key: toolchain-${{ hashFiles('spikes/toolchain.sh', 'spikes/lab/pubspec.lock', 'spikes/lab/**/*.gradle.kts') }}
+      - name: Toolchain
+        run: bash spikes/toolchain.sh
+      - name: Dart analysis, format and tests
+        working-directory: spikes/lab
+        run: |
+          . ../../var/toolchain/env.sh
+          flutter pub get --enforce-lockfile
+          dart format --line-length 120 --output none --set-exit-if-changed lib test tool
+          flutter analyze
+          flutter test
+      - name: Release build
+        working-directory: spikes/lab
+        run: |
+          . ../../var/toolchain/env.sh
+          flutter build apk --release
+      - name: Kotlin unit tests
+        working-directory: spikes/lab/android
+        run: |
+          . ../../../var/toolchain/env.sh
+          ./gradlew :lab_native:testDebugUnitTest
+      - name: Permissions are those of AND-002
+        run: |
+          var/toolchain/sdk/build-tools/36.0.0/aapt2 dump badging spikes/lab/build/app/outputs/flutter-apk/app-release.apk \
+            | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort > var/permissions.txt
+          diff spikes/lab/tool/permissions.txt var/permissions.txt
+      - name: Report reader
+        run: |
+          mkdir -p var/reader/lib var/reader/tool
+          cp spikes/lab/lib/verdicts.dart var/reader/lib/
+          sed "s#package:nagdone_lab/#../lib/#" spikes/lab/tool/read_report.dart > var/reader/tool/read_report.dart
+          . var/toolchain/env.sh
+          dart compile exe var/reader/tool/read_report.dart -o var/reader/read_report
+      - uses: actions/upload-artifact@v6
+        with:
+          name: lab
+          path: |
+            spikes/lab/build/app/outputs/flutter-apk/app-release.apk
+            var/reader/read_report
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 36]
+    env:
+      IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: lab
+          path: lab
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name lab --package "$IMAGE" --device pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd lab -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 3072 -cores 3 > emulator.log 2>&1 &
+      - name: Install
+        run: |
+          adb wait-for-device
+          timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb install -g lab/spikes/lab/build/app/outputs/flutter-apk/app-release.apk
+          adb shell appops set app.nagdone.lab SCHEDULE_EXACT_ALARM allow
+      - name: Run the experiments
+        run: python3 spikes/lab/tool/drive.py out
+      - name: Verdicts
+        if: always()
+        run: |
+          chmod +x lab/var/reader/read_report
+          lab/var/reader/read_report out/report.json packages native_store stress receiver:burst one_process \
+            chain:doze chain:restart cold:cold_short widget
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: emulator-api-${{ matrix.api }}
+          path: |
+            out
+            emulator.log

@@ -147,8 +147,9 @@ class CommandReceiver : BroadcastReceiver() {
         when (val command = intent.getStringExtra("cmd")) {
             "chain" -> {
                 val gap = intent.getIntExtra("gap", 60).toLong()
+                val first = intent.getIntExtra("first", gap.toInt()).toLong()
                 lab.startChain(
-                    test, List(intent.getIntExtra("n", 7)) { gap * (it + 1) }, true,
+                    test, List(intent.getIntExtra("n", 7)) { first + gap * it }, true,
                     intent.getBooleanExtra("control", true), intent.getBooleanExtra("backstop", false),
                 )
             }
