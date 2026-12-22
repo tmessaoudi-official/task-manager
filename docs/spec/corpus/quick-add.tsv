@@ -125,3 +125,7 @@ QA68	M1	en	book room tomorrow evening midnight	book room	task	2026-12-04	00:00	-
 QF49	M1	fr	vérification ce soir à minuit	vérification	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
 QA69	M1	en	// read "1984" \#later	read 1984 #later	note	-	-	-	-	-	-	4	-	-	-	-	-
 QF50	M1	fr	// relire "1984" \@plus tard	relire 1984 @plus tard	note	-	-	-	-	-	-	4	-	-	-	-	-
+QA70	M2	en	standup every! monday	standup	task	2026-12-07	-	FREQ=WEEKLY;BYDAY=MO	fixed	-	-	4	nudge	-	-	-	-
+QF51	M2	fr	réunion chaque! lundi	réunion	task	2026-12-07	-	FREQ=WEEKLY;BYDAY=MO	fixed	-	-	4	nudge	-	-	-	-
+QA71	M2	en	eye drops every 3 days 8:00	eye drops	task	2026-12-03	08:00	FREQ=DAILY;INTERVAL=3	fixed	-	-	4	nudge	-	0	-	-
+QF52	M2	fr	sauvegarde tous les mois 9h	sauvegarde	task	2026-12-03	09:00	FREQ=MONTHLY	fixed	-	-	4	nudge	-	0	-	-

@@ -84,9 +84,9 @@ A number with none of these markers is never a time: "buy 2 apples" has no due.
 | `every last day` | `le dernier jour du mois` | `FREQ=MONTHLY;BYMONTHDAY=-1` |
 | `every first monday`, `every last friday` | `chaque premier lundi`, `chaque dernier vendredi` | `FREQ=MONTHLY;BYDAY=1MO`, `FREQ=MONTHLY;BYDAY=-1FR` |
 | `every year`, `yearly` | `chaque année`, `tous les ans` | `FREQ=YEARLY` |
-| `every! …` | `tous les! …`, `chaque! …` | Same rule, in `after_completion` mode (REC-004) |
+| `every! …` | `tous les! …`, `chaque! …` | Same rule. With the forms that have only a unit and a number (day, week, month, year), in `after_completion` mode (REC-004). With a form that names days, in `fixed` mode: the next such day after the completion is what that mode gives already (REC-003), so the `!` changes nothing |
 
-The first occurrence is the date token when one is given, otherwise the first date on or after today that satisfies the rule, moved to the next one if its time has already passed. A weekday given as a separate date token sets the first occurrence and adds no `BYDAY`.
+The first occurrence is the date token when one is given, otherwise the first date on or after today that is one of the days the rule names, today being left out when the time has already passed. A rule that names no day accepts any date: at 10:00, "every 3 days 8:00" starts tomorrow, as "8:00" alone would (CAP-006). A weekday given as a separate date token sets the first occurrence and adds no `BYDAY`.
 - Accept: the recurrence rows of the corpus pass; the quick-add preview shows the next three occurrences before saving.
 
 **CAP-008** · M1 · both — Language. The parser tries the app's language first. A word it does not recognise is then tried in the other language, but only if it is a full word or a multi-word expression; abbreviations of three letters or fewer are never taken from the other language.

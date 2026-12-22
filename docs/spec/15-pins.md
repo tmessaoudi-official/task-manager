@@ -1,6 +1,6 @@
 # 15. Version pins
 
-This is the only place in the spec where versions are written. They were first read from their source pages on 2026-11-29 and read again on 2026-12-22 for SPK-004, which builds sections 15.1 and 15.2 together in one release package: evidence marked "SPK-004" means that build ([docs/spikes/SPK-004.md](../spikes/SPK-004.md)). Pins age: each milestone start re-reads any row older than 30 days.
+This is the only place in the spec where versions are written. They were first read from their source pages on 2026-11-29. Sections 15.1 and 15.2 were read again on 2026-12-22 for SPK-004, which builds them together in one release package; section 15.3 was not, and pub.dev has newer versions of some of its packages: evidence marked "SPK-004" means that build ([docs/spikes/SPK-004.md](../spikes/SPK-004.md)). Pins age: each milestone start re-reads any row older than 30 days.
 
 ## 15.1 Toolchain
 
@@ -22,7 +22,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 |---|---|---|---|
 | `drift` / `drift_dev` | 2.36.0 / 2.36.0 | App database | [Verified: https://pub.dev/packages/drift] |
 | `sqlite3` | 3.9.3 | Bundled SQLite with full-text search; replaces the older `sqlite3_flutter_libs` | [Verified: https://drift.simonbinder.eu/platforms/] |
-| `flutter_riverpod` / `riverpod_annotation` / `riverpod_generator` | 3.5.0 / 4.0.8 / 4.0.10 | State | [Verified: pub.dev pages, published 23 days before the read] |
+| `flutter_riverpod` / `riverpod_annotation` / `riverpod_generator` | 3.5.0 / 4.0.8 / 4.0.10 | State | [Verified: pub.dev pages; 3.5.0 was published on 2026-11-06] |
 | `go_router` | 18.2.1 | Navigation | [Verified: https://pub.dev/packages/go_router; "considered feature-complete", fixes continue] |
 | `pigeon` | 31.1.0 | Generated Dart–Kotlin–Swift contract | [Verified: https://pub.dev/packages/pigeon] |
 | `timezone` | 0.11.2 | Zone rules for REM-002, whose own conversion replaces `TZDateTime(zone, …)`; holds no clock changes after 2037 | [Verified: pub.dev page] |
