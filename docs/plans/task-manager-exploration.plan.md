@@ -95,16 +95,17 @@ What step 17 still needs, in order:
 
 - 17a. Done 2026-12-21 (d341af7). Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
 - 17b. Done 2026-11-30: the sabotage script was rebuilt from transcript `f84f518e` (lines 529, 550, 642) into `docs/resume/sabotage.py`; run against the tree it caught 20 of 20. Still to propose: moving it to `tools/`.
-- 17c. Cold read of the M1 chapters by a fresh agent. The user chose "Advisor + cold read" on opus on 2026-11-29; in spec mode the tier and the model are asked again. The agent read chapters 1, 2, 3, 4, 5, 8, 9, 11, 12, 13 and both schemas, then died with the usage limit and returned no finding. Its full prompt is in `docs/resume/cold-read-prompt.md` (from the `.jsonl`, line 617; substitute the two PC paths it names). The expertise gate is satisfied: `index.md` and `practices.md` exist in `~/.claude/projects/-stack-projects-personal-task-manager/expertise/`, copied to `docs/resume/expertise/` (the scan flags the two `.sql` schemas as dumps; that is a false positive).
-- 17d. Apply the cold reader's findings, re-run the checker and the sabotage script, then 6C round 2 with `advisor()`. Round 1 is done: requirements tagged before their milestone and five wording defects in chapter 16, all applied (17 edits in `16-adaptive.md`, the `inbox_sort` input renamed from `shown` to `later`, rows AD08 and AD09 added).
-- 17e. Closing: the four-row evidence table, Phase 7, Phase 8, then ask the user about committing (spec mode: only on request, by pathspec, no Co-Authored-By, no force-push).
+- 17c. Done 2026-12-21. Four readers, each followed by an agent that tried to refute it, on commit d341af7: 95 findings confirmed, none refuted, about 25 more found by the refuters.
+- 17d. Done 2026-12-21. The findings were applied topic by topic (ff7b088 engine, f27f8b7 data safety, 4e2bd97 milestones, a993581 quick-add, cccc216 notes, c4a467f projects, 360c7d5 sub-tasks, 4792182 titles, c1f9e7e). A random model of the reminder rules then found two ways to ring after Done (2ce6d05). Only the changed text was read again, by fresh agents: round 2 confirmed 9 engine findings and 5 others (1da4172), round 3 confirmed 4 (2c675cb), round 4 none blocking.
+- 17e. Closing: advisor round 2, evidence table, verification guide, session branch sent to GitHub, user review of the ASSUMED entries.
 
 To tell the user plainly at the close (never delivered, the session died first):
 
 - Earned quiet is narrow: only recurring tasks set to `nag` or `alarm`.
 - Grouped alerts already existed (NAG-006, AND-008); ADP-015 only specifies the summary content.
 - The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 195 + 155 + 170 + 75 + 120 + 80). Speculative.
-- Three `ASSUMED (review)` entries above await a ruling: two of 16:03 and the thresholds of 21:09.
+- `ASSUMED (review)` entries above await a ruling: two of 2026-11-29 16:03, the thresholds of 21:09, and those of 2026-12-21. The ones marked PRODUCT change what a user sees.
+- The hour figures were not re-estimated after 17d. The reviews added work to M1 (diagnostic log, single-pass lock, stricter restore), so 195 h is more likely low than high. Speculative.
 
 Stance to keep (user rulings 2026-11-29): a mobile app with "maximum imagination and innovation"; in every brainstorm set one unconventional option beside the conventional one; intelligence is rule-based and on the phone, never a paid or hosted model; the app may order and group alone, anything that changes a time, a level or a task needs one tap, and every smart choice shows a "Why?" line with its numbers. Work as the specialist of each domain (Android alarms and background limits, iOS notifications, SQLite, Flutter), with every unverified fact tied to a Phase 0 experiment (SPK-001 to SPK-008).
 
@@ -130,7 +131,7 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 | 14 | Reference functions and test rows | M | done | - | tools/adapt_rules.py, docs/spec/corpus/adaptive.tsv |
 | 15 | Chapter 16: adaptive behaviour | L | done | - | docs/spec/16-adaptive.md |
 | 16 | Knock-on edits and milestone M6 | M | done | - | docs/spec/** README.md |
-| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); 6C round 1 applied; 17a done d341af7; checker extended a6ff627, aad2c7e (sabotage 22 of 22); 17c running 2026-12-21 (four readers and refuters on d341af7); 17d and 17e open | docs/spec/13-milestones.md |
+| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | ee2c4e6 | docs/spec/**, tools/check-spec.py, docs/resume/** |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
@@ -142,8 +143,9 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 ### Needs research
 - LTR-011: whether any phone offers a suitable on-phone model at no cost (Phase 3 spec, not before).
 ### Fragile
-- `6223fe3` is pushed but uncertified: gate 6C round 2 and the cold read have not run.
+- `6223fe3` on `origin/master` holds the spec as it was before the cold read; do not build from it. The reviewed spec is on `claude/lucid-thompson-p19frw` until the developer lands it.
+- Chapters 6, 7, 10, 14 and 16 had no cold read of their own; only what they share with the M1 chapters was checked. M2 to M6 rules were checked where M1 changes touch them.
 ### Known issues
-- 17c finds real blocking defects in the M1 chapters (first proven one: a task restored from Trash or reopened can never get its reminder back, because of the unique index on `reminder_runs`). Fixes are 17d; until they land the spec must not be built from.
+- The reminder rules are checked by models and readers, not by running code: the models leave out zones, chains of several steps and two engines at once. The facts about Android that nobody could verify here are tied to SPK-001 to SPK-008.
 - The scope check of chapter 13 catches requirement ids only, not prose such as "the shared rules".
 - Every Bash call on this machine prints `bash: command not found: php-config`; it is harmless.
