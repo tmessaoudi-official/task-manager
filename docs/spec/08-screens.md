@@ -8,7 +8,7 @@ This chapter fixes structure, content and behaviour of each screen. Visual styli
 Bottom bar:  Today | Inbox | Browse | Mirror          (+) add button on every tab
 
 Today   → Decide card, fix-it banner, adaptive card, capacity meter, first step, task groups, notes for today
-Inbox   → unsorted tasks and notes
+Inbox   → unsorted tasks and, from M3, notes
 Browse  → Upcoming, Projects → Project, Notes, Tags → Tag, Search,
           Done, Dropped, Archived projects, Trash, Settings
 Mirror  → kept rate, ledger, slip reasons, zombies, estimates, forgotten lists

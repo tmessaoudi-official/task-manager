@@ -28,7 +28,7 @@ QA19	M1	en	car inspection dec 10 9:00 ^1d	car inspection	task	2026-12-10	09:00	-
 QA20	M4	en	buy bread &car	buy bread	task	-	-	-	-	-	-	4	nudge	-	-	car	-
 QA21	M1	en	call mum sunday 18:00 !!	call mum	task	2026-12-06	18:00	-	-	-	-	4	nag	-	0	-	-
 QA22	M2	en	insulin every day 7:30 !!!	insulin	task	2026-12-03	07:30	FREQ=DAILY	fixed	-	-	4	alarm	-	0	-	-
-QA23	M1	en	// idea: weekly review template	idea: weekly review template	note	-	-	-	-	-	-	4	-	-	-	-	-
+QA23	M3	en	// idea: weekly review template	idea: weekly review template	note	-	-	-	-	-	-	4	-	-	-	-	-
 QA24	M1	en	"read 1984" tomorrow	read 1984	task	2026-12-03	-	-	-	-	-	4	nudge	-	-	-	-
 QA25	M1	en	email \#hashtag report friday	email #hashtag report	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
 QA26	M1	en	buy 2 apples	buy 2 apples	task	-	-	-	-	-	-	4	nudge	-	-	-	-
@@ -72,7 +72,7 @@ QF18	M1	fr	contrôle technique 10 déc 9h ^1j	contrôle technique	task	2026-12-1
 QF19	M4	fr	acheter du pain &voiture	acheter du pain	task	-	-	-	-	-	-	4	nudge	-	-	voiture	-
 QF20	M1	fr	appeler maman dimanche 18h !!	appeler maman	task	2026-12-06	18:00	-	-	-	-	4	nag	-	0	-	-
 QF21	M2	fr	insuline tous les jours 7h30 !!!	insuline	task	2026-12-03	07:30	FREQ=DAILY	fixed	-	-	4	alarm	-	0	-	-
-QF22	M1	fr	// idée : modèle de revue hebdo	idée : modèle de revue hebdo	note	-	-	-	-	-	-	4	-	-	-	-	-
+QF22	M3	fr	// idée : modèle de revue hebdo	idée : modèle de revue hebdo	note	-	-	-	-	-	-	4	-	-	-	-	-
 QF23	M2	fr	loyer tous les mois le 1	loyer	task	2027-01-01	-	FREQ=MONTHLY;BYMONTHDAY=1	fixed	-	-	4	nudge	-	-	-	-
 QF24	M2	fr	déjeuner d'équipe chaque premier lundi 12h30	déjeuner d'équipe	task	2026-12-07	12:30	FREQ=MONTHLY;BYDAY=1MO	fixed	-	-	4	nudge	-	0	-	-
 QF25	M1	fr	appeler Sam vendredi	appeler Sam	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
@@ -117,3 +117,5 @@ QF44	M1	fr	appeler Sam ^15m	appeler Sam ^15m	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QF45	M1	fr	appeler Sam dans 1 jour	appeler Sam	task	2026-12-03	-	-	-	-	-	4	nudge	-	-	-	-
 QF46	M1	fr	départ demain à 3h30	départ	task	2026-12-03	03:30	-	-	-	-	4	nudge	-	0	-	-
 QF47	M1	fr	réunion demain à 5:30	réunion	task	2026-12-03	17:30	-	-	-	-	4	nudge	-	0	-	-
+QA65	M3	en	// call plumber tomorrow 9:00 #home	call plumber tomorrow 9:00	note	-	-	-	-	home	-	4	-	-	-	-	-
+QF48	M3	fr	// idée pour demain @maison	idée pour demain	note	-	-	-	-	-	maison	4	-	-	-	-	-
