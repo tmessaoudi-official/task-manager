@@ -40,16 +40,28 @@ CASES = [
  ("suggestions table not documented", drop_lines("docs/spec/02-data-model.md", lambda l: l.startswith("| `suggestions` |")), "table suggestions is not documented"),
  ("malformed input cell in a test row", sub(TSV, "ages=-;later=-", "ages=x;later=-"), "tools/adapt_rules.py cannot read the input"),
  ("column that does not exist", sub(C16, "`suggestions.evidence`", "`suggestions.reason`"), "suggestions.reason is not a column in schema.sql"),
+ ("milestone scope names a requirement of another milestone", sub("docs/spec/13-milestones.md", "(ADP-010) and the content", "(ADP-011) and the content"), "the M2 section names ADP-011, which is tagged M6"),
 ]
 failed = 0
 def run(root):
     r = subprocess.run([sys.executable, str(root / "tools" / "check-spec.py")], capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
+def listing_errors(root):
+    """`--list` must print exactly the requirements the checker counts, one line each, for every milestone."""
+    counted = dict(re.findall(r"\b([PM]\d)=(\d+)", run(root)[1]))
+    errors = [] if counted else ["no per-milestone counts printed"]
+    for milestone, count in counted.items():
+        out = subprocess.run([sys.executable, str(root / "tools" / "check-spec.py"), "--list", milestone], capture_output=True, text=True).stdout
+        if len(out.splitlines()) != int(count):
+            errors.append("--list %s prints %d lines, the checker counts %s" % (milestone, len(out.splitlines()), count))
+    return errors
 with tempfile.TemporaryDirectory() as tmp:
     base = pathlib.Path(tmp) / "base"
     shutil.copytree(REPO / "docs", base / "docs"); shutil.copytree(REPO / "tools", base / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     code, out = run(base)
     print("%-52s %s" % ("control: untouched copy", "PASS as expected" if code == 0 else "UNEXPECTED FAIL\n" + out)); failed += code != 0
+    errors = listing_errors(base)
+    print("%-52s %s" % ("control: --list matches the counts", "PASS as expected" if not errors else "FAIL " + "; ".join(errors))); failed_controls = bool(errors)
     for number, (name, mutate, expect) in enumerate(CASES, 1):
         root = pathlib.Path(tmp) / ("case%d" % number); shutil.copytree(base, root)
         mutate(root)
@@ -58,4 +70,4 @@ with tempfile.TemporaryDirectory() as tmp:
         failed += not ok
         print("%2d %-49s %s" % (number, name, "caught" if ok else "NOT CAUGHT (exit %d)\n%s" % (code, out[-600:])))
 print("sabotage result: %d of %d caught" % (len(CASES) - failed, len(CASES)))
-sys.exit(1 if failed else 0)
+sys.exit(1 if failed or failed_controls else 0)

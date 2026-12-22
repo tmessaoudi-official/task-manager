@@ -5,7 +5,8 @@ It proves form, not product quality:
   1. every chapter listed in REQUIRED exists;
   2. every requirement has a unique ID, a known milestone, a platform tag and an `- Accept:` line,
      plus an `- iPhone:` line when the platform tag is `differs` or `android`;
-  3. every requirement ID mentioned anywhere is defined somewhere;
+  3. every requirement ID mentioned anywhere is defined somewhere, and one named in the scope line of
+     a milestone section of chapter 13 is tagged with that milestone;
   4. no placeholder wording is left;
   5. relative Markdown links resolve;
   6. docs/spec/schema.sql executes in SQLite, follows the sync-readiness rules, and passes a smoke test;
@@ -89,6 +90,7 @@ def check_files():
 
 def check_requirements(chapters):
     defined = {}
+    tagged = {}
     per_milestone = {m: 0 for m in MILESTONES}
     for path in chapters:
         lines = path.read_text(encoding="utf-8").split("\n")
@@ -107,6 +109,7 @@ def check_requirements(chapters):
             if req_id in defined:
                 fail(where, "%s is already defined at %s" % (req_id, defined[req_id]))
             defined[req_id] = where
+            tagged[req_id] = milestone
             if milestone not in MILESTONES:
                 fail(where, "%s has unknown milestone '%s'" % (req_id, milestone))
             else:
@@ -133,7 +136,23 @@ def check_requirements(chapters):
             fail("docs/spec/13-milestones.md", "no heading for milestone %s" % milestone)
         if per_milestone[milestone] == 0:
             fail("docs/spec", "milestone %s has no requirement" % milestone)
+    check_milestone_scopes(milestones_text, tagged)
     return defined, per_milestone
+
+
+def check_milestone_scopes(milestones_text, tagged):
+    """A requirement named in the scope line of a milestone section must carry that milestone's tag.
+
+    SPK ids are exempt: they name the Phase 0 experiment a milestone depends on, not work inside it."""
+    section = None
+    for number, line in enumerate(milestones_text.split("\n"), 1):
+        heading = re.match(r"^#{2,3} (\S+)", line)
+        if heading:
+            section = heading.group(1) if heading.group(1) in BUILD_MILESTONES else None
+        elif section and line.startswith("Scope"):
+            for req_id in REFERENCE.findall(line):
+                if not req_id.startswith("SPK-") and tagged.get(req_id, section) != section:
+                    fail("docs/spec/13-milestones.md:%d" % number, "the %s section names %s, which is tagged %s" % (section, req_id, tagged[req_id]))
 
 
 def check_wording_and_links(chapters):
@@ -382,8 +401,11 @@ def check_adaptive():
 def list_milestone(milestone):
     """Print the requirements tagged with one milestone: the scope list chapter 13 points to."""
     for path in sorted(SPEC.glob("*.md")):
+        in_fence = False
         for line in path.read_text(encoding="utf-8").split("\n"):
-            match = DEFINITION.match(line)
+            if line.startswith("```"):
+                in_fence = not in_fence
+            match = None if in_fence else DEFINITION.match(line)
             if match and match.group(2) == milestone:
                 statement = match.group(4)
                 print("%s  %-8s %s" % (match.group(1), match.group(3), statement if len(statement) <= 110 else statement[:107] + "..."))
