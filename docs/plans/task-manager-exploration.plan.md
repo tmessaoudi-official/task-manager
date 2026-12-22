@@ -79,7 +79,7 @@ Verified on 2026-11-30: `python3 tools/check-spec.py` gives `RESULT: PASS (0 fin
 
 What step 17 still needs, in order:
 
-- 17a. Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
+- 17a. Done 2026-12-21 (d341af7). Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
 - 17b. Done 2026-11-30: the sabotage script was rebuilt from transcript `f84f518e` (lines 529, 550, 642) into `docs/resume/sabotage.py`; run against the tree it caught 20 of 20. Still to propose: moving it to `tools/`.
 - 17c. Cold read of the M1 chapters by a fresh agent. The user chose "Advisor + cold read" on opus on 2026-11-29; in spec mode the tier and the model are asked again. The agent read chapters 1, 2, 3, 4, 5, 8, 9, 11, 12, 13 and both schemas, then died with the usage limit and returned no finding. Its full prompt is in `docs/resume/cold-read-prompt.md` (from the `.jsonl`, line 617; substitute the two PC paths it names). The expertise gate is satisfied: `index.md` and `practices.md` exist in `~/.claude/projects/-stack-projects-personal-task-manager/expertise/`, copied to `docs/resume/expertise/` (the scan flags the two `.sql` schemas as dumps; that is a false positive).
 - 17d. Apply the cold reader's findings, re-run the checker and the sabotage script, then 6C round 2 with `advisor()`. Round 1 is done: requirements tagged before their milestone and five wording defects in chapter 16, all applied (17 edits in `16-adaptive.md`, the `inbox_sort` input renamed from `shown` to `later`, rows AD08 and AD09 added).
@@ -89,7 +89,7 @@ To tell the user plainly at the close (never delivered, the session died first):
 
 - Earned quiet is narrow: only recurring tasks set to `nag` or `alarm`.
 - Grouped alerts already existed (NAG-006, AND-008); ADP-015 only specifies the summary content.
-- The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 195 + 160 + 165 + 75 + 120 + 80). Speculative.
+- The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 195 + 155 + 170 + 75 + 120 + 80). Speculative.
 - Three `ASSUMED (review)` entries above await a ruling: two of 16:03 and the thresholds of 21:09.
 
 Stance to keep (user rulings 2026-11-29): a mobile app with "maximum imagination and innovation"; in every brainstorm set one unconventional option beside the conventional one; intelligence is rule-based and on the phone, never a paid or hosted model; the app may order and group alone, anything that changes a time, a level or a task needs one tap, and every smart choice shows a "Why?" line with its numbers. Work as the specialist of each domain (Android alarms and background limits, iOS notifications, SQLite, Flutter), with every unverified fact tied to a Phase 0 experiment (SPK-001 to SPK-008).
@@ -116,7 +116,7 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 | 14 | Reference functions and test rows | M | done | - | tools/adapt_rules.py, docs/spec/corpus/adaptive.tsv |
 | 15 | Chapter 16: adaptive behaviour | L | done | - | docs/spec/16-adaptive.md |
 | 16 | Knock-on edits and milestone M6 | M | done | - | docs/spec/** README.md |
-| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); sabotage 20 of 20 (2026-11-30, docs/resume/sabotage.py); 6C round 1 applied; checkpoint 6223fe3 pushed; 17a, 17c to 17e open, see Resume brief | docs/spec/13-milestones.md |
+| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | checker PASS 247 requirements (2026-11-30); 6C round 1 applied; 17a done d341af7; checker extended a6ff627, aad2c7e (sabotage 22 of 22); 17c running 2026-12-21 (four readers and refuters on d341af7); 17d and 17e open | docs/spec/13-milestones.md |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
@@ -130,5 +130,6 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 ### Fragile
 - `6223fe3` is pushed but uncertified: gate 6C round 2 and the cold read have not run.
 ### Known issues
-- `docs/spec/13-milestones.md` lines 9, 15, 16, 71 and 77 still describe the milestone split from before 6C round 1 (Resume brief 17a). The checker does not catch this.
+- 17c finds real blocking defects in the M1 chapters (first proven one: a task restored from Trash or reopened can never get its reminder back, because of the unique index on `reminder_runs`). Fixes are 17d; until they land the spec must not be built from.
+- The scope check of chapter 13 catches requirement ids only, not prose such as "the shared rules".
 - Every Bash call on this machine prints `bash: command not found: php-config`; it is harmless.
