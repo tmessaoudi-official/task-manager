@@ -28,7 +28,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-003** · M1 · both — Today shows, top to bottom: the fix-it banner when a condition of REM-016 holds; the Decide card when NAG-014 applies (from M2); at most one adaptive card (ADP-007, from M6); the capacity meter (from M5); the first-step task (from M5); then the task groups of TSK-008; then the notes for today (ADP-041, from M3). When there is nothing to show, an empty state reads "Nothing due today" with the add button.
 - Accept: golden screenshots exist for: empty, one group, every element shipped so far present, in light and dark themes and both languages.
 
-**UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a reminder has fired and waits for an answer (TSK-008), a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it.
+**UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a reminder has fired and waits for an answer (TSK-008), a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it, and on a completed task reopens it (TSK-002).
 - Accept: a row for a priority 1 task with a live run that has fired shows a red checkbox and the bell, and one whose reminder is still ahead shows no bell; from M2 a recurring task shows the repeat mark.
 
 ## 8.3 Task and note screens
