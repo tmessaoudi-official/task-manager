@@ -9,9 +9,9 @@ You need about two and a half hours on one day, most of it waiting, then one nig
 - The lab has no internet access. Nothing leaves your phone until you send the report yourself.
 - The report holds:
   - the phone's model, its exact Android version and its time zone;
-  - when the lab was started and ended, and when its alarms and taps happened;
-  - at each of those times, the state of the phone: screen on or off, locked, charging, asleep, saving power, Bluetooth on;
-  - during the Bluetooth test, when a device connected. Devices appear as numbers, never by name.
+  - when the lab was started and ended, when its alarms and taps happened, and when it wrote its test files;
+  - at most of those times, the state of the phone: screen on or off, locked, charging, asleep, saving power, Bluetooth on, and how much Android limits the lab in the background;
+  - during the Bluetooth test, when a device connected or disconnected. Devices appear as numbers, never by name.
 
   Over the three days this shows roughly when you used the phone. It says nothing about your other apps.
 - Run one test at a time. The app warns you before it ends a running one.
@@ -20,6 +20,7 @@ You need about two and a half hours on one day, most of it waiting, then one nig
 - What the marks mean:
   - a **check mark**: passed. Some tests only record what your phone does; they show a check mark and the word "recorded".
   - **"please repeat"**: the test did not work out, and the text says why. Start it again; the last run counts.
+  - **an empty circle** after you have finished the test and answered: the result is open, and the report tells the rest. Go on, unless the text says "please repeat".
   - **red**: a real result, not a mistake of yours. Go on with the next test.
 
 ## 1. Install (5 minutes)
@@ -62,7 +63,7 @@ At bedtime, with the battery above half: **unplug** the phone, tap **Start** nex
 3. **Restart the phone**, unlock it, and use it as you always do. Keep it switched on and charged, also at night.
 4. Do not open the lab. After three and a half days a silent notification tells you: **"Lab: the three days are done"**. If none has come four days after the start, open the lab anyway and go on.
 
-If you open the lab by accident, restart the phone; the days of the backup test count again from there.
+If you open the lab by accident, restart the phone at once and carry on. The notification still tells you when it is over.
 
 ## 5. Send the report
 

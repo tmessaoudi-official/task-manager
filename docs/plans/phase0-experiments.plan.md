@@ -80,12 +80,12 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 | # | Step | Size | State | Evidence | Files |
 |---|------|------|-------|----------|-------|
 | 1 | Toolchain script, lab skeleton, release build with the full package set | M | done | docs/spikes/SPK-004.md | spikes/lab/**, spikes/toolchain.sh |
-| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | doing | - | .github/workflows/** |
+| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | done | f10645c, runs 50948079345 and 50948079544 | .github/workflows/** |
 | 3 | SPK-005 recurrence corpus and verdict | M | done | docs/spikes/SPK-005.md | spikes/recurrence/**, docs/spec/corpus/recurrence.tsv |
 | 4 | SPK-006 sync adoption prototype and verdict | M | done | docs/spikes/SPK-006.md | spikes/sync/** |
-| 5 | SPK-001 lab part built and tested (not the answer) | L | doing | - | spikes/lab/** |
-| 6 | SPK-002 lab part built and tested (not the answer) | L | doing | - | spikes/lab/** |
-| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | doing | - | spikes/lab/** |
+| 5 | SPK-001 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
+| 6 | SPK-002 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
+| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
 | 8 | APK and test guide handed to the user | S | todo | - | docs/spikes/** |
 | 9 | Phone report read, results written, fallbacks applied, pins updated | M | todo | - | docs/spikes/**, docs/spec/** |
 | 10 | Repository skeleton with the static checks of QLT-006 | M | done | 54ba7d0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
@@ -97,3 +97,4 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 ### Needs research
 ### Fragile
 ### Known issues
+- Two texts in `spikes/lab/lib/main.dart` are less exact than the guide: what the report holds (section 7), and that the days of the backup test "count again". Change them with the next build of the lab; the guide is right.
