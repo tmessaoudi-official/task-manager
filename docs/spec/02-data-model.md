@@ -39,7 +39,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
   1. `items.parent_id` points to an open task that itself has no parent (one level of sub-tasks) and is in the same project.
   2. A note has no `relative` reminder; only `absolute` and `moment` reminders.
   3. A `relative` reminder belongs to a task whose `items.due_kind` is not `none`; removing the due date soft-deletes its relative reminders.
-  4. An item whose status is not `open` has no run with `reminder_runs.outcome` = `live`.
+  4. An item that is deleted, or whose status is not `open`, has no run with `reminder_runs.outcome` = `live`.
   5. At most one time entry is running at any moment.
   6. `items.first_step_for` is set on at most one task per day.
   7. A `blocks` link joins two tasks, and no chain of `blocks` links leads from a task back to itself (used from M6, ADP-031).
@@ -86,7 +86,7 @@ The full-text index `items_fts` is derived from `items` by triggers and is rebui
 - A reminder says *when in principle*: `reminders.kind` with `reminders.at_date`/`reminders.at_time`/`reminders.at_tz` (absolute), `reminders.offset_min` (relative to the due time, zero or negative) or `reminders.moment_id`.
 - `reminders.once` marks a Moment reminder added by the "At a Moment" snooze; it is soft-deleted when the task is completed, skipped or dropped (ADP-012).
 - No fire instant is stored on a reminder. The instant is computed (REM-002) and stored on the run as `reminder_runs.scheduled_at`. This resolves the contradiction in the research report, which stored a UTC fire time next to a rule forbidding it.
-- `reminder_runs.occurrence_key` identifies the occurrence: the scheduled local date-time for timed runs, `m:<epoch ms>` for Moment runs. The pair (reminder, occurrence) is unique, which makes run creation idempotent.
+- `reminder_runs.occurrence_key` identifies the occurrence: the scheduled local date-time for timed runs, `m:<epoch ms>` for Moment runs. The pair (reminder, occurrence) is unique, which makes run creation idempotent; a row that ended as `cancelled` goes live again when its occurrence is needed again (REM-003).
 - `reminder_runs.outcome` is the ledger result (NAG-013). `reminder_runs.in_ledger` is 0 for whisper-level runs and for runs on notes.
 - The scheduler's working copy of a live run is its `run_state` row in the native store (section 2.4).
 - A `snoozed` event records the choice taken in `item_events.to_value` and where it was taken in `item_events.from_value` (ADP-010).
@@ -127,7 +127,8 @@ Every setting is a row in `settings`; a missing row means the default. Values ar
 | `last_backup_ok_at` | empty | device | Instant of the last successful export. |
 | `onboarding_done` | `false` | device | Whether onboarding finished. |
 | `last_self_test_at` | empty | device | Instant of the last reliability self-test. |
-| `last_self_test_late_ms` | empty | device | Its measured lateness. |
+| `last_self_test_late_ms` | empty | device | Its measured lateness; empty until it has fired (REM-015). |
+| `last_self_test_build` | empty | device | Build fingerprint of the system it was run on (REM-016). |
 | `theme` | `system` | device | `system`, `light` or `dark`. |
 
 **DAT-011** · M1 · both — Settings are read through one typed accessor that returns the default from the table above when the row is missing and rejects a value that does not parse. Unknown keys found in the database are preserved, not deleted.
@@ -144,12 +145,14 @@ File `native.db`, defined in [`schema-native.sql`](schema-native.sql), owned by 
 | `action_inbox` | Done, snooze, widget ticks, Moment firings, ended chains and requests for a scheduler pass, waiting to be applied. Acknowledged rows are deleted after 7 days. | native | `readInbox()`, `ackInbox()` |
 | `widget_rows` | The tasks the widget shows for the current and the next logical day. | `setWidgetRows()` from Dart; `done` flipped natively on a tick | not read back |
 | `moment_index` | Device address and event kind of each enabled Moment. | `setMomentIndex()` from Dart | not read back |
+| `diag_log` | Events of the diagnostic log, from both sides, the newest 2,000 (QLT-011). It lives here because a failing app database must still be able to record its own error. | native, and `appendDiagnostics()` from Dart | `readDiagnostics()` |
 | `native_meta` | The six settings native code needs alone: `language`, `quiet_start`, `quiet_end`, `day_start`, `fullscreen_alarm`, `hide_lock_titles`. | `setNativeMeta()` from Dart | not read back |
 
 - `run_state.plan_json` is the output of `planChain` converted to instants. `run_state.next_step` and `run_state.next_fire_at` say what to arm next.
 - `run_state.floating` and `run_state.planned_zone` let native code keep wall-clock times after a zone change without Dart (REM-007).
-- `run_state.decided` is set to `done` or `snooze` when a notification button was handled natively, so that a scheduler pass arriving before the drain does not re-arm a run the user has already answered.
+- `run_state.decided` is set to `done` when **Done** was handled natively. Such a row is not armed until a pass deletes or replaces it. A snooze needs no mark: its row carries the new plan and stays armed.
+- A row whose action Dart had not acknowledged when a pass was opened is not touched by that pass (REM-005), so a pass that crosses a button press never undoes it.
 
-**DAT-012** · M1 · differs — The native store is disposable. If it is missing, unreadable or at an unknown version at start-up, native code recreates it empty and Dart refills it with a full scheduler pass, `setWidgetRows()`, `setMomentIndex()` and `setNativeMeta()`. At most the actions not yet drained and the delivery log are lost.
-- Accept: deleting `native.db` while the app is stopped and starting the app restores every alarm for live runs within 5 seconds, verified with `dumpsys alarm`.
+**DAT-012** · M1 · differs — The native store is disposable. If it is missing, unreadable or at an unknown version at start-up, native code recreates it empty and Dart refills it: `setNativeMeta()` first, because the pass may post a missed reminder at once, then a full scheduler pass, from M3 `setWidgetRows()`, from M4 `setMomentIndex()`. `resetStore()` does the same on request (SAF-005). At most the actions not yet drained and the delivery log are lost.
+- Accept: deleting `native.db` while the app is stopped and starting the app restores the alarms that REM-005 prescribes within 5 seconds, verified with `dumpsys alarm`.
 - iPhone: same rule for the store in the App Group container. [Unverified: Phase 2 spike LTR-002]

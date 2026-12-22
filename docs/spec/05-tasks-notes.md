@@ -5,11 +5,11 @@
 **TSK-001** · M1 · both — A task has a title (required), a Markdown body, a project or the Inbox, tags, a priority, a due (none, a date, or a date and time), an estimate, a nag level, reminders and an optional future-self message. Only the title is required.
 - Accept: a task saved with only a title has status `open`, priority 4, no due, the default nag level and no reminder.
 
-**TSK-002** · M1 · both — Completing a task sets its status to `done`, stamps `items.completed_at`, records a `completed` event and ends its live runs (REM-020). An "Undo" is offered for 5 seconds; undo restores the task and its runs exactly as they were and records nothing. Reopening a done task later sets it back to `open`, clears `items.completed_at` and records a `reopened` event; ended runs keep their outcome, and runs are created again only for reminders still in the future.
-- Accept: complete then undo leaves the task open, its run `live` and no event recorded; reopening the same task an hour later records `completed` and `reopened` events and leaves the ended run as it was.
+**TSK-002** · M1 · both — Completing a task sets its status to `done`, stamps `items.completed_at`, records a `completed` event and ends its live runs (REM-020). An "Undo" is offered for 5 seconds; undo restores the task and its runs exactly as they were and records nothing. Reopening a done task later sets it back to `open`, clears `items.completed_at` and records a `reopened` event; a run that ended as `kept` and whose step 0 is still ahead goes live again, every other ended run keeps its outcome, and the pass that follows creates what REM-003 asks for.
+- Accept: complete then undo leaves the task open, its run `live` and no event recorded; completing it after its reminder has fired and reopening it an hour later records `completed` and `reopened` events and leaves the ended run as it was; completing it before the reminder and reopening it, still before, makes the same run live again.
 
 **TSK-003** · M1 · both — Dropping a task sets its status to `dropped` and records a `dropped` event. Dropped tasks are hidden from Today, Inbox and Upcoming, listed under Browse → Dropped, and can be reopened. Dropping is distinct from deleting: a dropped task stays in history and in insight.
-- Accept: a dropped task is absent from Today, present under Dropped, and counted as `released` in the ledger if it had a live run.
+- Accept: a dropped task is absent from Today, present under Dropped, and its live run ends as `released` if its reminder had already fired, otherwise as `cancelled` (NAG-013).
 
 **TSK-004** · M1 · both — A task can have sub-tasks one level deep. A sub-task is a full task with its own due and reminders, shown indented under its parent and in Today on its own due date. Completing a parent that has open sub-tasks asks "Complete the N open sub-tasks too?" with Yes and No. A sub-task cannot have sub-tasks.
 - Accept: the sub-task editor has no "add sub-task" control; completing a parent with two open sub-tasks and answering Yes completes all three in one undoable action.
@@ -103,7 +103,7 @@ Both languages are tested on every line. Matching ignores case and accents.
 **REC-005** · M2 · both — Days that do not exist are skipped, as RFC 5545 specifies: a monthly rule on the 31st has no occurrence in a 30-day month, and a yearly rule on 29 February occurs only in leap years. When a rule is saved with a month day of 29, 30 or 31, the editor shows the hint "Some months are shorter. Use 'last day' to repeat on the final day of every month" with a one-tap switch to `BYMONTHDAY=-1`.
 - Accept: `FREQ=MONTHLY;BYMONTHDAY=31` anchored on 31 January next occurs on 31 March; the hint appears in the editor.
 
-**REC-006** · M2 · both — "Skip this one" advances the series like a completion but records a `skipped` event, and its live run ends as `moved`.
+**REC-006** · M2 · both — "Skip this one" advances the series like a completion but records a `skipped` event, and its live run ends as `moved` if it had fired, otherwise as `cancelled` (NAG-013).
 - Accept: skipping a weekly task leaves it open, due one week later, with a `skipped` event.
 
 **REC-007** · M2 · both — Editing a recurring task's due date or time moves only the current occurrence and asks "Also change the repeat pattern?". Answering yes re-anchors the series at the new date and time. Editing the rule itself re-anchors at the current occurrence.

@@ -24,17 +24,19 @@ Android is the first platform. The app is one Flutter application plus a Kotlin 
 
 **AND-005** · M1 · android — The Dart–native contract is defined once with Pigeon and generated for both sides; no hand-written channel code exists. Calls from Dart:
 
-| Group | Calls |
-|---|---|
-| Scheduler | `syncRuns(runs)`, `cancelRun(runId)`, `readRunStates()`, `runSelfTest()`, `schedulerHealth()` |
-| Inbox and log | `readInbox()`, `ackInbox(ids)`, `readDeliveries(sinceMs)`, `headlessDone()` |
-| Snapshots | `setWidgetRows(rows)`, `setMomentIndex(rows)`, `setNativeMeta(entries)` |
-| Timer | `showTimer(itemId, title, startedAtMs)`, `hideTimer()` |
-| System | `openSystemScreen(which)`, `listBondedDevices()`, `readCalendarBusy(fromMs, toMs)` |
-| Backup folder | `pickBackupFolder()`, `writeBackup(name, bytes)`, `listBackups()`, `readBackup(name)`, `deleteBackup(name)` |
+| Group | Calls | Since |
+|---|---|---|
+| Scheduler | `beginPass()`, `syncRuns(passNo, runs)`, `readRunStates()`, `runSelfTest()`, `schedulerHealth()`, `resetStore()` | M1 |
+| Inbox | `readInbox()`, `ackInbox(ids)`, `headlessDone()` | M1 |
+| Logs | `readDeliveries(sinceMs)`, `appendDiagnostics(entries)`, `readDiagnostics()` | M1 |
+| Settings and system | `setNativeMeta(entries)`, `openSystemScreen(which)`, `takeLaunchRoute()` | M1 |
+| Widget | `setWidgetRows(rows)` | M3 |
+| Moments | `setMomentIndex(rows)`, `listBondedDevices()` | M4 |
+| Backup folder | `pickBackupFolder()`, `writeBackup(name, bytes)`, `listBackups()`, `readBackup(name)`, `deleteBackup(name)` | M4 |
+| Timer and calendar | `showTimer(itemId, title, startedAtMs)`, `hideTimer()`, `readCalendarBusy(fromMs, toMs)` | M5 |
 
-Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(route)`. `schedulerHealth()` returns whether notifications are on, which channels are blocked, whether exact alarms and full-screen intents are permitted, and the standby bucket; it is what REM-016 reads.
-- Accept: a contract test calls every method against the fake and against the real implementation on an emulator; a search of the repository finds no `MethodChannel(` outside generated files.
+Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(route)`. When a tap starts the app, no Dart code is listening yet: the route is kept, and Dart collects it once with `takeLaunchRoute()` before it draws the first screen. `schedulerHealth()` returns whether notifications are on, which channels are blocked, whether exact alarms and full-screen intents are permitted, the standby bucket and the system's build fingerprint; it is what REM-016 reads. `resetStore()` cancels every alarm, removes every notification and empties every table of the native store except `diag_log`.
+- Accept: a contract test calls every method whose milestone has shipped against the fake and against the real implementation on an emulator; tapping a reminder with the app stopped opens its item; a search of the repository finds no `MethodChannel(` outside generated files.
 - iPhone: the same Pigeon definition generates the Swift side. [Verified: "Swift and Objective-C code for iOS and macOS", https://pub.dev/packages/pigeon, fetched 2026-11-29]
 
 ## 9.2 Notifications
@@ -51,7 +53,7 @@ Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(rou
 | `alarm_v1` | alarm level | high, alarm audio stream | `nd_alarm` (looping until acted on, 30 s cap) | continuous, 30 s cap |
 | `timer_v1` | running timer | low | none | none |
 
-The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgent`, `alarm`) maps to the id with the `_v1` suffix. The six sound files are original synthesised tones shipped in the app under its licence. All seven are created at first launch; M1 uses only `quiet_v1` and `gentle_v1`, and `timer_v1` is first used in M5.
+The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgent`, `alarm`) maps to the id with the `_v1` suffix. The six sound files are original synthesised tones shipped in the app under its licence. All seven are created at first launch; M1 uses only `quiet_v1` (for the `whisper` level) and `gentle_v1` (for the three others), and `timer_v1` is first used in M5.
 - Accept: `dumpsys notification` lists exactly these channels after first launch; updating the app does not recreate or alter them.
 - iPhone: mechanism: no channels; each notification names its sound and interruption level (`passive` for quiet, `active` for gentle and firm, `timeSensitive` for insistent and urgent). The alarm level uses AlarmKit. [Verified: interruption levels, https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel, fetched 2026-11-29]
 
@@ -59,8 +61,8 @@ The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgen
 - Accept: no "trampoline" warning appears in logcat when a button is tapped; the receiver's measured run time in the SPK-002 spike is under 500 ms at the 95th percentile.
 - iPhone: actions are delivered to the app's notification delegate after a background launch. [Verified: URL in REM-007]
 
-**AND-008** · M1 · android — Notifications of one run reuse one notification id, derived from the run id, so each new step replaces the previous one. Runs are grouped under a summary when four or more are visible; from M2 the summary's content is fixed by ADP-015; in M1 it reads "N reminders".
-- Accept: a nag-level chain shows one notification that updates, not seven.
+**AND-008** · M1 · android — Notifications of one run share one identity, the run id as notification tag with one constant number, so each new step replaces the previous one. Every pending intent of an alarm or a button carries the run id in its data URI, so that those of two runs are never mistaken for each other; a number cut from the id would not do, because version 7 ids made in the same minute start alike. Runs are grouped under a summary when four or more are visible; from M2 the summary's content is fixed by ADP-015; in M1 it reads "N reminders".
+- Accept: with a plan of three steps handed to `syncRuns()` by a device test, one notification updates, not three; two runs created in the same second and firing in the same minute show two notifications. From M2 the same with a nag-level chain.
 - iPhone: mechanism: one thread identifier groups a run's notifications; earlier delivered steps are removed when the app next runs. Limit: without the app running, earlier steps stay visible in Notification Centre. [Unverified: Phase 2 spike LTR-003]
 
 ## 9.3 Widget, tile, share
@@ -80,7 +82,7 @@ The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgen
 - Accept: on a clean reference phone the app holds no foreground service at any time; the Doze tests of SPK-001 pass without the exemption.
 - iPhone: not applicable; there is no user-facing battery exemption. [Inferred: no equivalent in the research]
 
-**AND-012** · M1 · android — Background work uses one Kotlin worker class on androidx WorkManager, which starts a headless Flutter engine on `headlessMain` with a reason: `drain` (expedited, on demand, REM-011), `maintenance` (once a day near `day_start`: pass, purge of old rows in both stores, widget rows), or `backup` (M4, once a day, SAF-003). No third-party background plugin is used. None of these jobs is needed for a reminder that already has a `run_state` row to fire on time.
+**AND-012** · M1 · android — Background work uses one Kotlin worker class on androidx WorkManager, which starts a headless Flutter engine on `headlessMain` with a reason: `drain` (expedited, on demand, REM-011; when the system's quota for expedited work is used up it runs as ordinary work), `maintenance` (once a day near `day_start`: pass, purge of old rows in both stores, from M3 widget rows), or `backup` (M4, once a day, SAF-003). Drains form one unique chain: a request made while a drain is running is appended, never dropped, and the headless engine calls `headlessDone()` only after `readInbox()` has returned nothing. No third-party background plugin is used. None of these jobs is needed for a reminder that already has a `run_state` row to fire on time.
 - Accept: with the worker disabled in a test build, ledger updates and backups are delayed and every reminder already synced still fires on time.
 - iPhone: mechanism: background app refresh for maintenance and backup, at the system's discretion. Limit: not guaranteed daily. Fallback: the same work runs on app launch. [Unverified: Phase 2 spike LTR-003]
 

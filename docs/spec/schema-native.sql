@@ -28,14 +28,14 @@ CREATE TABLE run_state (
   safety_fire_at INTEGER,                       -- step 0 of the next occurrence, for recurring tasks (REM-012)
   floating       INTEGER NOT NULL DEFAULT 1 CHECK (floating IN (0, 1)),
   planned_zone   TEXT    NOT NULL,              -- IANA zone the plan instants were computed in
-  decided        TEXT    CHECK (decided IS NULL OR decided IN ('done','snooze')),  -- set natively, cleared by the next syncRuns()
+  decided        TEXT    CHECK (decided IS NULL OR decided = 'done'),  -- set natively by Done; such a row is never armed (REM-010)
   armed          INTEGER NOT NULL DEFAULT 0 CHECK (armed IN (0, 1)),
   exact          INTEGER NOT NULL DEFAULT 1 CHECK (exact IN (0, 1)),
   updated_at     INTEGER NOT NULL
 );
 CREATE INDEX run_state_next ON run_state (next_fire_at);
 
--- One row per notification actually posted.
+-- One row per notification actually posted; a catch-up row stands for every step it covers (REM-018).
 CREATE TABLE deliveries (
   id         TEXT    NOT NULL PRIMARY KEY,
   run_id     TEXT    NOT NULL,
@@ -85,6 +85,16 @@ CREATE TABLE moment_index (
   enabled        INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1))
 );
 CREATE INDEX moment_index_device ON moment_index (device_address, kind);
+
+-- The diagnostic log of both sides, newest 2,000 rows. Ids, counts and error types only, never a title or a body.
+CREATE TABLE diag_log (
+  id     TEXT    NOT NULL PRIMARY KEY,
+  at     INTEGER NOT NULL,
+  side   TEXT    NOT NULL CHECK (side IN ('dart','native')),
+  kind   TEXT    NOT NULL,                      -- pass, drain, rearm, permission, error
+  detail TEXT    NOT NULL DEFAULT ''
+);
+CREATE INDEX diag_log_at ON diag_log (at);
 
 -- Settings native code needs with no Dart running, replaced by Dart through setNativeMeta().
 -- Keys: language, quiet_start, quiet_end, day_start, fullscreen_alarm, hide_lock_titles.

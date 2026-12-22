@@ -30,7 +30,7 @@ One person organising their own life on their own phone. No teams, no sharing, n
 **PRD-003** · M1 · both — Capturing a thought takes one line of text and one press of the send key. Every other field is optional and can be filled later.
 - Accept: creating a task with a due time and a reminder by typing "call Sam tomorrow 15:00" requires no tap other than opening quick-add and pressing send.
 
-**PRD-004** · M1 · both — The app is honest about what it cannot guarantee. When the phone's settings could stop a reminder from firing on time, the app says so and shows how to fix it.
+**PRD-004** · M1 · both — The app is honest about what it cannot guarantee. When the phone's settings could stop a reminder from firing on time, the app says so and shows how to fix it. Two limits cannot be fixed by the app and are stated in its help text: after a restart nothing fires until the phone is unlocked once (REM-007), and withdrawing the exact-alarm permission silences reminders until the app is next opened or its daily job runs (REM-006). In both cases the missed reminders are then announced.
 - Accept: each blocking condition of REM-016 shows its banner; the reliability self-test of REM-015 is reachable from onboarding and Settings.
 
 **PRD-005** · M1 · both — The user's data belongs to the user: it can be exported at any time into a documented file, restored from that file, and nothing leaves the phone unless the user sends it.
