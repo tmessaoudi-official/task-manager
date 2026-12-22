@@ -410,6 +410,18 @@ def check_corpus():
     ids = [row[0] for row in rows]
     if len(ids) != len(set(ids)):
         fail("docs/spec/corpus/quick-add.tsv", "duplicate row id")
+    # A row cannot expect what a later milestone ships (the token table of CAP-003).
+    ships = (("kind", lambda v: v == "note", "a note", "M3"), ("rrule", lambda v: v != "-", "a recurrence", "M2"),
+             ("moment", lambda v: v != "-", "a Moment", "M4"))
+    for number, row in enumerate(rows, 2):
+        cell = dict(zip(header, row))
+        where = "docs/spec/corpus/quick-add.tsv row %d (%s)" % (number, row[0])
+        if cell.get("since") not in BUILD_MILESTONES:
+            fail(where, "unknown milestone '%s'" % cell.get("since"))
+            continue
+        for column, expects, what, needs in ships:
+            if expects(cell.get(column, "-")) and BUILD_MILESTONES.index(cell["since"]) < BUILD_MILESTONES.index(needs):
+                fail(where, "expects %s, which ships in %s, but says %s" % (what, needs, cell["since"]))
 
     header, rows = read_tsv("commitments.tsv")
     counts["commitments"] = len(rows)
