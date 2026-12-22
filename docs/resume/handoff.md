@@ -18,7 +18,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 `python3 tools/test_check_code.py` (after `flutter pub get` in `app/`).
 
 ## Next
-0. The lab package to test is the artifact `lab` of workflow run 50948079544 (commit `f10645c`, all six emulator jobs green, kept until
+0. The lab package to test is the artifact `lab` of workflow run 50948079544 (commit `a3aae0b`, all six emulator jobs green, kept until
    2027-03-22). Later commits change documents only.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
    Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.

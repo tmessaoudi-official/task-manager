@@ -80,15 +80,15 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 | # | Step | Size | State | Evidence | Files |
 |---|------|------|-------|----------|-------|
 | 1 | Toolchain script, lab skeleton, release build with the full package set | M | done | docs/spikes/SPK-004.md | spikes/lab/**, spikes/toolchain.sh |
-| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | done | f10645c, runs 50948079345 and 50948079544 | .github/workflows/** |
+| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | done | a3aae0b, runs 50948079345 and 50948079544 | .github/workflows/** |
 | 3 | SPK-005 recurrence corpus and verdict | M | done | docs/spikes/SPK-005.md | spikes/recurrence/**, docs/spec/corpus/recurrence.tsv |
 | 4 | SPK-006 sync adoption prototype and verdict | M | done | docs/spikes/SPK-006.md | spikes/sync/** |
-| 5 | SPK-001 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
-| 6 | SPK-002 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
-| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
+| 5 | SPK-001 lab part built and tested (not the answer) | L | done | a3aae0b, lab run 50948079544 | spikes/lab/** |
+| 6 | SPK-002 lab part built and tested (not the answer) | L | done | a3aae0b, lab run 50948079544 | spikes/lab/** |
+| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | done | a3aae0b, lab run 50948079544 | spikes/lab/** |
 | 8 | APK and test guide handed to the user | S | done | 2026-12-22, artifact lab of run 50948079544 | docs/spikes/** |
 | 9 | Phone report read, results written, fallbacks applied, pins updated | M | todo | - | docs/spikes/**, docs/spec/** |
-| 10 | Repository skeleton with the static checks of QLT-006 | M | done | 54ba7d0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
+| 10 | Repository skeleton with the static checks of QLT-006 | M | done | 59d50f0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
