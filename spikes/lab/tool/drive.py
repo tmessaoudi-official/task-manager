@@ -80,14 +80,19 @@ def nodes():
         return []
 
 
-def tap(pattern, seconds=30):
-    """Taps the first element whose text or description matches; raises with what is on the screen when none does."""
+def tap(pattern, seconds=30, after=None):
+    """Taps the first element whose text or description matches (after the one with the text [after], when given);
+    raises with what is on the screen when there is none."""
     end = time.time() + seconds
     seen = []
     while time.time() < end:
         seen = nodes()
+        found = after is None
         for node in seen:
             label = node.get("text") or node.get("content-desc") or ""
+            if not found:
+                found = label == after
+                continue
             if re.fullmatch(pattern, label, re.I):
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
                 sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
@@ -106,11 +111,21 @@ def open_app():
 def close_app():
     """Home, then end the background process. Unlike a force stop this leaves its alarms alone."""
     sh("input keyevent KEYCODE_HOME")
-    time.sleep(2)
-    sh(f"am kill {APP}")
-    time.sleep(1)
-    if sh(f"pidof {APP}", check=False):
-        raise RuntimeError("the app is still running after am kill")
+    # Android spares a process that has just been on the screen or still draws the widget.
+    for _ in range(30):
+        time.sleep(2)
+        sh(f"am kill {APP}")
+        time.sleep(1)
+        if not sh(f"pidof {APP}", check=False):
+            return
+    raise RuntimeError("the app is still running after am kill")
+
+
+def root():
+    if "cannot" in adb("root", check=False):
+        raise RuntimeError("this system image has no root shell")
+    time.sleep(5)
+    adb("wait-for-device")
 
 
 def wait_boot():
@@ -188,12 +203,20 @@ def real_done():
     send("ui", test="real_done")
     time.sleep(3)
     close_app()
-    sh("cmd statusbar expand-notifications")
-    time.sleep(2)
-    shot("notification")
-    tap("done")
-    wait_for("the press applied", lambda: [p for p in report()["presses"] if p["test"] == "by_hand" and p["acked_elapsed"]], 60)
-    sh("cmd statusbar collapse")
+    title = "Lab: press Done here"
+    try:
+        def shade():
+            sh("cmd statusbar expand-notifications")
+            time.sleep(2)
+            return on_screen(title)
+        wait_for("the notification", shade, 40, 1)
+        shot("notification")
+        if not on_screen("done"):
+            tap("expand", after=title)
+        tap("done")
+        wait_for("the press applied", lambda: [p for p in report()["presses"] if p["test"] == "by_hand" and p["acked_elapsed"]], 60)
+    finally:
+        sh("cmd statusbar collapse")
 
 
 def save():
@@ -209,12 +232,14 @@ def doze():
     close_app()
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP; dumpsys deviceidle enable")
     # Android refuses Doze within 30 to 60 minutes of an alarm clock and leaves it minutes before one. On a phone the
-    # test waits for hours instead; here both limits are lowered.
-    sh("device_config set_sync_disabled_for_tests until_reboot", check=False)
-    sh("device_config put device_idle min_time_to_alarm 2000")
-    sh("device_config put alarm_manager min_device_idle_fuzz 500; device_config put alarm_manager max_device_idle_fuzz 1000")
-    time.sleep(3)
+    # test waits for hours instead; here both limits are lowered, which newer versions allow to a root shell only.
     try:
+        root()
+        sh("device_config set_sync_disabled_for_tests until_reboot", check=False)
+        sh("device_config put device_idle min_time_to_alarm 2000")
+        sh("device_config put alarm_manager min_device_idle_fuzz 500")
+        sh("device_config put alarm_manager max_device_idle_fuzz 1000")
+        time.sleep(3)
         # A fire ends Doze, so it is forced again after each. The report is asked for only at the end: a broadcast every
         # few seconds would disturb the idle phone.
         for _ in range(4):
@@ -246,7 +271,9 @@ def cold():
     send("ui", test="cold_short")
     time.sleep(3)
     close_app()
-    wait_for("6 presses with the app closed", lambda: len([p for p in report()["presses"] if p["test"] == "cold_short"]) >= 6, 420, 15)
+    # Asking for a report starts the process, so nothing is asked until all six presses are over.
+    time.sleep(200)
+    wait_for("6 presses with the app closed", lambda: len([p for p in report()["presses"] if p["test"] == "cold_short"]) >= 6, 60)
     wait_for("their drain", lambda: report()["pending_actions"] == 0, 90)
 
 
@@ -300,11 +327,7 @@ def bluetooth():
     open_app()
     send("ui", test="bluetooth")
     wait_for("the test started", lambda: events("bluetooth_started"), 20, 2)
-    if "cannot" in adb("root", check=False):
-        log("no root shell, skipped")
-        return
-    time.sleep(5)
-    adb("wait-for-device")
+    root()
     close_app()
     # Nothing ends the process between two events except the lab itself; each of them must start it again.
     for _ in range(3):

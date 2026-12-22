@@ -338,4 +338,17 @@ void main() {
     expect(judge({'headless_presses': 0}).ok, isFalse);
     expect(judge({'edits': 50}).ok, isFalse);
   });
+
+  test('a saved file that cannot be read again is no failure: the user may have chosen a cloud folder', () {
+    Verdict save(Json data) => saved(
+      _report(
+        events: [
+          _event('report_saved', {'bytes': 9, ...data}),
+        ],
+      ),
+    );
+    expect(save({'same': true, 'error': null}).ok, true);
+    expect(save({'same': false, 'error': null}).ok, false);
+    expect(save({'same': false, 'error': 'PlatformException'}).ok, null);
+  });
 }

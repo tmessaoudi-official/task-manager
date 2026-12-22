@@ -206,8 +206,20 @@ class LabHost(private val context: Context) :
     }
 
     override fun holdsBytes(uri: String, bytes: ByteArray): Boolean =
-        Uri.parse(uri).let { if (it.scheme == null) Uri.fromFile(File(uri)) else it }
-            .let { checkNotNull(context.contentResolver.openInputStream(it)) }.use { it.readBytes() }.contentEquals(bytes)
+        readable(uri).firstNotNullOf { runCatching { context.contentResolver.openInputStream(it) }.getOrNull() }
+            .use { it.readBytes() }.contentEquals(bytes)
+
+    /**
+     * file_picker 13.6.3 returns only the path of the address it saved to: `/document/primary:Download/x.json` without
+     * the provider in front. The two providers of Android itself are tried; a cloud folder stays unread.
+     */
+    private fun readable(uri: String): List<Uri> = when {
+        Uri.parse(uri).scheme != null -> listOf(Uri.parse(uri))
+        uri.startsWith("/document/") -> listOf("providers.downloads", "externalstorage").map {
+            DocumentsContract.buildDocumentUri("com.android.$it.documents", Uri.decode(uri).removePrefix("/document/"))
+        }
+        else -> listOf(Uri.fromFile(File(uri)))
+    }
 
     override fun logEvent(kind: String, dataJson: String) = store.event(kind, JSONObject(dataJson)).let { }
 

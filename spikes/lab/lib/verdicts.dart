@@ -406,7 +406,11 @@ int _started(Json tick) {
 Verdict saved(Json report) {
   final last = _start(report, 'report_saved');
   if (last == null) return const Verdict(null, 'not saved yet');
-  return Verdict(_data(last)['same'] == true, '${_data(last)['bytes']} bytes, read back and compared');
+  final size = '${_data(last)['bytes']} bytes';
+  if (_data(last)['error'] != null) {
+    return Verdict(null, '$size saved, but the lab cannot read that place. Save once more, in Downloads');
+  }
+  return Verdict(_data(last)['same'] == true, '$size, read back and compared');
 }
 
 /// SPK-004: every package answers in this build.
