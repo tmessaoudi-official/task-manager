@@ -123,3 +123,5 @@ QA66	M1	en	release check tonight at midnight	release check	task	2026-12-03	00:00
 QA67	M1	en	watch launch tonight 1am	watch launch	task	2026-12-03	01:00	-	-	-	-	4	nudge	-	0	-	-
 QA68	M1	en	book room tomorrow evening midnight	book room	task	2026-12-04	00:00	-	-	-	-	4	nudge	-	0	-	-
 QF49	M1	fr	vérification ce soir à minuit	vérification	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
+QA69	M1	en	// read "1984" \#later	read 1984 #later	note	-	-	-	-	-	-	4	-	-	-	-	-
+QF50	M1	fr	// relire "1984" \@plus tard	relire 1984 @plus tard	note	-	-	-	-	-	-	4	-	-	-	-	-

@@ -92,7 +92,7 @@ Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/s
 
 State on 2026-12-21: all steps are complete (17 did what step 10 had deferred). The reviewed spec is on the branch `claude/lucid-thompson-p19frw`; `origin/master` still holds the version from before the review. Read `docs/resume/README.md` too.
 
-Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 117 quick-add rows; per milestone P0=9 M1=115 M2=30 M3=28 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2 (after plain notes moved to M1 on 2026-12-22). `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (aad2c7e). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
+Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 119 quick-add rows; per milestone P0=9 M1=115 M2=30 M3=28 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2 (after plain notes moved to M1 on 2026-12-22). `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (aad2c7e). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
 
 What step 17 did:
 
@@ -151,5 +151,6 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 - Chapters 6, 7, 10, 14 and 16 had no cold read of their own; only what they share with the M1 chapters was checked. M2 to M6 rules were checked where M1 changes touch them.
 ### Known issues
 - The reminder rules are checked by models and readers, not by running code: the models leave out zones, chains of several steps and two engines at once. The facts about Android that nobody could verify here are tied to SPK-001 to SPK-008.
+- To settle before M3 to M6 are built (older gaps, found 2026-12-22): no control is named for pinning a note or giving it a reminder (UIX-008, NTE-010); whether the shortcut "New note" opens quick-add or the note screen (CAP-017); MOM-008 speaks of a due date on a note; the Inbox sort offers Schedule and Drop on notes (ADP-032); no list shows an archived note (ADP-042).
 - The scope check of chapter 13 catches requirement ids only, not prose such as "the shared rules".
 - Every Bash call on this machine prints `bash: command not found: php-config`; it is harmless.
