@@ -41,6 +41,11 @@ CASES = [
  ("malformed input cell in a test row", sub(TSV, "ages=-;later=-", "ages=x;later=-"), "tools/adapt_rules.py cannot read the input"),
  ("column that does not exist", sub(C16, "`suggestions.evidence`", "`suggestions.reason`"), "suggestions.reason is not a column in schema.sql"),
  ("milestone scope names a requirement of another milestone", sub("docs/spec/13-milestones.md", "(ADP-010) and the content", "(ADP-011) and the content"), "the M2 section names ADP-011, which is tagged M6"),
+ ("a setting with no milestone", sub("docs/spec/02-data-model.md", "| `backup_keep` | `14` | device | M4 |", "| `backup_keep` | `14` | device | - |"), "setting backup_keep has no milestone in its Since column"),
+ ("a channel call with no milestone", sub("docs/spec/09-android.md", "`listBondedDevices()` | M4 |", "`listBondedDevices()` | later |"), "the AND-005 group 'Moments' has no milestone in its Since column"),
+ ("a native setting that chapter 2 does not list", sub("docs/spec/schema-native.sql", "-- Keys: language, quiet_start", "-- Keys: language, quiet_begin"), "native_meta key quiet_begin is not a setting of chapter 2"),
+ ("a table that would block the purge of an item", sub("docs/spec/schema.sql", "-- Ids of native action-inbox rows already applied", "CREATE TABLE extra (id TEXT NOT NULL PRIMARY KEY, item_id TEXT REFERENCES items (id) DEFERRABLE INITIALLY DEFERRED);\nCREATE TRIGGER extra_fill AFTER INSERT ON item_events BEGIN INSERT INTO extra VALUES (new.id, new.item_id); END;\n-- Ids of native action-inbox rows already applied"), "smoke test: the purge of an item with all that hangs on it (DAT-005) was rejected"),
+ ("a run that can never go live again", sub("docs/spec/schema.sql", "CREATE INDEX reminder_runs_item ", "CREATE TRIGGER once AFTER UPDATE OF outcome ON reminder_runs WHEN old.outcome <> 'live' BEGIN SELECT RAISE(ABORT, 'ended'); END;\nCREATE INDEX reminder_runs_item "), "smoke test: a cancelled run going live again (REM-003) was rejected"),
  ("a requirement leans on a later milestone without saying so", sub("docs/spec/08-screens.md", "at most one adaptive card (ADP-007, from M6);", "at most one adaptive card (ADP-031);"), "UIX-003 (M1) relies on ADP-031 of the later milestone M6 without naming it"),
 ]
 failed = 0

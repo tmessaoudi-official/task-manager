@@ -8,7 +8,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 - Accept: on a fresh install the file exists after first launch, `PRAGMA journal_mode` returns `wal`, `PRAGMA foreign_keys` returns `1`, and `PRAGMA user_version` returns `1`.
 - Why not the sync engine's local-only mode: switching a local-only table to a synced one deletes its data. [Verified: https://docs.powersync.com/client-sdks/advanced/local-only-usage.md, fetched 2026-11-29]
 
-**DAT-002** · M1 · both — Every table is shaped so it can later be registered as a raw synced table without a rewrite: a single `TEXT` primary key named `id`; no composite keys (join tables carry their own `id`); every foreign key declared `DEFERRABLE INITIALLY DEFERRED`; deletions recorded in `deleted_at`, never by removing the row, for every table that has that column.
+**DAT-002** · M1 · both — Every table is shaped so it can later be registered as a raw synced table without a rewrite: a single `TEXT` primary key named `id`; no composite keys (join tables carry their own `id`); every foreign key declared `DEFERRABLE INITIALLY DEFERRED`; deletions recorded in `deleted_at`, never by removing the row, for every table that has that column, except for the purge (DAT-005) and an Undo (UIX-010).
 - Accept: `python3 tools/check-spec.py` passes its schema checks; a drift migration test asserts the same three properties against the generated schema.
 - Basis: raw tables accept foreign keys only when deferrable, and their examples use a single `TEXT` id. [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md, fetched 2026-11-29] Whether rows written before sync is switched on are uploaded is not stated there; SPK-006 settles it.
 
@@ -43,7 +43,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
   5. At most one time entry is running at any moment.
   6. `items.first_step_for` is set on at most one task per day.
   7. A `blocks` link joins two tasks, and no chain of `blocks` links leads from a task back to itself (used from M6, ADP-031).
-- Accept: one unit test per invariant attempts the violating write through the domain API and receives a typed error, and the database is unchanged afterwards.
+- Accept: one unit test per invariant attempts the violating write through the domain API and receives a typed error, and the database is unchanged afterwards. Invariants 1 to 4 are tested in M1, 5 and 6 from M5 and 7 from M6, when the writes they guard first exist.
 
 ## 2.2 Tables
 
@@ -93,43 +93,43 @@ The full-text index `items_fts` is derived from `items` by triggers and is rebui
 
 ## 2.3 Settings
 
-Every setting is a row in `settings`; a missing row means the default. Values are text.
+Every setting is a row in `settings`; a missing row means the default. Values are text. *Since* is the milestone whose feature first uses the key; before that the key only has its default and no screen shows it.
 
-| Key | Default | Scope | Meaning |
-|---|---|---|---|
-| `language` | `system` | user | `system`, `en` or `fr`. |
-| `week_start` | `MO` | user | First day of the week in date pickers and reviews. |
-| `day_start` | `04:00` | user | Start of the logical day (DAT-008). |
-| `quiet_start` | `22:00` | user | Start of quiet hours (NAG-004). |
-| `quiet_end` | `07:00` | user | End of quiet hours. Equal to `quiet_start` disables them. |
-| `default_nag_level` | `nudge` | user | Level given to new tasks. |
-| `auto_reminder_timed` | `true` | user | A task with a due time gets a reminder at that time (REM-004). |
-| `all_day_reminder_time` | `09:00` | user | Fire time of a reminder on an all-day task. |
-| `daypart_morning` | `09:00` | user | Meaning of "morning" in quick-add and snooze. |
-| `daypart_afternoon` | `14:00` | user | Meaning of "afternoon". |
-| `daypart_evening` | `18:00` | user | Meaning of "evening". |
-| `daypart_night` | `20:00` | user | Meaning of "tonight". |
-| `work_start` | `09:00` | user | Start of the working window for the capacity meter. |
-| `work_end` | `18:00` | user | End of the working window. |
-| `work_break_min` | `60` | user | Minutes removed from the window for breaks. |
-| `work_days` | `MO,TU,WE,TH,FR` | user | Days that have a working window. |
-| `default_est_min` | `30` | user | Estimate assumed for a task without one. |
-| `shutdown_enabled` | `true` | user | Whether the shutdown review prompt fires. |
-| `shutdown_time` | `18:30` | user | When it fires. |
-| `detect_commitments` | `true` | user | Commitment detection in notes (NTE-007). |
-| `adaptive_off` | empty | user | Keys of the adaptive rules that are switched off, separated by commas (ADP-006). |
-| `calendar_busy` | `false` | device | Subtract the phone's calendar events from capacity (INS-009). |
-| `fullscreen_alarm` | `false` | device | Full-screen tier for alarm-level tasks (NAG-015). |
-| `hide_lock_titles` | `false` | device | Show "Reminder" instead of the title on the lock screen (SAF-010). |
-| `backup_enabled` | `false` | device | Automatic export (SAF-003). |
-| `backup_folder` | empty | device | Persisted folder grant for exports. |
-| `backup_keep` | `14` | device | Number of automatic export files kept. |
-| `last_backup_ok_at` | empty | device | Instant of the last successful export. |
-| `onboarding_done` | `false` | device | Whether onboarding finished. |
-| `last_self_test_at` | empty | device | Instant of the last reliability self-test. |
-| `last_self_test_late_ms` | empty | device | Its measured lateness; empty until it has fired (REM-015). |
-| `last_self_test_build` | empty | device | Build fingerprint of the system it was run on (REM-016). |
-| `theme` | `system` | device | `system`, `light` or `dark`. |
+| Key | Default | Scope | Since | Meaning |
+|---|---|---|---|---|
+| `language` | `system` | user | M1 | `system`, `en` or `fr`. |
+| `week_start` | `MO` | user | M1 | First day of the week in date pickers and reviews. |
+| `day_start` | `04:00` | user | M1 | Start of the logical day (DAT-008). |
+| `quiet_start` | `22:00` | user | M2 | Start of quiet hours (NAG-004). |
+| `quiet_end` | `07:00` | user | M2 | End of quiet hours. Equal to `quiet_start` disables them. |
+| `default_nag_level` | `nudge` | user | M1 | Level given to new tasks. |
+| `auto_reminder_timed` | `true` | user | M1 | A task with a due time gets a reminder at that time (REM-004). |
+| `all_day_reminder_time` | `09:00` | user | M1 | Fire time of a reminder on an all-day task. |
+| `daypart_morning` | `09:00` | user | M1 | Meaning of "morning" in quick-add and snooze. |
+| `daypart_afternoon` | `14:00` | user | M1 | Meaning of "afternoon". |
+| `daypart_evening` | `18:00` | user | M1 | Meaning of "evening". |
+| `daypart_night` | `20:00` | user | M1 | Meaning of "tonight". |
+| `work_start` | `09:00` | user | M5 | Start of the working window for the capacity meter. |
+| `work_end` | `18:00` | user | M5 | End of the working window. |
+| `work_break_min` | `60` | user | M5 | Minutes removed from the window for breaks. |
+| `work_days` | `MO,TU,WE,TH,FR` | user | M5 | Days that have a working window. |
+| `default_est_min` | `30` | user | M5 | Estimate assumed for a task without one. |
+| `shutdown_enabled` | `true` | user | M5 | Whether the shutdown review prompt fires. |
+| `shutdown_time` | `18:30` | user | M5 | When it fires. |
+| `detect_commitments` | `true` | user | M3 | Commitment detection in notes (NTE-007). |
+| `adaptive_off` | empty | user | M3 | Keys of the adaptive rules that are switched off, separated by commas (ADP-006). |
+| `calendar_busy` | `false` | device | M5 | Subtract the phone's calendar events from capacity (INS-009). |
+| `fullscreen_alarm` | `false` | device | M2 | Full-screen tier for alarm-level tasks (NAG-015). |
+| `hide_lock_titles` | `false` | device | M1 | Show "Reminder" instead of the title on the lock screen (SAF-010). |
+| `backup_enabled` | `false` | device | M4 | Automatic export (SAF-003). |
+| `backup_folder` | empty | device | M4 | Persisted folder grant for exports. |
+| `backup_keep` | `14` | device | M4 | Number of automatic export files kept. |
+| `last_backup_ok_at` | empty | device | M4 | Instant of the last successful export. |
+| `onboarding_done` | `false` | device | M1 | Whether onboarding finished. |
+| `last_self_test_at` | empty | device | M1 | Instant of the last reliability self-test. |
+| `last_self_test_late_ms` | empty | device | M1 | Its measured lateness; empty until it has fired (REM-015). |
+| `last_self_test_build` | empty | device | M1 | Build fingerprint of the system it was run on (REM-016). |
+| `theme` | `system` | device | M1 | `system`, `light` or `dark`. |
 
 **DAT-011** · M1 · both — Settings are read through one typed accessor that returns the default from the table above when the row is missing and rejects a value that does not parse. Unknown keys found in the database are preserved, not deleted.
 - Accept: reading every key on an empty database returns exactly the defaults above; writing `quiet_start = 25:00` returns a validation error.

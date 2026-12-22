@@ -14,7 +14,9 @@ It proves form, not product quality:
   7. every `table.column` named in a chapter exists in the schema, and every table is documented;
   8. the corpus files are well formed, the nag-plan vectors match tools/nag_plan.py, and the
      adaptive-rule vectors match tools/adapt_rules.py, with every rule named in chapter 16;
-  9. no chapter plans a paid or hosted AI service (ruling R8).
+  9. no chapter plans a paid or hosted AI service (ruling R8);
+ 10. every setting of chapter 2 and every group of channel calls of AND-005 names the milestone it
+     starts in, and the native store's copy of the settings only uses keys that chapter 2 lists.
 
 Usage: python3 tools/check-spec.py
 """
@@ -276,6 +278,32 @@ def check_native_schema():
     return tables
 
 
+def check_since_columns():
+    """A developer of one milestone must be able to tell which settings and channel calls are already due."""
+    model = (SPEC / "02-data-model.md").read_text(encoding="utf-8")
+    settings = re.findall(r"^\| `([a-z_]+)` \| [^|]+ \| (?:user|device) \| ([^|]*) \|", model, re.M)
+    if len(settings) < 20:
+        fail("docs/spec/02-data-model.md", "the settings table is missing or has lost its Since column (%d rows read)" % len(settings))
+    for key, since in settings:
+        if since not in BUILD_MILESTONES:
+            fail("docs/spec/02-data-model.md", "setting %s has no milestone in its Since column" % key)
+    android = (SPEC / "09-android.md").read_text(encoding="utf-8")
+    contract = android.split("**AND-005**", 1)[-1].split("**AND-006**", 1)[0]
+    groups = re.findall(r"^\| ([^|`]+) \| (`[^|]+) \| ([^|]*) \|$", contract, re.M)
+    if len(groups) < 4:
+        fail("docs/spec/09-android.md", "the call table of AND-005 is missing or has lost its Since column (%d rows read)" % len(groups))
+    for group, _, since in groups:
+        if since not in BUILD_MILESTONES:
+            fail("docs/spec/09-android.md", "the AND-005 group '%s' has no milestone in its Since column" % group)
+    native = (SPEC / "schema-native.sql").read_text(encoding="utf-8")
+    keys = re.search(r"^-- Keys: ([a-z_, ]+)\.$", native, re.M)
+    if not keys:
+        fail("docs/spec/schema-native.sql", "the '-- Keys:' line of native_meta is missing")
+    for key in keys.group(1).split(", ") if keys else []:
+        if key not in dict(settings):
+            fail("docs/spec/schema-native.sql", "native_meta key %s is not a setting of chapter 2" % key)
+
+
 def smoke(db):
     """A few inserts that must succeed and a few that the constraints must reject."""
     now = 1796000000000
@@ -328,6 +356,33 @@ def smoke(db):
             fail("docs/spec/schema.sql", "smoke test: the schema accepted %s" % label)
         except sqlite3.Error:
             db.rollback()
+    # Two sequences the chapters rely on: REM-003 (a cancelled run goes live again) and DAT-005 (what a purge removes).
+    sequences = [
+        ("a cancelled run going live again (REM-003)", [
+            "UPDATE reminder_runs SET outcome = 'cancelled', ended_at = 5 WHERE id = 'u1'",
+            "UPDATE reminder_runs SET outcome = 'live', ended_at = NULL, chain_start_at = NULL, snooze_count = 0 WHERE id = 'u1'"]),
+        ("the purge of an item with all that hangs on it (DAT-005)", [
+            "INSERT INTO items (id, kind, title, sort_key, parent_id, created_at, updated_at) VALUES ('t3', 'task', 'sub', 'a6', 't1', 1, 1)",
+            "INSERT INTO reviews (id, kind, day, started_at, first_step_item_id) VALUES ('w1', 'shutdown', '2026-12-03', 1, 't1')",
+            "INSERT INTO item_events (id, item_id, at, kind) VALUES ('e1', 't1', 1, 'created')",
+            "INSERT INTO note_suggestions (id, note_id, line_hash, state, task_id, created_at) VALUES ('g1', 'n1', 'h', 'accepted', 't1', 1)",
+            "UPDATE items SET parent_id = NULL WHERE parent_id = 't1'",
+            "UPDATE reviews SET first_step_item_id = NULL WHERE first_step_item_id = 't1'",
+            "DELETE FROM item_tags WHERE item_id = 't1'", "DELETE FROM item_links WHERE 't1' IN (from_item_id, to_item_id)",
+            "DELETE FROM item_events WHERE item_id = 't1'", "DELETE FROM time_entries WHERE item_id = 't1'",
+            "DELETE FROM reminder_runs WHERE item_id = 't1'", "DELETE FROM reminders WHERE item_id = 't1'",
+            "DELETE FROM note_suggestions WHERE 't1' IN (note_id, task_id)", "DELETE FROM suggestions WHERE subject_id = 't1'",
+            "DELETE FROM items WHERE id = 't1'"]),
+    ]
+    for label, statements in sequences:
+        try:
+            db.execute("BEGIN")
+            for statement in statements:
+                db.execute(statement)
+            db.commit()
+        except sqlite3.Error as error:
+            db.rollback()
+            fail("docs/spec/schema.sql", "smoke test: %s was rejected: %s" % (label, error))
 
 
 def read_tsv(name):
@@ -448,6 +503,7 @@ def main():
     defined, per_milestone = check_requirements(chapters)
     check_wording_and_links(chapters)
     tables = check_schema(chapters)
+    check_since_columns()
     counts = check_corpus()
     report(defined, per_milestone, tables, counts)
 

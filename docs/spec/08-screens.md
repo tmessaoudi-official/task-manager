@@ -26,10 +26,10 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 ## 8.2 Today
 
 **UIX-003** · M1 · both — Today shows, top to bottom: the fix-it banner when a condition of REM-016 holds; the Decide card when NAG-014 applies (from M2); at most one adaptive card (ADP-007, from M6); the capacity meter (from M5); the first-step task (from M5); then the task groups of TSK-008; then the notes for today (ADP-041, from M3). When there is nothing to show, an empty state reads "Nothing due today" with the add button.
-- Accept: golden screenshots exist for: empty, one group, all elements present, in light and dark themes and both languages.
+- Accept: golden screenshots exist for: empty, one group, every element shipped so far present, in light and dark themes and both languages.
 
-**UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a run is live, a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it.
-- Accept: a row for a priority 1 recurring task with a live run shows a red checkbox, the repeat mark and the bell.
+**UIX-004** · M1 · both — A task row shows: a checkbox coloured by priority, the title (two lines at most), then one line of metadata with due time, project, a repeat mark, a bell when a reminder has fired and waits for an answer (TSK-008), a note mark when the body is not empty, and the nag level when it is not the default. Tapping the row opens the task; tapping the checkbox completes it.
+- Accept: a row for a priority 1 task with a live run that has fired shows a red checkbox and the bell, and one whose reminder is still ahead shows no bell; from M2 a recurring task shows the repeat mark.
 
 ## 8.3 Task and note screens
 
@@ -50,8 +50,8 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-009** · M2 · both — The snooze sheet lists the choices of NAG-008 with the resulting clock time beside each ("1 hour · 16:20"). From M6 their order and the extra choice follow ADP-011 and ADP-012. The decision sheet of NAG-009 shows the future-self message at the top when there is one, then the three choices as large buttons with one line of explanation each, and no way to dismiss other than choosing or going back to the task.
 - Accept: on a run with two snoozes, opening snooze shows the decision sheet instead; the back gesture returns to the task with the run still live.
 
-**UIX-010** · M1 · both — Every destructive or bulk action shows an Undo for 5 seconds instead of asking for confirmation beforehand. Exceptions that confirm first: Delete forever, deleting a project or tag, restoring a backup, and Drop when the task has a future-self message.
-- Accept: deleting a task shows no dialog and an Undo; "Delete forever" shows a dialog.
+**UIX-010** · M1 · both — Every destructive or bulk action shows an Undo for 5 seconds instead of asking for confirmation beforehand. Undo puts back everything the action wrote (items, events, runs, reminders, and the projects and tags a capture created) as if it had not happened, and runs a pass, which also ends any run created in between (REM-003). Rows the action had created are removed, not moved to Trash: with the purge of DAT-005 this is the only case in which a row is removed. Exceptions that confirm first: Delete forever, deleting a project or tag, restoring a backup, completing or dropping a parent with open sub-tasks (TSK-004), and Drop when the task has a future-self message (from M2).
+- Accept: deleting a task shows no dialog and an Undo; "Delete forever" shows a dialog; undoing a capture that created a project leaves neither the task nor the project, and nothing in Trash.
 
 ## 8.5 Browse, search and settings
 
@@ -59,11 +59,11 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 - Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
 
 **UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Smart behaviour (from M3: one switch per adaptive rule, ADP-006), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.
-- Accept: every key of that table whose scope is `user`, and every `device` key the user can change, is reachable in Settings.
+- Accept: every key of that table that a milestone already shipped has introduced, and whose scope is `user` or which is a `device` key the user can change, is reachable in Settings.
 
 ## 8.6 Onboarding
 
-**UIX-013** · M1 · differs — Onboarding is at most five screens, each skippable: (1) what makes the app different, in three lines; (2) notification permission with the reason; (3) exact-alarm permission with the reason; (4) the reliability self-test; (5) a first capture in quick-add with a suggested example. From M2 a manufacturer guide is inserted after (3) on affected phones; from M4 nothing about Moments is asked until the user creates one. Skipped permissions surface later through the fix-it banner.
+**UIX-013** · M1 · differs — Onboarding is at most five screens, each skippable: (1) what makes the app different, in three lines; (2) notification permission with the reason; (3) exact-alarm permission with the reason; (4) the reliability self-test, which runs in the background while the user goes on, its result appearing as a line on Today (REM-015); (5) a first capture in quick-add with a suggested example. From M2 a manufacturer guide is inserted after (3) on affected phones; from M4 nothing about Moments is asked until the user creates one. A permission that is already granted is shown as granted. Skipped permissions, and a skipped self-test, surface later through the fix-it banner.
 - Accept: a fresh install reaches a first saved task in under 90 seconds following the default path; skipping every screen still lands on a usable Today with a fix-it banner.
 - iPhone: screens (2) and (4) apply; (3) is replaced by enabling time-sensitive notifications. From iOS 26 the alarm authorisation is asked when the user first picks the `alarm` level. [Verified: AlarmKit authorisation, URL in NAG-015]
 

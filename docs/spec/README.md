@@ -38,7 +38,7 @@ Suggested reading order for a developer starting M1: 1, 2, 3, then 4 and 5 (task
 - **ID**: a prefix and a number, stable for the life of the spec. Prefixes: PRD product, DAT data, REM reminders, NAG nag engine, CAP capture, TSK tasks, NTE notes, REC recurrence, MOM Moments, INS insight, UIX screens, AND Android, IOS iPhone, SAF data safety, QLT quality, SPK Phase 0 experiments, LTR later phases, ADP adaptive rules.
 - **Milestone**: P0, M1 to M6 (Phase 1), P2, P3, P4. A requirement belongs to the milestone in which it must first be true.
 - **Platform**: `both` (identical behaviour), `differs` (same outcome, different mechanism; the iPhone line says how), `android` (Android-only; the iPhone line says what replaces it or that nothing does).
-- **Accept**: the test or observation that proves the requirement. Without it the requirement is not done (QLT-012).
+- **Accept**: the test or observation that proves the requirement. Without it the requirement is not done (QLT-012). A line that also covers something a later milestone adds is run for the parts that exist when its own milestone is closed, and run again in full when the rest ships.
 - **Evidence grades** on factual claims: *Verified* (read from the cited source on the date given), *Inferred* (follows from verified facts), *Unverified* (a checkable fact that was not checked; always tied to an experiment that will check it), *Speculative* (a design judgment, not a fact).
 
 Statements use plain present tense and are all binding. Numbers are exact unless marked otherwise.

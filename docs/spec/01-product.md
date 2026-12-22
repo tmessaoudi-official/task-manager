@@ -22,7 +22,7 @@ One person organising their own life on their own phone. No teams, no sharing, n
 ## 1.3 Principles
 
 **PRD-001** · M1 · both — Phase 1 works fully offline and the app does not request the network permission. No account, no sign-in, no telemetry, no crash reporting service.
-- Accept: the merged Android manifest of a release build contains no `android.permission.INTERNET`; every feature of milestones M1 to M6 passes its acceptance test in airplane mode.
+- Accept: the merged Android manifest of a release build contains no `android.permission.INTERNET`; every feature shipped so far passes its acceptance test in airplane mode.
 
 **PRD-002** · M1 · both — A reminder ends only through a decision by the user. The app never silently drops, expires or forgets a reminder, and it never punishes: no streaks, no points, no shaming copy.
 - Accept: a review of every user-facing string finds no streak counter and no reproach; run outcomes are covered by NAG-013 and, from M2, the chain behaviour by NAG-007.
