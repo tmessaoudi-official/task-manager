@@ -41,6 +41,7 @@ CASES = [
  ("malformed input cell in a test row", sub(TSV, "ages=-;later=-", "ages=x;later=-"), "tools/adapt_rules.py cannot read the input"),
  ("column that does not exist", sub(C16, "`suggestions.evidence`", "`suggestions.reason`"), "suggestions.reason is not a column in schema.sql"),
  ("milestone scope names a requirement of another milestone", sub("docs/spec/13-milestones.md", "(ADP-010) and the content", "(ADP-011) and the content"), "the M2 section names ADP-011, which is tagged M6"),
+ ("a requirement leans on a later milestone without saying so", sub("docs/spec/08-screens.md", "at most one adaptive card (ADP-007, from M6);", "at most one adaptive card (ADP-031);"), "UIX-003 (M1) relies on ADP-031 of the later milestone M6 without naming it"),
 ]
 failed = 0
 def run(root):

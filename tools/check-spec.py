@@ -6,7 +6,8 @@ It proves form, not product quality:
   2. every requirement has a unique ID, a known milestone, a platform tag and an `- Accept:` line,
      plus an `- iPhone:` line when the platform tag is `differs` or `android`;
   3. every requirement ID mentioned anywhere is defined somewhere, and one named in the scope line of
-     a milestone section of chapter 13 is tagged with that milestone;
+     a milestone section of chapter 13 is tagged with that milestone; a sentence that cites a
+     requirement of a later milestone says from which milestone it applies;
   4. no placeholder wording is left;
   5. relative Markdown links resolve;
   6. docs/spec/schema.sql executes in SQLite, follows the sync-readiness rules, and passes a smoke test;
@@ -91,6 +92,7 @@ def check_files():
 def check_requirements(chapters):
     defined = {}
     tagged = {}
+    bodies = []
     per_milestone = {m: 0 for m in MILESTONES}
     for path in chapters:
         lines = path.read_text(encoding="utf-8").split("\n")
@@ -121,6 +123,7 @@ def check_requirements(chapters):
                 if follower.startswith("#") or LOOKS_LIKE_DEFINITION.match(follower):
                     break
                 block.append(follower.strip())
+            bodies.append((path, number, req_id, [line] + block))
             if not any(b.startswith("- Accept:") and len(b) > 20 for b in block):
                 fail(where, "%s has no '- Accept:' line" % req_id)
             if platform in ("differs", "android") and not any(b.startswith("- iPhone:") and len(b) > 20 for b in block):
@@ -137,6 +140,7 @@ def check_requirements(chapters):
         if per_milestone[milestone] == 0:
             fail("docs/spec", "milestone %s has no requirement" % milestone)
     check_milestone_scopes(milestones_text, tagged)
+    check_forward_references(bodies, tagged)
     return defined, per_milestone
 
 
@@ -153,6 +157,28 @@ def check_milestone_scopes(milestones_text, tagged):
             for req_id in REFERENCE.findall(line):
                 if not req_id.startswith("SPK-") and tagged.get(req_id, section) != section:
                     fail("docs/spec/13-milestones.md:%d" % number, "the %s section names %s, which is tagged %s" % (section, req_id, tagged[req_id]))
+
+
+def check_forward_references(bodies, tagged):
+    """A sentence that cites a requirement of a later build milestone must name a later milestone ("from M3").
+
+    Otherwise the reader cannot tell what to build now from what comes later. Exempt: Phase 0 experiments
+    (they test ahead by design), iPhone lines, and SPK, LTR and IOS ids (experiments and later phases).
+    """
+    order = {milestone: rank for rank, milestone in enumerate(BUILD_MILESTONES)}
+    for path, number, req_id, block in bodies:
+        own = tagged[req_id]
+        if own not in order or own == "P0":
+            continue
+        for offset, line in enumerate(block):
+            if line.startswith("- iPhone:"):
+                continue
+            for sentence in re.split(r"(?<=[.;])\s+", line):
+                for cited in REFERENCE.findall(sentence):
+                    later = tagged.get(cited)
+                    if later in order and order[later] > order[own] and not cited.startswith(("SPK-", "LTR-", "IOS-")):
+                        if not any(order[named] > order[own] for named in re.findall(r"\bM[1-6]\b", sentence)):
+                            fail("%s:%d" % (rel(path), number + offset), "%s (%s) relies on %s of the later milestone %s without naming it" % (req_id, own, cited, later))
 
 
 def check_wording_and_links(chapters):

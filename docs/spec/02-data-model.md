@@ -42,7 +42,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
   4. An item whose status is not `open` has no run with `reminder_runs.outcome` = `live`.
   5. At most one time entry is running at any moment.
   6. `items.first_step_for` is set on at most one task per day.
-  7. A `blocks` link joins two tasks, and no chain of `blocks` links leads from a task back to itself (ADP-031).
+  7. A `blocks` link joins two tasks, and no chain of `blocks` links leads from a task back to itself (used from M6, ADP-031).
 - Accept: one unit test per invariant attempts the violating write through the domain API and receives a typed error, and the database is unchanged afterwards.
 
 ## 2.2 Tables

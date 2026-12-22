@@ -34,7 +34,7 @@ A requirement is done when its acceptance line is demonstrated by a test that ru
 
 ## 12.3 Budgets
 
-**QLT-009** · M1 · both — Performance budgets on the reference phone, each with its owning requirement: quick-add ready in 300 ms (CAP-001); parse median 5 ms (CAP-013); cold start 1,500 ms with 2,000 items (UIX-002); search 100 ms at the 95th percentile with 10,000 items (TSK-012); duplicate lookup 50 ms at the 95th percentile with 10,000 items (ADP-020); Mirror first frame 300 ms with 20,000 runs (INS-018); notification button handled in 500 ms (AND-007); export of 2,000 items in 5 seconds (SAF-001). Release package size at most 40 MB.
+**QLT-009** · M1 · both — Performance budgets on the reference phone, each with its owning requirement: quick-add ready in 300 ms (CAP-001); parse median 5 ms (CAP-013); cold start 1,500 ms with 2,000 items (UIX-002); from M3, search 100 ms at the 95th percentile with 10,000 items (TSK-012); from M3, duplicate lookup 50 ms at the 95th percentile with 10,000 items (ADP-020); from M5, Mirror first frame 300 ms with 20,000 runs (INS-018); notification button handled in 500 ms (AND-007); export of 2,000 items in 5 seconds (SAF-001). Release package size at most 40 MB.
 - Accept: a benchmark job on the reference phone prints each figure next to its budget and fails when one is exceeded by more than 10%.
 
 **QLT-010** · M1 · both — Battery. The app holds no wake lock outside the few hundred milliseconds of an alarm receiver, runs no periodic job more often than once a day, and never polls.

@@ -58,7 +58,7 @@ Each experiment answers one question with a throwaway prototype and a short writ
 
 ## M1 — Capture and remind
 
-Scope in one sentence: tasks, projects and tags; quick-add in English and French without recurrence; one-shot exact reminders with Done and Snooze from the notification; Today, Inbox, Upcoming, Trash; settings; onboarding with the self-test; manual encrypted export and restore.
+Scope in one sentence: tasks, projects and tags; quick-add in English and French without recurrence; one-shot exact reminders with Done and Snooze from the notification, and the outcome of each run; Today, Inbox, Upcoming, Trash; settings; onboarding with the self-test; manual encrypted export and restore.
 
 Built in this order: (1) app database, repositories, clock, ids, sort keys; (2) parser and quick-add; (3) task screens and lists; (4) the plugin package: native store, `syncRuns()`, alarms, notifications, buttons, boot and zone handling; (5) drain, headless job, passes; (6) self-test, fix-it banner, delivery log; (7) export and restore; (8) onboarding, settings, both languages.
 
@@ -68,7 +68,7 @@ In M1 every nag level behaves as a single fire on the `gentle` channel (NAG-001)
 
 ## M2 — Nag engine
 
-Scope: recurrence and its quick-add forms; the four levels and their chains; quiet hours; the snooze sheet; the decision sheet after two snoozes; Not today with slip reasons; outcomes and the Decide card; future-self message; the full-screen alarm tier; the manufacturer guide; catch-up after downtime is already in M1 and is re-tested with chains. From chapter 16: recording the snooze choice (ADP-010) and the content of the group summary (ADP-015).
+Scope: recurrence and its quick-add forms; the four levels and their chains; quiet hours; the snooze sheet; the decision sheet after two snoozes; Not today with slip reasons; the Decide card; future-self message; the full-screen alarm tier; the manufacturer guide; catch-up after downtime is already in M1 and is re-tested with chains. From chapter 16: recording the snooze choice (ADP-010) and the content of the group summary (ADP-015).
 
 **Exit of M2:** all M2 requirements done; the soak test passes with `nag`-level chains; 14 days of daily use. Decision R7 is confirmed or adjusted by the author from that use (quiet hours, number of steps, gaps), and any change is made in `tools/nag_plan.py`, `corpus/nag-plan.tsv` and NAG-003 together.
 

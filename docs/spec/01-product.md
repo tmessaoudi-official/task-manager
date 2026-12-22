@@ -25,7 +25,7 @@ One person organising their own life on their own phone. No teams, no sharing, n
 - Accept: the merged Android manifest of a release build contains no `android.permission.INTERNET`; every feature of milestones M1 to M6 passes its acceptance test in airplane mode.
 
 **PRD-002** · M1 · both — A reminder ends only through a decision by the user. The app never silently drops, expires or forgets a reminder, and it never punishes: no streaks, no points, no shaming copy.
-- Accept: a review of every user-facing string finds no streak counter and no reproach; the nag chain behaviour is covered by NAG-007 and NAG-013.
+- Accept: a review of every user-facing string finds no streak counter and no reproach; run outcomes are covered by NAG-013 and, from M2, the chain behaviour by NAG-007.
 
 **PRD-003** · M1 · both — Capturing a thought takes one line of text and one press of the send key. Every other field is optional and can be filled later.
 - Accept: creating a task with a due time and a reminder by typing "call Sam tomorrow 15:00" requires no tap other than opening quick-add and pressing send.
