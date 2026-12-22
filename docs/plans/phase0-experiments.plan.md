@@ -86,7 +86,7 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 | 5 | SPK-001 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
 | 6 | SPK-002 lab part built and tested (not the answer) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
 | 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | done | f10645c, lab run 50948079544 | spikes/lab/** |
-| 8 | APK and test guide handed to the user | S | todo | - | docs/spikes/** |
+| 8 | APK and test guide handed to the user | S | done | 2026-12-22, artifact lab of run 50948079544 | docs/spikes/** |
 | 9 | Phone report read, results written, fallbacks applied, pins updated | M | todo | - | docs/spikes/**, docs/spec/** |
 | 10 | Repository skeleton with the static checks of QLT-006 | M | done | 54ba7d0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
 <!-- /progress-block -->
