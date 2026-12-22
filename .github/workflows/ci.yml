@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - "packages/**"
+      - "tools/**"
+      - "docs/**"
+      - "spikes/toolchain.sh"
+      - ".github/workflows/ci.yml"
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# One step per check of QLT-006, so that the name of a failed step is the name of the check.
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Spec is consistent
+        run: python3 tools/check-spec.py
+      - name: The spec checker catches planted errors
+        run: python3 docs/resume/sabotage.py .
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v5
+        with:
+          path: |
+            var/toolchain
+            !var/toolchain/dl
+          key: app-${{ hashFiles('spikes/toolchain.sh', 'app/pubspec.lock', 'app/**/*.gradle.kts', 'packages/**/*.gradle.kts') }}
+          restore-keys: |
+            app-
+            toolchain-
+      - name: Toolchain
+        run: |
+          bash spikes/toolchain.sh
+          . var/toolchain/env.sh
+          (cd app && flutter pub get --enforce-lockfile && flutter gen-l10n)
+          (cd packages/nagdone_native && flutter pub get)
+      - name: Formatting
+        run: |
+          . var/toolchain/env.sh
+          git ls-files -z 'app/*.dart' 'packages/*.dart' \
+            | xargs -0 dart format --line-length 120 --output none --set-exit-if-changed
+      - name: Dart analysis
+        run: |
+          . var/toolchain/env.sh
+          (cd app && flutter analyze)
+          (cd packages/nagdone_native && flutter analyze)
+      - name: Generated channel code is up to date
+        run: |
+          . var/toolchain/env.sh
+          (cd packages/nagdone_native && dart run pigeon --input pigeon/messages.dart)
+          dart format --line-length 120 packages/nagdone_native/lib/src/messages.g.dart
+          git diff --exit-code packages
+      - name: Layers, files, channels, strings, translations, clock, dependencies
+        run: python3 tools/check-code.py
+      - name: The code checker catches planted errors
+        run: python3 tools/test_check_code.py
+      - name: Dart tests
+        run: |
+          . var/toolchain/env.sh
+          cd app && flutter test
+      - name: Release build
+        run: |
+          . var/toolchain/env.sh
+          cd app && flutter build apk --release --target-platform android-arm64
+      - name: Permissions are those of AND-002
+        run: |
+          var/toolchain/sdk/build-tools/36.0.0/aapt2 dump badging app/build/app/outputs/flutter-apk/app-release.apk \
+            | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" > var/permissions.txt
+          python3 tools/check-code.py --permissions var/permissions.txt

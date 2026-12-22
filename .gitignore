@@ -36,3 +36,6 @@ Pods/
 
 # Playwright MCP scratch output
 /.playwright-mcp/
+
+# Generated from lib/l10n/*.arb by every build
+/app/lib/l10n/strings*.g.dart

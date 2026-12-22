@@ -1,0 +1,25 @@
+name: nagdone
+description: "Tasks and notes whose reminders persist until you decide."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+# Exact versions, taken from docs/spec/15-pins.md. A package is added when the first line of code uses it.
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: 0.20.3
+  material_ui: 1.14.0
+  nagdone_native:
+    path: ../packages/nagdone_native
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  generate: true

@@ -1,0 +1,8 @@
+{
+  "@@locale": "en",
+  "tabToday": "Today",
+  "tabInbox": "Inbox",
+  "tabBrowse": "Browse",
+  "tabMirror": "Mirror",
+  "todayEmpty": "Nothing due today"
+}
