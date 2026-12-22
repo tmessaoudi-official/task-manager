@@ -2,7 +2,7 @@
 
 A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, notes that turn into tasks, and rules that adapt to how you actually work. No AI service is involved and none is planned. iPhone, sync and a desktop app follow in Phase 2.
 
-**Status: specification written (2026-11-29). No app code yet.**
+**Status: specification written (2026-11-29) and reviewed (2026-12-21). No app code yet.**
 
 ## Documents
 
@@ -14,7 +14,7 @@ A local-first task and note app for the phone that nags you until it's done. Pha
 | [`docs/research/raw/`](docs/research/raw/) | The six research dives and their adversarial verification reports. |
 | [`docs/research/naming.md`](docs/research/naming.md) | Name availability research: why **Nagdone** (decision D10). The report itself still uses the earlier working name "Holdfast". |
 | [`docs/plans/task-manager-exploration.plan.md`](docs/plans/task-manager-exploration.plan.md) | Decisions log and plan status. Resuming work? Start with its "Resume brief". |
-| [`docs/resume/`](docs/resume/README.md) | Resume kit for the open step 17 (handoff, sabotage script, cold-read prompt, expertise files), so a session on any machine, a cloud one included, can continue. |
+| [`docs/resume/`](docs/resume/README.md) | Resume kit (handoff, sabotage script, two models of the reminder rules, review findings, expertise files), so a session on any machine, a cloud one included, can continue. |
 
 ## Stack
 

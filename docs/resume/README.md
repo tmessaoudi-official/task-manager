@@ -1,6 +1,6 @@
 # Resume kit
 
-The files a fresh session (on the developer's PC or in a claude.ai cloud session) needs to resume step 17 of
+The files a fresh session (on the developer's PC or in a claude.ai cloud session) needs to continue after step 17 of
 `docs/plans/task-manager-exploration.plan.md`. Before 2026-11-30 they existed only on the developer's PC, under `~/.claude/`
 and in a dead session's transcript; a cloud session cannot read either. Read the plan's "Resume brief" first, then this.
 
@@ -11,6 +11,7 @@ and in a dead session's transcript; a cloud session cannot read either. Read the
 | `reminder_model.py` | A random model of the pass, Done and Snooze rules of chapter 3 for one-step reminders: 60,000 runs in about 10 seconds. `spec` must report 0 violations; `old_done`, `insert_anyway` and `no_ahead_rule` each drop one rule and must report some. Exit 0 when that holds | written 2026-12-21 during step 17d |
 | `run_lifecycle.py` | Eighteen traces of REM-003 (edit, delete, reopen, undo, recurring) on the real `docs/spec/schema.sql`, with six controls that use a dropped rule. Exit 0 when all hold | written 2026-12-21 during step 17d |
 | `cold-read-prompt.md` | The prompt of the M1 cold-read agent (step 17c), as it was found. Substitute the two paths listed in the file before launching it | transcript `f84f518e` line 617 |
+| `cold-read-findings.md` | How the 95 findings of the cold read were settled, with the reason where readers disagreed. Row 1 was replaced during step 17d by the rule now in REM-003 | written 2026-12-21 |
 | `expertise/index.md`, `expertise/practices.md` | The project's expertise files. The expertise gate blocks an agent launch unless they are quoted in its prompt | `~/.claude/projects/-stack-projects-personal-task-manager/expertise/` |
 
 ## In a cloud session

@@ -85,19 +85,19 @@ Goal: remove paid AI from the spec and add rule-based adaptive behaviour (four f
 Acceptance: checker reports zero findings; every adaptive rule passes its rows, with at least one "no proposal" row per rule; no paid-AI wording remains; the cold read returns no blocking question for M1.
 Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/spec/16-adaptive.md`, `docs/spec/corpus/adaptive.tsv`, `tools/adapt_rules.py` (6d4f3f7 is the checkpoint commit of the spec as the first session left it).
 
-### Resume brief (written 2026-11-30 from the raw transcripts; read this first)
+### Resume brief (updated 2026-12-21; read this first)
 
-Where it stopped: session `f84f518e` hit the 5-hour usage limit on 2026-11-29 at 21:18, inside step 17 (gate 6C). Steps 11 to 16 are complete on disk. Update 2026-11-30: everything is committed and pushed to `origin/master` (`6d4f3f7`, then the uncertified checkpoint `6223fe3`, then the resume kit `docs/resume/`). A session on the PC or in the cloud resumes at step 17; read `docs/resume/README.md` too.
+State on 2026-12-21: all steps are complete (17 did what step 10 had deferred). The reviewed spec is on the branch `claude/lucid-thompson-p19frw`; `origin/master` still holds the version from before the review. Read `docs/resume/README.md` too.
 
-Verified on 2026-11-30: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 22 tables, 76 adaptive test rows; per milestone P0=9 M1=110 M2=31 M3=32 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2. Every design and scope answer the user gave in sessions `016f4e97` and `f84f518e` has its entry in the Decisions Log above (checked answer by answer; size, tier and model gate answers are not logged, by design).
+Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 117 quick-add rows; per milestone P0=9 M1=111 M2=30 M3=32 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2. `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (aad2c7e). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
 
-What step 17 still needs, in order:
+What step 17 did:
 
-- 17a. Done 2026-12-21 (d341af7). Chapter 13, edits that were held and never applied. 6C round 1 moved ADP-001 to ADP-004 to M3, so M2 now holds only ADP-010 and ADP-015. Still stale in `docs/spec/13-milestones.md`: line 71 (M2 scope says "the shared rules"; they belong in the M3 scope on line 77), line 9 (split "10 in M2, 35 in M3 and 80 in M6") and the M2 and M3 rows of the effort table (160 h and 165 h). The total of about 125 h stays; all effort figures are Speculative.
+- 17a. Done 2026-12-21 (d341af7): the held chapter 13 edits.
 - 17b. Done 2026-11-30: the sabotage script was rebuilt from transcript `f84f518e` (lines 529, 550, 642) into `docs/resume/sabotage.py`; run against the tree it caught 20 of 20. Still to propose: moving it to `tools/`.
 - 17c. Done 2026-12-21. Four readers, each followed by an agent that tried to refute it, on commit d341af7: 95 findings confirmed, none refuted, about 25 more found by the refuters.
 - 17d. Done 2026-12-21. The findings were applied topic by topic (ff7b088 engine, f27f8b7 data safety, 4e2bd97 milestones, a993581 quick-add, cccc216 notes, c4a467f projects, 360c7d5 sub-tasks, 4792182 titles, c1f9e7e). A random model of the reminder rules then found two ways to ring after Done (2ce6d05). Only the changed text was read again, by fresh agents: round 2 confirmed 9 engine findings and 5 others (1da4172), round 3 confirmed 4 (2c675cb), round 4 none blocking.
-- 17e. Closing: advisor round 2, evidence table, verification guide, session branch sent to GitHub, user review of the ASSUMED entries.
+- 17e. Done 2026-12-21: 6C round 2 by the advisor (nothing blocking in the spec, closing items applied), session branch sent to GitHub.
 
 To tell the user plainly at the close (never delivered, the session died first):
 
@@ -131,12 +131,13 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 | 14 | Reference functions and test rows | M | done | - | tools/adapt_rules.py, docs/spec/corpus/adaptive.tsv |
 | 15 | Chapter 16: adaptive behaviour | L | done | - | docs/spec/16-adaptive.md |
 | 16 | Knock-on edits and milestone M6 | M | done | - | docs/spec/** README.md |
-| 17 | Checker green, sabotage runs, 6C with cold read | M | doing | ee2c4e6 | docs/spec/**, tools/check-spec.py, docs/resume/** |
+| 17 | Checker green, sabotage runs, 6C with cold read | M | done | 6717ec3 | docs/spec/**, tools/check-spec.py, docs/resume/** |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
 - D1–D3, D5–D7, D9–D14 decided (see Decisions Log); D8 withdrawn and replaced by the AI rule of 2026-11-29 (no paid AI). D4 (first calendar provider) stays open for the Phase 2 spec.
-- User: review the ASSUMED (review) entries of 2026-11-29, including the adaptive rule thresholds.
+- User: review the ASSUMED (review) entries of 2026-11-29 (adaptive rule thresholds included) and of 2026-12-21. Where the PRODUCT picks are: titles 4792182, notes cccc216, projects c4a467f, sub-tasks 360c7d5, quick-add a993581, whisper ff7b088; the group on Today, the deleted one-off reminders of a repeating task, the repeat after a restore and "tonight at midnight" 1da4172; the More-only notification 2c675cb.
+- User: move the three scripts of `docs/resume/` to `tools/` and delete the rest of that folder, or keep it.
 - User: register nagdone.app + GitHub org; formal EUIPO/INPI trademark check.
 - User, before iPhone work starts (Phase 2): a Mac or rented macOS build time, a test iPhone, Apple Developer Program membership.
 - User: the one-time certification-schedule question for this project is still owed (only matters in autonomous mode; no `certification-schedule` file exists).

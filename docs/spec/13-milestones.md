@@ -74,7 +74,7 @@ Scope: recurrence and its quick-add forms; the four levels and their chains; qui
 
 ## M3 — Capture everywhere and notes
 
-Scope: widget, Quick Settings tile, share target, app shortcuts; notes with Markdown, links and pins; turning a line into a task; commitment detection; search; readable export. From chapter 16: the shared rules (ADP-001 to ADP-007), the duplicate hint, the project and tag hint, the repeat proposal, the linked note in a reminder and the notes for today, each with its switch.
+Scope: widget, Quick Settings tile, share target, app shortcuts; notes with Markdown, links and pins, and their `//` prefix in quick-add; turning a line into a task; commitment detection; search; readable export. From chapter 16: the shared rules (ADP-001 to ADP-007), the duplicate hint, the project and tag hint, the repeat proposal, the linked note in a reminder and the notes for today, each with its switch.
 
 **Exit of M3:** all M3 requirements done; 7 days of daily use including notes; the commitment corpus passes and the author's dismiss rate over that week is recorded as the first real measure of the detector.
 
