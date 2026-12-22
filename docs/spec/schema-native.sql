@@ -28,7 +28,7 @@ CREATE TABLE run_state (
   safety_fire_at INTEGER,                       -- step 0 of the next occurrence, for recurring tasks (REM-012)
   floating       INTEGER NOT NULL DEFAULT 1 CHECK (floating IN (0, 1)),
   planned_zone   TEXT    NOT NULL,              -- IANA zone the plan instants were computed in
-  decided        TEXT    CHECK (decided IS NULL OR decided = 'done'),  -- set natively by Done; such a row is never armed (REM-010)
+  decided        TEXT    CHECK (decided IS NULL OR decided = 'done'),  -- set natively by Done; such a row is armed only for its safety fire (REM-010, REM-012)
   armed          INTEGER NOT NULL DEFAULT 0 CHECK (armed IN (0, 1)),
   exact          INTEGER NOT NULL DEFAULT 1 CHECK (exact IN (0, 1)),
   updated_at     INTEGER NOT NULL

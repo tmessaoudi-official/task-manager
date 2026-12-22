@@ -119,3 +119,7 @@ QF46	M1	fr	départ demain à 3h30	départ	task	2026-12-03	03:30	-	-	-	-	4	nudge	
 QF47	M1	fr	réunion demain à 5:30	réunion	task	2026-12-03	17:30	-	-	-	-	4	nudge	-	0	-	-
 QA65	M3	en	// call plumber tomorrow 9:00 #home	call plumber tomorrow 9:00	note	-	-	-	-	home	-	4	-	-	-	-	-
 QF48	M3	fr	// idée pour demain @maison	idée pour demain	note	-	-	-	-	-	maison	4	-	-	-	-	-
+QA66	M1	en	release check tonight at midnight	release check	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
+QA67	M1	en	watch launch tonight 1am	watch launch	task	2026-12-03	01:00	-	-	-	-	4	nudge	-	0	-	-
+QA68	M1	en	book room tomorrow evening midnight	book room	task	2026-12-04	00:00	-	-	-	-	4	nudge	-	0	-	-
+QF49	M1	fr	vérification ce soir à minuit	vérification	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-

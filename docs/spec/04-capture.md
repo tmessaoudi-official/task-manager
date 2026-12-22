@@ -61,7 +61,7 @@ Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `s
 | `tonight` / `ce soir` | Today at the `daypart_night` setting |
 | `in N min`, `in N minute(s)`, `in N hour(s)` / `dans N min`, `dans N minute(s)`, `dans N heure(s)` | Now plus N, rounded up to the minute |
 
-A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00.
+A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00. With `evening` or `tonight`, `midnight` and a time that is before `day_start` as written (`1am`, `0h30`) belong to the night that follows, so the date is one day later: "tonight at midnight" is tomorrow at 00:00. `today` with `midnight` means the same.
 
 A number with none of these markers is never a time: "buy 2 apples" has no due.
 - Accept: the time rows of the corpus pass, including "meeting at 5" giving 17:00 and "buy 2 apples" giving no due.
@@ -107,7 +107,7 @@ The first occurrence is the date token when one is given, otherwise the first da
 **CAP-013** · M1 · both — Parsing a 200-character input takes at most 5 ms at the median and 20 ms at the 99th percentile on the reference phone, so the chips keep up with typing.
 - Accept: a benchmark over the corpus inputs padded to 200 characters reports median and 99th percentile within those limits.
 
-**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved with its own words as title. Above 50 lines Save is disabled with a message; nothing is cut.
+**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved as a plain task with its own words as title and no due. Above 50 lines Save is disabled with a message; nothing is cut.
 - Accept: pasting five lines and choosing "One item per line" creates five items and one Undo that removes all five.
 
 ## 4.2 Capture from outside the app

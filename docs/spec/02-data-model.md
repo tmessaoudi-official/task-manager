@@ -150,7 +150,7 @@ File `native.db`, defined in [`schema-native.sql`](schema-native.sql), owned by 
 
 - `run_state.plan_json` is the output of `planChain` converted to instants. `run_state.next_step` and `run_state.next_fire_at` say what to arm next.
 - `run_state.floating` and `run_state.planned_zone` let native code keep wall-clock times after a zone change without Dart (REM-007).
-- `run_state.decided` is set to `done` when **Done** was handled natively. Such a row is not armed until a pass deletes or replaces it. A snooze needs no mark: its row carries the new plan and stays armed.
+- `run_state.decided` is set to `done` when **Done** was handled natively. Such a row is not armed until a pass deletes or replaces it, except for its safety fire (REM-012, M2). A snooze needs no mark: its row carries the new plan and stays armed.
 - A row whose action Dart had not acknowledged when a pass was opened is not touched by that pass (REM-005), so a pass that crosses a button press never undoes it.
 
 **DAT-012** · M1 · differs — The native store is disposable. If it is missing, unreadable or at an unknown version at start-up, native code recreates it empty and Dart refills it: `setNativeMeta()` first, because the pass may post a missed reminder at once, then a full scheduler pass, from M3 `setWidgetRows()`, from M4 `setMomentIndex()`. `resetStore()` does the same on request (SAF-005). At most the actions not yet drained and the delivery log are lost.
