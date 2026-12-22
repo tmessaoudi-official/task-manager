@@ -54,12 +54,14 @@ Future<void> startPresses(AppDb db, String test, int count, int gapMs, {required
 
 /// REM-013: 200 presses while this engine edits 200 rows and headless engines drain.
 Future<Json> stressTest(AppDb db) async {
-  int drains(Json report) =>
-      (report['events']! as List).cast<Json>().where((e) => e['kind'] == 'headless_drain').length;
+  Future<List<Json>> drains() async => [
+    for (final e in ((await readReport())['events']! as List).cast<Json>())
+      if (e['kind'] == 'headless_drain') e['data']! as Json,
+  ];
   for (var i = 1; i <= 200; i++) {
     await db.addTask('edit-$i', 'Text $i');
   }
-  final before = drains(await readReport());
+  final before = (await drains()).length;
   await startPresses(db, 'stress', 200, 50, cold: false);
 
   var edits = 0, errors = 0;
@@ -75,12 +77,19 @@ Future<Json> stressTest(AppDb db) async {
     }
     await Future<void>.delayed(const Duration(milliseconds: 200));
   }
+  // The last drain writes its event a moment after its last press is applied.
+  await Future<void>.delayed(const Duration(seconds: 3));
+  final headless = (await drains()).skip(before).toList();
+  final failed = headless.where((d) => d['finished'] != true || (d['result'] as Json?)?['error'] != null).toList();
   final result = <String, Object?>{
     'done': await db.count(allDone),
     'edits': edits,
     'errors': errors,
     'error_texts': texts,
-    'headless': drains(await readReport()) - before,
+    'headless': headless.length,
+    'headless_presses': headless.fold<int>(0, (sum, d) => sum + ((d['result'] as Json?)?['applied'] as int? ?? 0)),
+    'headless_errors': failed.length,
+    'headless_error_texts': [for (final d in failed) (d['result'] as Json?)?['error'] ?? 'stopped ${d['stopped']}'],
     'app_db': await db.integrity(),
     'native_db': await api.integrity(),
   };

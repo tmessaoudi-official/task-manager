@@ -31,6 +31,8 @@ jobs:
             var/toolchain
             !var/toolchain/dl
           key: toolchain-${{ hashFiles('spikes/toolchain.sh', 'spikes/lab/pubspec.lock', 'spikes/lab/**/*.gradle.kts') }}
+          # The first build downloads for 20 minutes; an older cache saves nearly all of it.
+          restore-keys: toolchain-
       - name: Toolchain
         run: bash spikes/toolchain.sh
       - name: Dart analysis, format and tests
@@ -108,8 +110,8 @@ jobs:
         if: always()
         run: |
           chmod +x lab/var/reader/read_report
-          lab/var/reader/read_report out/report.json packages native_store stress receiver:burst one_process \
-            chain:doze chain:restart cold:cold_short widget
+          lab/var/reader/read_report out/report.json packages native_store stress receiver:burst real_done \
+            one_process saved chain:doze chain:restart cold:cold_short widget
       - uses: actions/upload-artifact@v6
         if: always()
         with:

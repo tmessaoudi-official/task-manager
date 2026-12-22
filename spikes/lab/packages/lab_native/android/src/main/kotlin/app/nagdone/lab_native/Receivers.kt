@@ -25,7 +25,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val store = LabStore.get(context)
         store.fire(
             runId, step, kind, plannedAt,
-            intent.getLongExtra("planned_elapsed", 0), intent.getIntExtra("planned_boot", -1), snapshot(context),
+            intent.getLongExtra("planned_elapsed", 0), intent.getIntExtra("planned_boot", -1),
+            snapshot(context).put("armed_exact", intent.getBooleanExtra("armed_exact", false)),
         )
         when (kind) {
             EXACT -> {
@@ -33,7 +34,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (run.decided || run.nextFireAt != plannedAt) return
                 post(context, run, step, null)
                 val next = (step + 1).takeIf { it < run.plan.size }
-                store.delivered(run, step, plannedAt, firedAt, next, exact = true, catchUp = false)
+                store.delivered(run, step, plannedAt, firedAt, next, intent.getBooleanExtra("armed_exact", false), catchUp = false)
                 armRun(context, runId)
             }
             BACKSTOP -> {
@@ -45,7 +46,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.Default).launch {
                     try {
-                        refreshWidget(context, "turn", plannedAt)
+                        refreshWidget(context, "turn", JSONObject().put("late_ms", firedAt - plannedAt))
                         armTurn(context, nextTurn(Instant.now(), ZoneId.systemDefault(), store.dayStart()).toEpochMilli())
                     } finally {
                         pending.finish()
@@ -72,7 +73,7 @@ class ActionReceiver : BroadcastReceiver() {
         requestDrain(context)
         val receiverUs = (SystemClock.elapsedRealtimeNanos() - start) / 1000
         store.press(action, test, intent.getLongExtra("sent_elapsed", 0), received, receiverUs, age)
-        ColdPresses.next(context)
+        ColdPresses.pressed(context, itemId)
     }
 }
 
@@ -83,9 +84,25 @@ object ColdPresses {
         next(context)
     }
 
+    fun stop(context: Context) = LabStore.get(context).setMeta("cold", null)
+
     fun active(context: Context) = LabStore.get(context).meta("cold") != null
 
-    fun next(context: Context) {
+    /** Only the press the series is waiting for moves it on. */
+    fun pressed(context: Context, itemId: String) {
+        val state = LabStore.get(context).meta("cold")?.let(::JSONObject) ?: return
+        if (state.optString("item") == itemId) next(context)
+    }
+
+    /** A restart or a task cleaner may have removed the one alarm the series hangs on. */
+    fun resume(context: Context) {
+        val state = LabStore.get(context).meta("cold")?.let(::JSONObject) ?: return
+        val at = state.optLong("at")
+        if (state.has("item") && at < System.currentTimeMillis() - 10_000) next(context)
+        else if (state.has("item")) armPress(context, state.getString("test"), state.getString("item"), at)
+    }
+
+    private fun next(context: Context) {
         val store = LabStore.get(context)
         val state = store.meta("cold")?.let(::JSONObject) ?: return
         val left = state.getInt("left")
@@ -95,9 +112,8 @@ object ColdPresses {
         }
         val item = "item-${state.getString("test")}-$left"
         val at = System.currentTimeMillis() + state.getLong("gap")
-        store.setMeta("cold", state.put("left", left - 1).toString())
-        val press = donePress(context, state.getString("test"), item, 0)
-        note(context, item, "Lab: press $left", "Answers itself at ${clockText(at)}", true, press)
+        store.setMeta("cold", state.put("left", left - 1).put("item", item).put("at", at).toString())
+        note(context, item, "Lab: press $left", "Answers itself at ${clockText(at)}", true, null)
         armPress(context, state.getString("test"), item, at)
     }
 }
@@ -107,6 +123,7 @@ class SystemReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.substringAfterLast('.') ?: return
         rearmAll(context, action)
+        ColdPresses.resume(context)
         val store = LabStore.get(context)
         if (store.meta("widget") != null) {
             armTurn(context, nextTurn(Instant.now(), ZoneId.systemDefault(), store.dayStart()).toEpochMilli())
@@ -128,11 +145,15 @@ class BluetoothReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION") intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         }
         val store = LabStore.get(context)
+        // Recorded only while the test runs: a diary of the user's devices is nobody's business.
+        if (store.meta("bluetooth") == null) return
         val number = device?.let { store.deviceNumber(it.address) } ?: 0
         val kind = if (connected) "bt_connect" else "bt_disconnect"
-        store.event(kind, snapshot(context).put("device", number))
+        store.event(kind, snapshot(context).put("device", number).put("transport", intent.getIntExtra("android.bluetooth.device.extra.TRANSPORT", -1)))
         val what = if (connected) "connected" else "disconnected"
         note(context, "bt", "Bluetooth device $number $what", "Seen at ${clockText(System.currentTimeMillis())}", true, null)
+        // Otherwise the process stays in memory and the next event would not find the app closed.
+        endIdleProcess(context)
     }
 }
 
@@ -150,7 +171,8 @@ class CommandReceiver : BroadcastReceiver() {
                 val first = intent.getIntExtra("first", gap.toInt()).toLong()
                 lab.startChain(
                     test, List(intent.getIntExtra("n", 7)) { first + gap * it }, true,
-                    intent.getBooleanExtra("control", true), intent.getBooleanExtra("backstop", false),
+                    listOf(intent.getIntExtra("probe", 0).toLong()).filter { it > 0 },
+                    intent.getBooleanExtra("backstop", false),
                 )
             }
             "presses" -> lab.startPresses(

@@ -1,5 +1,7 @@
 package app.nagdone.lab_native
 
+import android.app.ActivityManager
+import android.app.Application
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -49,6 +51,23 @@ class LabStore private constructor(private val context: Context) {
         } finally {
             db.endTransaction()
         }
+    }
+
+    /** Once per process: when it started, and how the earlier ones ended. Android itself keeps only the last few ends. */
+    private fun recordStart() {
+        event("process_start", JSONObject().put("age_ms", SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()))
+        val seen = meta("last_exit")?.toLong() ?: 0
+        val exits = context.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(context.packageName, 0, 0)
+            .filter { it.timestamp > seen }.sortedBy { it.timestamp }
+        exits.forEach {
+            event(
+                "exit",
+                JSONObject().put("ended_at", it.timestamp).put("reason", it.reason).put("text", it.description ?: "")
+                    .put("process", it.processName),
+            )
+        }
+        exits.lastOrNull()?.let { setMeta("last_exit", it.timestamp.toString()) }
     }
 
     fun boot(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -211,6 +230,7 @@ class LabStore private constructor(private val context: Context) {
             put("received_elapsed", receivedElapsed)
             put("receiver_us", receiverUs)
             put("process_age_ms", processAgeMs)
+            put("process", Application.getProcessName())
         })
     }
 
@@ -272,6 +292,15 @@ class LabStore private constructor(private val context: Context) {
         one("SELECT rowid FROM lab_device WHERE address = ?", address) { getInt(0) }!!
     }
 
+    /** Days with a good backup and the app never opened, since the latest start of that test (SPK-007). */
+    fun backupDays(): Int = tx {
+        one(
+            """SELECT count(DISTINCT date(at / 1000, 'unixepoch', 'localtime')) FROM lab_event WHERE kind = 'backup'
+               AND rowid > (SELECT max(rowid) FROM lab_event WHERE kind = 'backup_started')
+               AND data LIKE '%"ok":true%' AND data LIKE '%"opened_since_boot":false%'""",
+        ) { getInt(0) } ?: 0
+    }
+
     // Results
 
     fun integrity(): String = tx { all("PRAGMA integrity_check") { getString(0) } }.joinToString("; ")
@@ -307,7 +336,7 @@ class LabStore private constructor(private val context: Context) {
             "run_state", "deliveries", "action_inbox", "widget_rows", "native_meta",
             "lab_event", "lab_fire", "lab_press", "lab_device",
         ).forEach { delete(it, null, null) }
-        delete("lab_meta", "id <> 'folder'", null)
+        delete("lab_meta", "id NOT IN ('folder', 'last_exit')", null)
     }
 
     private inline fun <T> SQLiteDatabase.all(sql: String, vararg args: String, read: Cursor.() -> T): List<T> =
@@ -325,7 +354,8 @@ class LabStore private constructor(private val context: Context) {
                fired_at INTEGER NOT NULL, fired_elapsed INTEGER NOT NULL, boot INTEGER NOT NULL, data TEXT NOT NULL)""",
             """CREATE TABLE lab_press (id TEXT NOT NULL PRIMARY KEY, test TEXT NOT NULL, boot INTEGER NOT NULL,
                pid INTEGER NOT NULL, sent_elapsed INTEGER NOT NULL, received_elapsed INTEGER NOT NULL,
-               receiver_us INTEGER NOT NULL, process_age_ms INTEGER NOT NULL, acked_elapsed INTEGER)""",
+               receiver_us INTEGER NOT NULL, process_age_ms INTEGER NOT NULL, process TEXT NOT NULL,
+               acked_elapsed INTEGER)""",
             "CREATE TABLE lab_meta (id TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)",
             "CREATE TABLE lab_device (address TEXT NOT NULL PRIMARY KEY)",
         )
@@ -334,7 +364,10 @@ class LabStore private constructor(private val context: Context) {
 
         fun get(context: Context): LabStore =
             instance ?: synchronized(this) {
-                instance ?: LabStore(context.applicationContext).also { instance = it }
+                instance ?: LabStore(context.applicationContext).also {
+                    it.recordStart()
+                    instance = it
+                }
             }
     }
 }

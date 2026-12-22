@@ -299,16 +299,17 @@ class LabApi {
     return pigeonVar_replyValue! as String;
   }
 
-  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time.
-  /// [control] adds one ordinary inexact alarm per fire; [backstop] keeps one inexact alarm three minutes behind.
-  Future<void> startChain(String test, List<int> offsetsSec, bool silent, bool control, bool backstop) async {
+  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds inexact alarms that
+  /// long before each fire: they record the state of the phone, above all Doze, which an exact alarm ends before it
+  /// arrives. [backstop] keeps one inexact alarm three minutes behind the exact one.
+  Future<void> startChain(String test, List<int> offsetsSec, bool silent, List<int> probesBeforeSec, bool backstop) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.startChain$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[test, offsetsSec, silent, control, backstop]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[test, offsetsSec, silent, probesBeforeSec, backstop]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -424,6 +425,24 @@ class LabApi {
     ;
   }
 
+  /// One notification with a real Done button, for the user to press.
+  Future<void> postDone(String itemId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.postDone$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[itemId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
   /// SPK-008.
   Future<void> setWidgetRows(List<WidgetRow> rows, int turnInSec) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.setWidgetRows$pigeonVar_messageChannelSuffix';
@@ -478,6 +497,7 @@ class LabApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// Fails when no folder was chosen.
   Future<void> startBackup() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.startBackup$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -510,6 +530,43 @@ class LabApi {
         isNullValid: true,
     )
     ;
+  }
+
+  /// SPK-003. Bluetooth events are recorded only between these two calls.
+  Future<void> watchBluetooth(bool on) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.watchBluetooth$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[on]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  /// SPK-004. Whether the file behind [uri] holds exactly [bytes].
+  Future<bool> holdsBytes(String uri, Uint8List bytes) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.holdsBytes$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[uri, bytes]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
   }
 
   Future<void> logEvent(String kind, String dataJson) async {

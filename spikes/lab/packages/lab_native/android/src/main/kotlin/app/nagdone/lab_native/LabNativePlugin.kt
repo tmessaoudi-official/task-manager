@@ -1,7 +1,7 @@
 package app.nagdone.lab_native
 
 import android.app.Activity
-import android.app.ActivityManager
+import android.app.Application
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -39,7 +39,10 @@ class LabNativePlugin : FlutterPlugin, ActivityAware {
         events = LabEvents(flutterPluginBinding.binaryMessenger)
         LabApi.setUp(flutterPluginBinding.binaryMessenger, host)
         LabStore.get(flutterPluginBinding.applicationContext)
-            .event("engine_attached", JSONObject().put("headless", LabRuntime.headless != null))
+            .event(
+                "engine_attached",
+                JSONObject().put("headless", LabRuntime.headless != null).put("process", Application.getProcessName()),
+            )
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -72,13 +75,13 @@ class LabHost(private val context: Context) :
     LabApi, io.flutter.plugin.common.PluginRegistry.ActivityResultListener {
     var activity: Activity? = null
     private val store = LabStore.get(context)
+    private val series = Handler(Looper.getMainLooper())
     private var folderChosen: CompletableDeferred<Boolean>? = null
 
     override fun condition(): String {
-        val exits = JSONArray()
-        context.getSystemService(ActivityManager::class.java)
-            .getHistoricalProcessExitReasons(context.packageName, 0, 20)
-            .forEach { exits.put(JSONObject().put("at", it.timestamp).put("reason", it.reason).put("text", it.description ?: "")) }
+        val running = JSONArray()
+        store.liveRuns().forEach { running.put(it.id) }
+        store.meta("cold")?.let { running.put(JSONObject(it).getString("test")) }
         return snapshot(context)
             .put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL)
             .put("android", Build.VERSION.RELEASE).put("api", Build.VERSION.SDK_INT)
@@ -86,28 +89,33 @@ class LabHost(private val context: Context) :
             .put("zone", ZoneId.systemDefault().id)
             .put("now", System.currentTimeMillis()).put("elapsed", SystemClock.elapsedRealtime())
             .put("boot", store.boot()).put("pid", Process.myPid())
-            .put("process", android.app.Application.getProcessName())
+            .put("process", Application.getProcessName())
             .put("folder_chosen", store.meta("folder") != null)
             .put("widget_count", widgets().size)
             .put("native_store", store.engineFacts())
-            .put("exits", exits)
+            .put("running", running)
+            .put("bluetooth_watched", store.meta("bluetooth") != null)
             .toString()
     }
 
-    override fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, control: Boolean, backstop: Boolean) {
+    override fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, backstop: Boolean) {
         cancelChain(test)
         val now = System.currentTimeMillis()
         val plan = offsetsSec.map { now + it * 1000 }
         store.putRun(test, "item-$test", "Lab: $test", plan, silent)
         store.setMeta("backstop:$test", if (backstop) "1" else null)
-        if (control) plan.forEachIndexed { step, at -> armControl(context, test, step, at) }
+        store.setMeta("probes:$test", probesBeforeSec.joinToString(","))
         armRun(context, test)
-        store.event("chain_started", snapshot(context).put("test", test).put("steps", plan.size).put("backstop", backstop))
+        store.event("chain_started", snapshot(context).put("test", test).put("plan", JSONArray(plan)).put("backstop", backstop))
     }
 
     override fun cancelChain(test: String) {
-        store.run(test)?.let { cancelRun(context, it) }
+        store.run(test)?.let {
+            cancelRun(context, it)
+            if (it.nextFireAt != null) store.event("chain_stopped", JSONObject().put("test", test))
+        }
         store.dropRun(test)
+        if (store.meta("cold")?.let { JSONObject(it).getString("test") } == test) ColdPresses.stop(context)
     }
 
     override fun readInbox(limit: Long): List<InboxAction> = store.pending(limit.toInt())
@@ -123,26 +131,31 @@ class LabHost(private val context: Context) :
             ColdPresses.start(context, test, count.toInt(), gapMs)
             return
         }
+        ColdPresses.stop(context)
         LabRuntime.forceHeadless = true
-        val handler = Handler(Looper.getMainLooper())
+        series.removeCallbacksAndMessages(null)
         repeat(count.toInt()) { i ->
-            handler.postDelayed({
+            series.postDelayed({
                 val item = "item-$test-${i + 1}"
                 val press = donePress(context, test, item, SystemClock.elapsedRealtime())
-                note(context, item, "Lab: press ${i + 1}", "Answers itself", true, press)
+                note(context, item, "Lab: press ${i + 1}", "Answers itself", true, null)
                 press.send()
             }, i * gapMs)
         }
-        handler.postDelayed({ LabRuntime.forceHeadless = false }, count * gapMs + 60_000)
+        series.postDelayed({ LabRuntime.forceHeadless = false }, count * gapMs + 180_000)
     }
 
     override fun requestDrain() = requestDrain(context)
+
+    override fun postDone(itemId: String) =
+        note(context, itemId, "Lab: press Done here", "With the app closed", false, donePress(context, "by_hand", itemId, 0))
 
     override fun setWidgetRows(rows: List<WidgetRow>, turnInSec: Long) {
         val zone = ZoneId.systemDefault()
         // The day start has minute precision; the turn is the first full minute at least that far away.
         val turn = Instant.now().plusSeconds(turnInSec + 59).truncatedTo(ChronoUnit.MINUTES)
         val dayStart = LocalTime.ofInstant(turn, zone)
+        store.event("widget_started", JSONObject().put("turn_at", turn.toEpochMilli()).put("widgets", widgets().size))
         store.setWidget(rows, dayStart)
         store.setMeta("widget", "1")
         armTurn(context, turn.toEpochMilli())
@@ -186,6 +199,14 @@ class LabHost(private val context: Context) :
     override fun startBackup() = BackupWorker.start(context)
     override fun stopBackup() = BackupWorker.stop(context)
 
+    override fun watchBluetooth(on: Boolean) {
+        store.setMeta("bluetooth", if (on) "1" else null)
+        store.event(if (on) "bluetooth_started" else "bluetooth_stopped", snapshot(context))
+    }
+
+    override fun holdsBytes(uri: String, bytes: ByteArray): Boolean =
+        context.contentResolver.openInputStream(Uri.parse(uri))!!.use { it.readBytes() }.contentEquals(bytes)
+
     override fun logEvent(kind: String, dataJson: String) = store.event(kind, JSONObject(dataJson)).let { }
 
     override fun report(): String = JSONObject()
@@ -197,6 +218,7 @@ class LabHost(private val context: Context) :
         .put("deliveries", store.table("deliveries"))
         .put("presses", store.table("lab_press"))
         .put("pending_actions", store.pending(1000).size)
+        .put("runs", store.table("run_state"))
         .put("events", store.table("lab_event"))
         .toString(1)
 

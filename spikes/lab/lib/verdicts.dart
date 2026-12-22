@@ -1,6 +1,11 @@
 /// Reads the lab's own report and compares it with the acceptance figures of docs/spec/13-milestones.md.
 /// Used on the phone, by the emulator tests and by tool/read_report.dart, so that all three judge alike.
+///
+/// A test passes only when the report also shows that its condition held: a fire on time proves nothing about Doze when
+/// the phone never slept. Where it did not hold the answer stays open and says what to repeat.
 library;
+
+import 'dart:math';
 
 typedef Json = Map<String, Object?>;
 
@@ -20,8 +25,19 @@ class Verdict {
           : 'FAIL'}: $text';
 }
 
+const _notStarted = Verdict(null, 'not started');
+
 List<Json> _rows(Json report, String key) => (report[key]! as List).cast<Json>();
 Json _data(Json row) => row['data']! as Json;
+int _int(Json row, String key) => row[key]! as int;
+
+Iterable<Json> _events(Json report, String kind) => _rows(report, 'events').where((e) => e['kind'] == kind);
+
+/// The latest start of a test. A test can be repeated; only what follows its latest start counts.
+Json? _start(Json report, String kind, [String? test]) =>
+    _events(report, kind).where((e) => test == null || _data(e)['test'] == test).lastOrNull;
+
+bool hasStarted(Json report, String kind) => _start(report, kind) != null;
 
 /// The value below which [share] of the list lies (nearest rank).
 int percentile(List<int> values, double share) {
@@ -31,135 +47,227 @@ int percentile(List<int> values, double share) {
 
 String seconds(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
 
-/// SPK-001: every fire of the chain arrived, at most 5,000 ms late, while the comparison alarms show the condition.
-/// With [recordOnly] the figures are stated and not judged.
-Verdict chain(Json report, String test, {bool recordOnly = false}) {
-  // Only the latest start counts; a test can be repeated.
-  final starts = _rows(report, 'events').where((e) => e['kind'] == 'chain_started' && _data(e)['test'] == test);
-  if (starts.isEmpty) return const Verdict(null, 'not started');
-  final since = starts.last['at']! as int;
-  final steps = _data(starts.last)['steps']! as int;
-  bool mine(Json f) => f['test'] == test && (f['planned_at']! as int) >= since;
-  final exact = _rows(report, 'fires').where((f) => mine(f) && f['kind'] == 'exact').toList();
-  final control = _rows(report, 'fires').where((f) => mine(f) && f['kind'] == 'control').toList();
-  final caughtUp = _rows(
-    report,
-    'deliveries',
-  ).where((d) => d['run_id'] == test && d['catch_up'] == 1 && (d['planned_at']! as int) >= since).length;
+/// Chains for which the spec asks what happens, not that it goes well.
+const recorded = {'restart_locked', 'restricted', 'force_stop', 'withdrawn'};
+const _restarts = {'restart', 'restart_locked'};
+const _asleep = {'night', 'doze'};
 
-  if (exact.isEmpty && caughtUp == 0) return Verdict(null, 'waiting, 0 of $steps');
+/// SPK-001: every fire arrived, at most 5,000 ms late, under the condition the test is named after.
+Verdict chain(Json report, String test) {
+  final start = _start(report, 'chain_started', test);
+  if (start == null) return _notStarted;
+  final since = _int(start, 'at');
+  final plan = (_data(start)['plan']! as List).cast<int>();
+  final fires = _rows(report, 'fires').where((f) => f['test'] == test && _int(f, 'planned_at') >= since).toList();
+  final exact = fires.where((f) => f['kind'] == 'exact').toList();
+  final probes = fires.where((f) => f['kind'] == 'probe').toList();
+  final announced = _rows(report, 'deliveries')
+      .where((d) => d['run_id'] == test && d['exact'] == 0 && _int(d, 'planned_at') >= since)
+      .where((d) => !exact.any((f) => f['planned_at'] == d['planned_at']))
+      .toList();
+
+  // The phone was not running before this moment, so what fell due earlier could not ring.
+  final ready = _restarts.contains(test)
+      ? _events(report, 'rearm').where((e) => _int(e, 'at') >= since && _data(e)['why'] == 'BOOT_COMPLETED').firstOrNull
+      : null;
+  final readyAt = ready == null ? 0 : _int(ready, 'at');
+  final fired = {for (final f in exact) f['planned_at']};
+  bool wasAnnounced(int at) =>
+      announced.any((d) => at >= _int(d, 'planned_at') && (at == d['planned_at'] || at <= plan[_int(d, 'step')]));
+  final others = plan.where((at) => !fired.contains(at) && wasAnnounced(at));
+  final starting = others.where((at) => at <= readyAt).length;
+  final missed = others.where((at) => at > readyAt).length;
+
+  if (exact.isEmpty && others.isEmpty) {
+    final stopped = _start(report, 'chain_stopped', test);
+    if (stopped != null && _int(stopped, 'at') > since) return const Verdict(null, 'stopped');
+    return Verdict(null, 'waiting, 0 of ${plan.length}');
+  }
   final late = exact.map(lateness).toList();
-  final worst = late.isEmpty ? 0 : late.reduce((a, b) => a > b ? a : b);
-  final doze = exact.where((f) => _data(f)['doze'] == true).length;
-  final controlWorst = control.isEmpty ? null : control.map(lateness).reduce((a, b) => a > b ? a : b);
+  final worst = late.isEmpty ? 0 : late.reduce(max);
+  final asleep = probes.where((p) => _data(p)['doze'] == true && _data(p)['charging'] == false).length;
+  final buckets = {for (final f in exact) _data(f)['bucket']}..remove(null);
   final text = [
-    '${exact.length} of $steps fired',
+    '${exact.length} of ${plan.length} fired',
     if (late.isNotEmpty) 'latest ${seconds(worst)} late',
-    if (caughtUp > 0) '$caughtUp announced as missed',
-    if (doze > 0) '$doze in deep Doze',
-    if (controlWorst != null) 'ordinary alarms up to ${seconds(controlWorst)} late',
+    if (starting > 0) '$starting due while the phone was starting',
+    if (missed > 0) '$missed announced as missed',
+    if (probes.isNotEmpty) '$asleep of ${probes.length} checks in between found deep Doze',
+    if (test == 'restricted')
+      'battery ${exact.every((f) => _data(f)['background_restricted'] == true) ? 'restricted' : 'NOT restricted'}, '
+          'standby bucket ${buckets.join(' and ')}',
   ].join(', ');
-  if (recordOnly) return Verdict(null, text);
-  if (caughtUp > 0 || worst > 5000) return Verdict(false, text);
-  return Verdict(exact.length == steps ? true : null, text);
+
+  Verdict repeat(String why) => Verdict(null, '$text. $why: please repeat');
+  if (recorded.contains(test)) return Verdict(null, 'recorded: $text');
+  if (exact.any((f) => _data(f)['armed_exact'] == false)) return repeat('"Alarms & reminders" was off');
+  final wrong = switch (test) {
+    'screen_off' => (exact.where((f) => _data(f)['screen_on'] != false).length, 'The screen was on'),
+    'swiped' || 'three_days' => (exact.where((f) => _data(f)['ui_open'] != false).length, 'The app was open'),
+    'restart' => (exact.where((f) => f['boot'] == start['boot']).length, 'The phone was not restarted'),
+    _ => (0, ''),
+  };
+  // One is allowed: the user needs a moment after the start.
+  if (wrong.$1 > 1) return repeat(wrong.$2);
+  if (missed > 0 || worst > 5000) return Verdict(false, text);
+  if (exact.length + starting < plan.length) return Verdict(null, text);
+  if (exact.length < plan.length / 2) return repeat('The restart took too long');
+  if (_asleep.contains(test) && asleep == 0) {
+    return repeat('The phone never fell into deep sleep; it must lie still and unplugged');
+  }
+  return Verdict(true, text);
 }
 
 /// Late by the wall clock, or by the clock since boot when that one says more: a corrected wall clock hides nothing.
 int lateness(Json fire) {
-  final wall = (fire['fired_at']! as int) - (fire['planned_at']! as int);
+  final wall = _int(fire, 'fired_at') - _int(fire, 'planned_at');
   if (fire['boot'] != fire['planned_boot']) return wall;
-  final elapsed = (fire['fired_elapsed']! as int) - (fire['planned_elapsed']! as int);
-  return elapsed > wall ? elapsed : wall;
+  return max(wall, _int(fire, 'fired_elapsed') - _int(fire, 'planned_elapsed'));
 }
 
-/// SPK-002, first half: receiver under 500 ms for 95 % of [wanted] presses.
-Verdict receiver(Json report, String test, int wanted) {
-  final presses = _rows(report, 'presses').where((p) => p['test'] == test).toList();
-  if (presses.isEmpty) return const Verdict(null, 'not started');
-  final p95 = percentile([for (final p in presses) (p['receiver_us']! as int) ~/ 1000], 0.95);
+/// The presses of the latest start of a series, and how many were wanted.
+(List<Json>, int)? _presses(Json report, String test) {
+  final start = _start(report, 'presses_started', test);
+  if (start == null) return null;
+  final boot = _int(start, 'boot');
+  bool after(Json p) =>
+      _int(p, 'boot') > boot || (p['boot'] == boot && _int(p, 'received_elapsed') >= _int(start, 'elapsed'));
+  return (_rows(report, 'presses').where((p) => p['test'] == test && after(p)).toList(), _data(start)['count']! as int);
+}
+
+/// SPK-002, first half: receiver under 500 ms for 95 % of the presses.
+Verdict receiver(Json report, String test) {
+  final series = _presses(report, test);
+  if (series == null) return _notStarted;
+  final (presses, wanted) = series;
+  if (presses.isEmpty) return Verdict(null, 'waiting, 0 of $wanted');
+  final p95 = percentile([for (final p in presses) _int(p, 'receiver_us') ~/ 1000], 0.95);
   final text = '${presses.length} of $wanted presses, 95 % handled within $p95 ms';
   return Verdict(presses.length < wanted ? null : p95 < 500, text);
 }
 
 /// SPK-002, second half: drained within 10 s of the press in 95 % of cases with the app not running.
 /// A press counts only when its process was younger than 5 seconds: otherwise the app was running after all.
-Verdict coldDrain(Json report, String test, int wanted) {
-  final presses = _rows(report, 'presses').where((p) => p['test'] == test).toList();
-  if (presses.isEmpty) return const Verdict(null, 'not started');
-  final cold = presses.where((p) => (p['process_age_ms']! as int) < 5000).toList();
-  if (cold.isEmpty) return Verdict(null, '${presses.length} presses, none with the app closed');
+Verdict coldDrain(Json report, String test) {
+  final series = _presses(report, test);
+  if (series == null) return _notStarted;
+  final (presses, wanted) = series;
+  if (presses.isEmpty) return Verdict(null, 'waiting, 0 of $wanted');
+  final cold = presses.where((p) => _int(p, 'process_age_ms') < 5000).toList();
   final drained = [
     for (final p in cold)
-      if (p['acked_elapsed'] != null) (p['acked_elapsed']! as int) - (p['received_elapsed']! as int),
+      if (p['acked_elapsed'] != null) _int(p, 'acked_elapsed') - _int(p, 'received_elapsed'),
   ];
   final inTime = drained.where((ms) => ms <= 10000).length;
-  final share = inTime / cold.length;
   final text = [
-    '${cold.length} of $wanted presses with the app closed',
+    '${presses.length} of $wanted presses, ${cold.length} with the app closed',
     '$inTime applied within 10 s',
     if (drained.isNotEmpty) '95 % within ${seconds(percentile(drained, 0.95))}',
     if (drained.length < cold.length) '${cold.length - drained.length} still waiting',
   ].join(', ');
-  return Verdict(presses.length < wanted ? null : share >= 0.95, text);
+  if (presses.length < wanted) return Verdict(null, text);
+  if (cold.length < wanted * 0.9) return Verdict(null, '$text. The app was not closed: please repeat');
+  return Verdict(inTime / cold.length >= 0.95, text);
 }
 
-/// SPK-002: every engine, with or without the app on screen, lived in the process of that name.
-Verdict oneProcess(Json report) {
-  final attached = _rows(report, 'events').where((e) => e['kind'] == 'engine_attached').toList();
-  final headless = attached.where((e) => _data(e)['headless'] == true);
-  if (headless.isEmpty) return const Verdict(null, 'no headless engine yet');
-  final pressPids = {for (final p in _rows(report, 'presses')) p['pid']};
-  final shared = headless.where((e) => pressPids.contains(e['pid'])).length;
+/// SPK-002: a real tap on Done by a person, with the app closed.
+Verdict realDone(Json report) {
+  final presses = _rows(report, 'presses').where((p) => p['test'] == 'by_hand').toList();
+  if (presses.isEmpty) return const Verdict(null, 'nothing pressed yet');
+  final last = presses.last;
+  final applied = last['acked_elapsed'] != null;
   return Verdict(
-    shared == headless.length,
-    '$shared of ${headless.length} headless engines in the receiver\'s process',
+    applied && _int(last, 'receiver_us') < 500000,
+    'handled in ${_int(last, 'receiver_us') ~/ 1000} ms, ${applied ? 'applied after '
+              '${seconds(_int(last, 'acked_elapsed') - _int(last, 'received_elapsed'))}' : 'not applied yet'}',
   );
 }
 
-/// SPK-002: the stress test of REM-013.
+/// SPK-002: every engine and every press, with or without the app on screen, lived in the process of one name.
+Verdict oneProcess(Json report) {
+  final engines = _events(report, 'engine_attached').toList();
+  final headless = engines.where((e) => _data(e)['headless'] == true).toList();
+  final presses = _rows(report, 'presses');
+  if (headless.isEmpty || presses.isEmpty) return const Verdict(null, 'no headless engine yet');
+  final names = {...engines.map((e) => _data(e)['process']), ...presses.map((p) => p['process'])};
+  final shared = headless.where((e) => presses.any((p) => p['pid'] == e['pid'] && p['boot'] == e['boot'])).length;
+  return Verdict(
+    names.length == 1,
+    'process ${names.join(' and ')}; $shared of ${headless.length} headless engines in the very process that took a press',
+  );
+}
+
+/// SPK-002: the stress test of REM-013. Errors are those of either engine.
 Verdict stress(Json report) {
-  final runs = _rows(report, 'events').where((e) => e['kind'] == 'stress');
-  if (runs.isEmpty) return const Verdict(null, 'not started');
-  final d = _data(runs.last);
+  final run = _start(report, 'stress');
+  if (run == null) return _notStarted;
+  final d = _data(run);
   final ok =
       d['done'] == 200 &&
+      _int(d, 'edits') >= 200 &&
       d['errors'] == 0 &&
+      d['headless_errors'] == 0 &&
       d['app_db'] == 'ok' &&
       d['native_db'] == 'ok' &&
-      (d['headless']! as int) > 0;
+      _int(d, 'headless_presses') > 0;
   return Verdict(
     ok,
-    '${d['done']} of 200 presses applied, ${d['edits']} edits with ${d['errors']} errors, '
-    '${d['headless']} headless drains, files ${d['app_db']} and ${d['native_db']}',
+    '${d['done']} of 200 presses applied, ${d['headless_presses']} of them by a second engine, '
+    '${d['edits']} edits meanwhile, ${d['errors']} and ${d['headless_errors']} errors, '
+    'files ${d['app_db']} and ${d['native_db']}',
   );
 }
 
-/// SPK-003: ten connects and ten disconnects with the app not running.
+/// SPK-003: ten connects and ten disconnects with the app not running, none lost by the user's own count.
 Verdict bluetooth(Json report) {
-  int closed(String kind) =>
-      _rows(report, 'events').where((e) => e['kind'] == kind && (_data(e)['process_age_ms']! as int) < 5000).length;
-  int all(String kind) => _rows(report, 'events').where((e) => e['kind'] == kind).length;
-  final on = closed('bt_connect'), off = closed('bt_disconnect');
-  if (all('bt_connect') + all('bt_disconnect') == 0) return const Verdict(null, 'nothing seen yet');
-  return Verdict(
-    on >= 10 && off >= 10 ? true : null,
-    '$on connects and $off disconnects woke the closed app '
-    '(${all('bt_connect')} and ${all('bt_disconnect')} seen in all)',
-  );
+  final start = _start(report, 'bluetooth_started');
+  if (start == null) return _notStarted;
+  if (_data(start)['bluetooth_allowed'] == false) return const Verdict(null, '"Nearby devices" was not allowed');
+  final events = _rows(report, 'events').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
+  // The device the user switched is the one seen most; a watch may come and go meanwhile.
+  final seen = <Object?, Map<String, List<Json>>>{};
+  for (final e in events.where((e) => e['kind'] == 'bt_connect' || e['kind'] == 'bt_disconnect')) {
+    final list = seen.putIfAbsent(_data(e)['device'], () => {}).putIfAbsent(e['kind']! as String, () => []);
+    // Classic and low-energy links of one device report the same switch twice.
+    if (list.isEmpty || _int(e, 'at') - _int(list.last, 'at') > 5000) list.add(e);
+  }
+  if (seen.isEmpty) return const Verdict(null, 'nothing seen yet');
+  int number(Map<String, List<Json>> d) => d.values.fold(0, (a, b) => a + b.length);
+  final device = seen.values.reduce((a, b) => number(b) > number(a) ? b : a);
+  final on = device['bt_connect'] ?? const <Json>[], off = device['bt_disconnect'] ?? const <Json>[];
+  bool closed(Json e) => _data(e)['ui_open'] == false && !_engineIn(events, e);
+  final onClosed = on.where(closed).length, offClosed = off.where(closed).length;
+  final fresh = [...on, ...off].where((e) => _int(_data(e), 'process_age_ms') < 5000).length;
+  final counted = events.where((e) => e['kind'] == 'bluetooth_counted').lastOrNull;
+  final times = counted == null ? null : _data(counted)['times'] as int?;
+  final text =
+      '${on.length} connects and ${off.length} disconnects seen, $onClosed and $offClosed with the app closed, '
+      '$fresh of them started it${times == null ? '' : '; you counted $times'}';
+  if (times == null) return Verdict(null, text);
+  if (times < 10) return Verdict(null, '$text. Ten are needed: please repeat');
+  if (on.length < times || off.length < times) return Verdict(false, text);
+  if (onClosed < 10 || offClosed < 10) return Verdict(null, '$text. The app was open: please repeat');
+  return Verdict(_data(counted!)['prompt'] == true, _data(counted)['prompt'] == true ? text : '$text; some came late');
 }
 
 /// SPK-007: a file on three days in a row, written after a restart with the app never opened.
 Verdict backup(Json report) {
-  final runs = _rows(report, 'events').where((e) => e['kind'] == 'backup').toList();
-  if (runs.isEmpty) return const Verdict(null, 'nothing written yet');
-  final failed = runs.where((e) => _data(e)['ok'] != true).length;
+  final start = _start(report, 'backup_started');
+  if (start == null) return _notStarted;
+  final runs = _events(report, 'backup').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
+  if (runs.isEmpty) return const Verdict(null, 'started, nothing written yet');
+  final failures = runs.where((e) => _data(e)['ok'] != true).toList();
   final days = {
     for (final e in runs)
       if (_data(e)['ok'] == true && _data(e)['opened_since_boot'] == false)
-        DateTime.fromMillisecondsSinceEpoch(e['at']! as int).toIso8601String().substring(0, 10),
+        DateTime.fromMillisecondsSinceEpoch(_int(e, 'at')).toIso8601String().substring(0, 10),
   };
-  final text = '${runs.length - failed} files, $failed failures, ${days.length} days without opening the app';
-  if (failed > 0) return Verdict(false, text);
+  final text = [
+    '${runs.length - failures.length} files',
+    if (failures.isNotEmpty) '${failures.length} failures (${_data(failures.last)['error']})',
+    '${days.length} days without opening the app',
+  ].join(', ');
+  if (failures.isNotEmpty) return Verdict(false, text);
   return Verdict(_consecutive(days) >= 3 ? true : null, text);
 }
 
@@ -172,29 +280,88 @@ int _consecutive(Set<String> days) {
       length++;
       next = next.add(const Duration(days: 1));
     }
-    if (length > best) best = length;
+    best = max(best, length);
   }
   return best;
 }
 
-/// SPK-008: a tick redrawn within a second, a page turned at the start of the day, no Flutter engine for either.
+/// The rows ticked on the widget since its latest start, and whether the app has completed all their tasks since.
+(Set<String>, bool) widgetTicks(Json report) {
+  final start = _start(report, 'widget_started');
+  if (start == null) return (const {}, false);
+  final since = _int(start, 'at');
+  final rows = {
+    for (final e in _events(report, 'widget_tick'))
+      if (_int(e, 'at') >= since) _data(e)['row']! as String,
+  };
+  final applied = _events(report, 'widget_applied').where((e) => _int(e, 'at') >= since).lastOrNull;
+  return (rows, applied != null && _data(applied)['done'] == rows.length);
+}
+
+/// SPK-008: a tick redrawn within a second, the page turned within a minute of the start of the day, no Flutter engine
+/// for either, the ticked tasks done in the app afterwards, and the user saw both. Times end when the new rows were
+/// composed, the last step inside the app; they include the start of the process.
 Verdict widget(Json report) {
-  final events = _rows(report, 'events');
-  final ticks = events.where((e) => e['kind'] == 'widget_tick').toList();
-  final turns = events.where((e) => e['kind'] == 'widget_turn').toList();
-  if (ticks.isEmpty && turns.isEmpty) return const Verdict(null, 'nothing yet');
-  final closedTicks = ticks.where((e) => !_engineIn(events, e)).toList();
-  final closedTurns = turns.where((e) => !_engineIn(events, e)).toList();
-  final slowest = ticks.isEmpty ? 0 : ticks.map((e) => _data(e)['redraw_ms']! as int).reduce((a, b) => a > b ? a : b);
+  final start = _start(report, 'widget_started');
+  if (start == null) return _notStarted;
+  if (_data(start)['widgets'] == 0) return const Verdict(null, 'the widget was not on the home screen: add it, repeat');
+  final events = _rows(report, 'events').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
+  final ticks = events.where((e) => e['kind'] == 'widget_tick' && !_engineIn(_rows(report, 'events'), e)).toList();
+  final turn = events.where((e) => e['kind'] == 'widget_turn').firstOrNull;
+  Json? drawn(Json after, bool Function(Json) shows) => events
+      .where((e) => e['kind'] == 'widget_drawn' && _int(e, 'at') >= _int(after, 'at') && shows(_data(e)))
+      .firstOrNull;
+  final delays = [
+    for (final t in ticks)
+      if (drawn(t, (d) => (d['done']! as List).contains(_data(t)['row'])) case final Json d)
+        _int(d, 'elapsed') - _int(t, 'elapsed') + _started(_data(t)),
+  ];
+  final newDay = turn == null ? null : drawn(turn, (d) => '${d['first']}'.startsWith('w-next'));
+  final turnLate = newDay == null ? null : _int(newDay, 'at') - _int(_data(start), 'turn_at');
+  final (rows, applied) = widgetTicks(report);
+  final answers = events.where((e) => e['kind'] == 'widget_seen').lastOrNull;
   final text = [
-    '${ticks.length} ticks, ${closedTicks.length} with no Flutter engine',
-    if (ticks.isNotEmpty) 'slowest redraw $slowest ms',
-    '${turns.length} page turns, ${closedTurns.length} with no Flutter engine',
-    if (turns.isNotEmpty)
-      'latest ${seconds(turns.map((e) => _data(e)['late_ms']! as int).reduce((a, b) => a > b ? a : b))} late',
+    '${rows.length} ticks, ${ticks.length} with no Flutter engine',
+    if (delays.isNotEmpty) 'slowest redraw ${delays.reduce(max)} ms',
+    if (delays.length < ticks.length) '${ticks.length - delays.length} never redrawn',
+    if (turnLate != null) 'next day shown ${seconds(turnLate)} after its start',
+    if (rows.isNotEmpty) applied ? 'their tasks are done in the app' : 'their tasks are not done in the app yet',
   ].join(', ');
-  if (closedTicks.isEmpty || closedTurns.isEmpty) return Verdict(null, text);
-  return Verdict(slowest <= 1000, text);
+  if (ticks.isEmpty) return Verdict(null, '$text. Close the app and tick a row');
+  if (turn == null) return Verdict(null, text);
+  if (delays.length < ticks.length || newDay == null) return Verdict(false, text);
+  if (_engineIn(_rows(report, 'events'), turn)) return Verdict(null, '$text. The app was open: please repeat');
+  if (delays.reduce(max) > 1000 || turnLate! > 60000) return Verdict(false, text);
+  if (!applied) return Verdict(null, text);
+  if (answers == null) return Verdict(null, '$text. Please answer the two questions');
+  final saw = _data(answers);
+  return Verdict(
+    saw['tick'] == true && saw['turn'] == true,
+    '$text; you saw the line ${saw['tick'] == true ? 'at once' : 'late or never'}, '
+    'the next day ${saw['turn'] == true ? 'by itself' : 'not by itself'}',
+  );
+}
+
+/// The part of a delay that lies before the first line of our code: the start of the process, when the tap caused it.
+int _started(Json tick) {
+  final age = _int(tick, 'process_age_ms');
+  return age < 5000 ? age : 0;
+}
+
+/// SPK-004: the file behind the save dialog holds exactly the bytes it was given.
+Verdict saved(Json report) {
+  final last = _start(report, 'report_saved');
+  if (last == null) return const Verdict(null, 'not saved yet');
+  return Verdict(_data(last)['same'] == true, '${_data(last)['bytes']} bytes, read back and compared');
+}
+
+/// SPK-004: every package answers in this build.
+Verdict packages(Json report) {
+  final last = _start(report, 'package_checks');
+  if (last == null) return const Verdict(null, 'not run');
+  final results = _data(last);
+  final failed = results.entries.where((e) => '${e.value}'.startsWith('FAILED')).map((e) => '${e.key}: ${e.value}');
+  return Verdict(failed.isEmpty, failed.isEmpty ? '${results.length} packages answer' : failed.join('; '));
 }
 
 /// Whether an engine had been started in the process that wrote [event], before it did.
@@ -203,5 +370,25 @@ bool _engineIn(List<Json> events, Json event) => events.any(
       e['kind'] == 'engine_attached' &&
       e['pid'] == event['pid'] &&
       e['boot'] == event['boot'] &&
-      (e['at']! as int) <= (event['at']! as int),
+      _int(e, 'at') <= _int(event, 'at'),
 );
+
+/// Everything there is to say about a report, by name.
+Map<String, Verdict> allVerdicts(Json report) {
+  Set<String> tests(String kind) => {for (final e in _events(report, kind)) _data(e)['test']! as String};
+  final series = tests('presses_started');
+  return {
+    'packages': packages(report),
+    for (final c in tests('chain_started')) 'chain:$c': chain(report, c),
+    for (final s in series) 'receiver:$s': receiver(report, s),
+    for (final s in series.where((s) => s.startsWith('cold'))) 'cold:$s': coldDrain(report, s),
+    'real_done': realDone(report),
+    'one_process': oneProcess(report),
+    'stress': stress(report),
+    'bluetooth': bluetooth(report),
+    'backup': backup(report),
+    'widget': widget(report),
+    'saved': saved(report),
+    'native_store': Verdict(report['integrity'] == 'ok', 'integrity ${report['integrity']}'),
+  };
+}

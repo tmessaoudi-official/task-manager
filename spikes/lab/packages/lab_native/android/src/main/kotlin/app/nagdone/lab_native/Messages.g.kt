@@ -346,10 +346,11 @@ interface LabApi {
   /** Model, versions, permissions, standby bucket, Doze state, exit reasons. */
   fun condition(): String
   /**
-   * SPK-001. Fires at the given seconds from now, one alarm armed at a time.
-   * [control] adds one ordinary inexact alarm per fire; [backstop] keeps one inexact alarm three minutes behind.
+   * SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds inexact alarms that
+   * long before each fire: they record the state of the phone, above all Doze, which an exact alarm ends before it
+   * arrives. [backstop] keeps one inexact alarm three minutes behind the exact one.
    */
-  fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, control: Boolean, backstop: Boolean)
+  fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, backstop: Boolean)
   fun cancelChain(test: String)
   /** SPK-002. */
   fun readInbox(limit: Long): List<InboxAction>
@@ -361,13 +362,20 @@ interface LabApi {
    */
   fun startPresses(test: String, count: Long, gapMs: Long, cold: Boolean)
   fun requestDrain()
+  /** One notification with a real Done button, for the user to press. */
+  fun postDone(itemId: String)
   /** SPK-008. */
   fun setWidgetRows(rows: List<WidgetRow>, turnInSec: Long)
   fun pinWidget()
   /** SPK-007. Returns whether a folder was chosen and the grant persisted. */
   suspend fun pickBackupFolder(): Boolean
+  /** Fails when no folder was chosen. */
   fun startBackup()
   fun stopBackup()
+  /** SPK-003. Bluetooth events are recorded only between these two calls. */
+  fun watchBluetooth(on: Boolean)
+  /** SPK-004. Whether the file behind [uri] holds exactly [bytes]. */
+  fun holdsBytes(uri: String, bytes: ByteArray): Boolean
   fun logEvent(kind: String, dataJson: String)
   /** Everything recorded so far, as one JSON document without personal data. */
   fun report(): String
@@ -409,10 +417,10 @@ interface LabApi {
             val testArg = args[0] as String
             val offsetsSecArg = args[1] as List<Long>
             val silentArg = args[2] as Boolean
-            val controlArg = args[3] as Boolean
+            val probesBeforeSecArg = args[3] as List<Long>
             val backstopArg = args[4] as Boolean
             val wrapped: List<Any?> = try {
-              api.startChain(testArg, offsetsSecArg, silentArg, controlArg, backstopArg)
+              api.startChain(testArg, offsetsSecArg, silentArg, probesBeforeSecArg, backstopArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
@@ -532,6 +540,24 @@ interface LabApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lab_native.LabApi.postDone$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val itemIdArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              api.postDone(itemIdArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lab_native.LabApi.setWidgetRows$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -606,6 +632,42 @@ interface LabApi {
             val wrapped: List<Any?> = try {
               api.stopBackup()
               listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lab_native.LabApi.watchBluetooth$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val onArg = args[0] as Boolean
+            val wrapped: List<Any?> = try {
+              api.watchBluetooth(onArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.lab_native.LabApi.holdsBytes$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val uriArg = args[0] as String
+            val bytesArg = args[1] as ByteArray
+            val wrapped: List<Any?> = try {
+              listOf(api.holdsBytes(uriArg, bytesArg))
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

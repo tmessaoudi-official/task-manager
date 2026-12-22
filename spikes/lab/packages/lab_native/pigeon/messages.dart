@@ -35,13 +35,14 @@ abstract class LabApi {
   /// Model, versions, permissions, standby bucket, Doze state, exit reasons.
   String condition();
 
-  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time.
-  /// [control] adds one ordinary inexact alarm per fire; [backstop] keeps one inexact alarm three minutes behind.
+  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds inexact alarms that
+  /// long before each fire: they record the state of the phone, above all Doze, which an exact alarm ends before it
+  /// arrives. [backstop] keeps one inexact alarm three minutes behind the exact one.
   void startChain(
     String test,
     List<int> offsetsSec,
     bool silent,
-    bool control,
+    List<int> probesBeforeSec,
     bool backstop,
   );
   void cancelChain(String test);
@@ -56,6 +57,9 @@ abstract class LabApi {
   void startPresses(String test, int count, int gapMs, bool cold);
   void requestDrain();
 
+  /// One notification with a real Done button, for the user to press.
+  void postDone(String itemId);
+
   /// SPK-008.
   void setWidgetRows(List<WidgetRow> rows, int turnInSec);
   void pinWidget();
@@ -63,8 +67,16 @@ abstract class LabApi {
   /// SPK-007. Returns whether a folder was chosen and the grant persisted.
   @async
   bool pickBackupFolder();
+
+  /// Fails when no folder was chosen.
   void startBackup();
   void stopBackup();
+
+  /// SPK-003. Bluetooth events are recorded only between these two calls.
+  void watchBluetooth(bool on);
+
+  /// SPK-004. Whether the file behind [uri] holds exactly [bytes].
+  bool holdsBytes(String uri, Uint8List bytes);
 
   void logEvent(String kind, String dataJson);
 

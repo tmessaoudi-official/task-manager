@@ -41,15 +41,6 @@ android {
         compose = true
     }
 
-    sourceSets {
-        getByName("main") {
-            java.srcDirs("src/main/kotlin")
-        }
-        getByName("test") {
-            java.srcDirs("src/test/kotlin")
-        }
-    }
-
     defaultConfig {
         minSdk = 31
     }
@@ -72,9 +63,13 @@ kotlin {
     }
 }
 
+val kotlinVersion = "2.4.20"
+
 dependencies {
     implementation("androidx.work:work-runtime:2.12.0")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.core:core-ktx:1.20.0")
-    testImplementation("org.jetbrains.kotlin:kotlin-test")
+    // Spelled out: with the Android plugin's built-in Kotlin the plain "kotlin-test" no longer picks its JUnit 5 half.
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:$kotlinVersion")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

@@ -154,6 +154,10 @@ def burst():
     wait_for("drain of the presses", lambda: report()["pending_actions"] == 0, 180)
 
 
+def on_screen(pattern):
+    return any(re.fullmatch(pattern, n.get("text") or n.get("content-desc") or "", re.I) for n in nodes())
+
+
 def widget():
     open_app()
     send("ui", test="pin")
@@ -170,19 +174,47 @@ def widget():
     time.sleep(2)
     shot("widget-ticked")
     wait_for("page turn", lambda: events("widget_turn"), 330, 10)
-    time.sleep(2)
+    # What the home screen shows, not what the lab believes it shows.
+    wait_for("the next day on the home screen", lambda: on_screen("next day, row 1"), 20, 2)
     shot("widget-next-day")
+    open_app()
+    wait_for("the ticked task done in the app", lambda: events("widget_applied"), 30, 2)
+    send("ui", test="widget_seen")
+
+
+def real_done():
+    """The tap a person makes: on the button of a notification, with the app closed."""
+    open_app()
+    send("ui", test="real_done")
+    time.sleep(3)
+    close_app()
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("notification")
+    tap("done")
+    wait_for("the press applied", lambda: [p for p in report()["presses"] if p["test"] == "by_hand" and p["acked_elapsed"]], 60)
+    sh("cmd statusbar collapse")
+
+
+def save():
+    open_app()
+    send("ui", test="save")
+    tap("save")
+    wait_for("the saved file read back", lambda: events("report_saved"), 60)
 
 
 def doze():
-    send("chain", test="doze", n=4, gap=60)
+    """Each fire has a check 30 seconds before it, which shows whether the phone was in deep Doze until then."""
+    send("chain", test="doze", n=4, first=90, gap=90, probe=30)
     close_app()
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP; dumpsys deviceidle enable")
     time.sleep(3)
-    log(sh("dumpsys deviceidle force-idle deep", check=False))
     try:
-        # The report itself is asked for only at the end: a broadcast every few seconds would disturb the idle phone.
-        time.sleep(4 * 60 + 20)
+        # A fire ends Doze, so it is forced again after each. The report is asked for only at the end: a broadcast every
+        # few seconds would disturb the idle phone.
+        for _ in range(4):
+            log(sh("dumpsys deviceidle force-idle deep", check=False) + ", " + sh("dumpsys deviceidle get deep", check=False))
+            time.sleep(90)
         fires("doze", 4, 60)
     finally:
         sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
@@ -215,7 +247,7 @@ def restart():
     tap("allow")
     wait_for("folder", lambda: report()["condition"]["folder_chosen"], 30)
     send("ui", test="backup")
-    send("chain", test="restart", n=4, first=240, gap=30, control=False)
+    send("chain", test="restart", n=4, first=240, gap=30)
     time.sleep(5)
     adb("reboot")
     time.sleep(15)
@@ -230,7 +262,7 @@ def restart():
 
 def withdrawn():
     open_app()
-    send("chain", test="withdrawn", n=3, first=60, gap=60, control=False, backstop=True)
+    send("chain", test="withdrawn", n=3, first=60, gap=60, backstop=True)
     time.sleep(2)
     sh(f"appops set {APP} SCHEDULE_EXACT_ALARM deny")
     time.sleep(3)
@@ -244,7 +276,7 @@ def withdrawn():
 
 def force_stop():
     open_app()
-    send("chain", test="force_stop", n=2, gap=45, control=False)
+    send("chain", test="force_stop", n=2, gap=45)
     time.sleep(2)
     sh(f"am force-stop {APP}")
     time.sleep(120)
@@ -253,19 +285,29 @@ def force_stop():
 
 
 def bluetooth():
-    """No radio on an emulator: a root shell sends the two broadcasts, which shows only that the receiver works."""
+    """No radio on an emulator: a root shell sends the broadcasts, which shows only that the receiver works each time."""
+    open_app()
+    send("ui", test="bluetooth")
+    wait_for("the test started", lambda: events("bluetooth_started"), 20, 2)
     if "cannot" in adb("root", check=False):
         log("no root shell, skipped")
         return
     time.sleep(5)
     adb("wait-for-device")
     close_app()
-    for event in ("ACL_CONNECTED", "ACL_DISCONNECTED"):
-        sh(f"am broadcast -a android.bluetooth.device.action.{event} -n {APP}/app.nagdone.lab_native.BluetoothReceiver")
-    wait_for("two Bluetooth events", lambda: events("bt_connect") and events("bt_disconnect"), 30)
+    # Nothing ends the process between two events except the lab itself; each of them must start it again.
+    for _ in range(3):
+        for event in ("ACL_CONNECTED", "ACL_DISCONNECTED"):
+            sh(f"am broadcast -a android.bluetooth.device.action.{event} -n {APP}/app.nagdone.lab_native.BluetoothReceiver")
+            time.sleep(8)
+    data = report()
+    seen = events("bt_connect", data) + events("bt_disconnect", data)
+    log("process ages: " + ", ".join(str(e["data"]["process_age_ms"]) for e in seen))
+    if len(seen) != 6 or any(e["data"]["process_age_ms"] >= 5000 for e in seen):
+        raise RuntimeError("an event was lost or found the process still running")
 
 
-STEPS = [packages, stress, burst, widget, doze, restricted, cold, restart, withdrawn, force_stop, bluetooth]
+STEPS = [packages, stress, burst, real_done, save, widget, doze, restricted, cold, restart, withdrawn, force_stop, bluetooth]
 
 
 def main():

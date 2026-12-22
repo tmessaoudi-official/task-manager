@@ -1,7 +1,9 @@
 package app.nagdone.lab_native
 
 import android.content.Context
+import android.os.Process
 import android.os.SystemClock
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,23 +31,17 @@ import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Raised after every change of the rows: a running Glance session recomposes instead of starting again. */
 private val version = MutableStateFlow(0)
 
-/** Redraws the widget and records how long that took and whether any Flutter engine is alive. */
-suspend fun refreshWidget(context: Context, why: String, plannedAt: Long = System.currentTimeMillis()) {
-    val store = LabStore.get(context)
-    val start = SystemClock.elapsedRealtime()
-    val late = System.currentTimeMillis() - plannedAt
+/** Asks for a redraw. What was really drawn, and when, is recorded by the composition itself as `widget_drawn`. */
+suspend fun refreshWidget(context: Context, why: String, facts: JSONObject = JSONObject()) {
+    LabStore.get(context).event("widget_$why", facts)
     version.update { it + 1 }
     LabWidget().updateAll(context)
-    store.event(
-        "widget_$why",
-        snapshot(context).put("late_ms", late).put("redraw_ms", SystemClock.elapsedRealtime() - start)
-            .put("first_row", store.widgetRows().firstOrNull()?.title ?: JSONObject.NULL),
-    )
 }
 
 /** Up to five rows of the current logical day from the native store, each with a checkbox (AND-009). */
@@ -55,6 +51,13 @@ class LabWidget : GlanceAppWidget() {
         provideContent {
             val current by version.collectAsState()
             val rows = remember(current) { store.widgetRows() }
+            SideEffect {
+                store.event(
+                    "widget_drawn",
+                    JSONObject().put("first", rows.firstOrNull()?.id ?: "")
+                        .put("done", JSONArray(rows.filter { it.done }.map { it.id })),
+                )
+            }
             GlanceTheme {
                 Column(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).padding(12.dp)) {
                     Text(
@@ -67,7 +70,9 @@ class LabWidget : GlanceAppWidget() {
                     rows.forEach { row ->
                         CheckBox(
                             checked = row.done,
-                            onCheckedChange = actionRunCallback<TickAction>(actionParametersOf(ROW to row.id)),
+                            // A ticked row cannot be unticked from the widget (AND-009).
+                            onCheckedChange =
+                                if (row.done) null else actionRunCallback<TickAction>(actionParametersOf(ROW to row.id)),
                             modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
                             text = row.title,
                             style = TextStyle(
@@ -90,7 +95,10 @@ class LabWidget : GlanceAppWidget() {
 class TickAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val row = parameters[LabWidget.ROW] ?: return
-        if (LabStore.get(context).widgetDone(row)) refreshWidget(context, "tick")
+        val age = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
+        if (LabStore.get(context).widgetDone(row)) {
+            refreshWidget(context, "tick", JSONObject().put("row", row).put("process_age_ms", age))
+        }
     }
 }
 

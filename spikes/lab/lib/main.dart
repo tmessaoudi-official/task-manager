@@ -48,77 +48,72 @@ class LabApp extends StatelessWidget {
 
 /// A chain of fires the user starts and then leaves alone.
 class ChainTest {
-  const ChainTest(
-    this.id,
-    this.title,
-    this.steps,
-    this.offsets, {
-    this.control = true,
-    this.backstop = false,
-    this.recordOnly = false,
-  });
+  const ChainTest(this.id, this.title, this.steps, this.offsets, {this.probes = const [], this.backstop = false});
   final String id, title, steps;
-  final List<int> offsets;
 
-  /// [recordOnly]: the spec asks what happens, not that it goes well.
-  final bool control, backstop, recordOnly;
+  /// Seconds from the start; [probes]: seconds before each fire at which the phone's state is looked at.
+  final List<int> offsets, probes;
+  final bool backstop;
 }
 
 const _everyMinute = [60, 120, 180, 240, 300, 360, 420];
 
-/// Leaves four minutes for the restart; ordinary alarms do not survive one, so there is no comparison.
-const _afterRestart = [240, 300, 360, 420, 480, 540, 600];
+/// Ten minutes for the restart, then one fire a minute.
+const _afterRestart = [600, 660, 720, 780, 840, 900, 960];
 
-/// Wait an hour for the phone to fall asleep, then the seven steps of a nag chain (NAG-003).
-const _night = [3600, 3900, 4500, 5400, 7200, 10800, 18000];
+/// Three times the first steps of a nag chain (NAG-003), three hours apart: a phone needs over an hour without a near
+/// alarm before it sleeps deeply. The check 25 minutes before each group shows whether it did.
+const _night = [10800, 11100, 11700, 21600, 21900, 22500, 23400];
+const _beforeEachGroup = [1500];
 
 const chainTests = [
   ChainTest('screen_off', 'Screen off', 'Start, then turn the screen off for 8 minutes.', _everyMinute),
-  ChainTest('swiped', 'App closed', 'Start, then swipe the app away and wait 8 minutes.', _everyMinute),
+  ChainTest(
+    'swiped',
+    'App closed',
+    'Start, then swipe the app away from the recent apps. Wait 8 minutes.',
+    _everyMinute,
+  ),
   ChainTest(
     'restart',
     'Restart',
-    'Start, restart the phone at once and unlock it. Do not open the app. Wait 11 minutes.',
+    'Start, restart the phone at once and unlock it. Do not open the app. Wait 17 minutes.',
     _afterRestart,
-    control: false,
   ),
   ChainTest(
     'restart_locked',
     'Restart, left locked',
-    'Start, restart the phone and leave it locked for 6 minutes. Then unlock it, without opening the app, and wait 6 more.',
+    'Start, restart the phone at once and leave it locked for 12 minutes. Then unlock it, without opening the app, and '
+        'wait 5 more.',
     _afterRestart,
-    control: false,
-    recordOnly: true,
-  ),
-  ChainTest(
-    'night',
-    'Night',
-    'Start at bedtime, unplugged, phone lying still. It ends 5 hours later and makes no sound.',
-    _night,
-  ),
-  ChainTest(
-    'restricted',
-    'Restricted battery use',
-    'First set battery use of this app to "Restricted" in the phone\'s settings. Then start, close the app, wait 8 minutes.',
-    _everyMinute,
-    recordOnly: true,
   ),
   ChainTest(
     'force_stop',
     'Force stop',
     'Start, then press "Force stop" on the app\'s settings page. After 8 minutes open the app again.',
     _everyMinute,
-    recordOnly: true,
-    control: false,
   ),
   ChainTest(
     'withdrawn',
     'Permission withdrawn',
-    'Start, then switch off "Alarms & reminders" for this app. After 12 minutes open the app and switch it on again.',
+    'Start, open the phone\'s settings yourself and switch off "Alarms & reminders" for this app. Then press Home, not '
+        'Back. After 14 minutes open the app and switch it on again.',
     _everyMinute,
-    recordOnly: true,
-    control: false,
     backstop: true,
+  ),
+  ChainTest(
+    'restricted',
+    'Restricted battery use',
+    'First set battery use of this app to "Restricted" in the phone\'s settings. Then start, close the app and wait 8 '
+        'minutes. Afterwards set battery use back to "Optimised".',
+    _everyMinute,
+  ),
+  ChainTest(
+    'night',
+    'Night',
+    'Start at bedtime, unplugged, the phone lying still. It ends 6½ hours later and makes no sound.',
+    _night,
+    probes: _beforeEachGroup,
   ),
   ChainTest(
     'three_days',
@@ -144,6 +139,7 @@ const chainTests = [
       244800,
       259200,
     ],
+    probes: _beforeEachGroup,
   ),
 ];
 
@@ -157,7 +153,6 @@ class LabPage extends StatefulWidget {
 class _LabPageState extends State<LabPage> with WidgetsBindingObserver implements LabEvents {
   AppDb? _db;
   Json? _report;
-  Map<String, String>? _checks;
   String? _busy;
   String? _message;
   Timer? _timer;
@@ -174,9 +169,16 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   Future<void> _start() async {
     final db = _db = await openAppDb();
     await onInboxChanged();
+    final report = _report!;
+    if (hasStarted(report, 'backup_started') && backup(report).ok == null && mounted) {
+      setState(
+        () => _message =
+            'You opened the lab during the backup test. If its three days are not over yet: restart the phone now, and '
+            'they count again from there.',
+      );
+    }
     // Once per installation, so that a release build shows without a tap that every package answers (SPK-004).
-    final events = (_report!['events']! as List).cast<Json>();
-    if (!events.any((e) => e['kind'] == 'package_checks')) await _run('Packages', (_) => _checkPackages(db));
+    if (packages(report).ok == null) await _run('Packages', (_) => _checkPackages(db));
   }
 
   @override
@@ -195,8 +197,19 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   @override
   Future<void> onInboxChanged() async {
     final db = _db;
-    if (db != null) await drain(db, NativeInbox());
+    if (db != null) {
+      await drain(db, NativeInbox());
+      await _countTicked(db);
+    }
     await _refresh();
+  }
+
+  /// AND-009: what was ticked on the widget is done in the app once it is opened.
+  Future<void> _countTicked(AppDb db) async {
+    final (rows, applied) = widgetTicks(await readReport());
+    if (rows.isEmpty || applied) return;
+    final done = await db.count("status = 'done' AND id IN (${rows.map((r) => "'$r'").join(', ')})");
+    await api.logEvent('widget_applied', jsonEncode({'done': done}));
   }
 
   /// From a computer, over ADB: the same work as the buttons.
@@ -215,7 +228,15 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
         case 'stress':
           await stressTest(db);
         case 'widget':
-          await _fillWidget();
+          await _fillWidget(db);
+        case 'widget_seen':
+          await api.logEvent('widget_seen', jsonEncode({'tick': true, 'turn': true}));
+        case 'bluetooth':
+          await api.watchBluetooth(true);
+        case 'real_done':
+          await _postDone(db);
+        case 'save':
+          return _saveReport();
         case 'pin':
           await api.pinWidget();
         case 'folder':
@@ -259,16 +280,110 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   Future<String?> _checkPackages(AppDb db) async {
     final results = await runChecks(db);
     await api.logEvent('package_checks', jsonEncode(results));
-    setState(() => _checks = results);
     return null;
   }
 
   Future<String?> _startChain(ChainTest test) async {
-    await api.startChain(test.id, test.offsets, test.id != 'screen_off', test.control, test.backstop);
+    await api.startChain(test.id, test.offsets, test.id != 'screen_off', test.probes, test.backstop);
     return '${test.title} started.';
   }
 
-  Future<String?> _fillWidget() async {
+  /// Starts [id] from its button, unless the phone is not set up for it or another test would be spoiled.
+  Future<void> _begin(String id, String title, Future<String?> Function(AppDb db) work) async {
+    final now = (await readReport())['condition']! as Json;
+    final wrong = now['notifications_allowed'] != true
+        ? 'Switch on notifications first, under Prepare.'
+        : now['exact_allowed'] != true
+        ? 'Switch on "Alarms & reminders" first, under Prepare.'
+        : id == 'restricted' && now['background_restricted'] != true
+        ? 'First set battery use of this app to "Restricted" in the phone\'s settings.'
+        : id != 'restricted' && now['background_restricted'] == true
+        ? 'Battery use of this app is still "Restricted". Set it back to "Optimised" first.'
+        : null;
+    if (wrong != null) return setState(() => _message = wrong);
+    final running = (now['running']! as List).cast<String>();
+    if (running.isNotEmpty) {
+      final names = running
+          .map((r) => chainTests.where((t) => t.id == r).firstOrNull?.title ?? 'App closed')
+          .join(', ');
+      if (!await _ask('Still running: $names', 'Starting "$title" ends it, and its result is lost.', 'Start')) return;
+      for (final other in running) {
+        await api.cancelChain(other);
+      }
+    }
+    await _run(title, work);
+  }
+
+  Future<bool> _ask(String title, String text, String yes, [String no = 'Cancel']) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<String?> _postDone(AppDb db) async {
+    await db.addTask('item-by_hand', 'Press Done by hand');
+    await api.postDone('item-by_hand');
+    return 'Now swipe the app away and tap Done on the notification.';
+  }
+
+  Future<String?> _stopBluetooth() async {
+    final times = TextEditingController();
+    final counted = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('How many times did you switch the device on and off again?'),
+        content: TextField(controller: times, autofocus: true, keyboardType: TextInputType.number),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, int.tryParse(times.text.trim())),
+            child: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+    if (counted == null) return 'Please enter a number. The test is still running.';
+    final prompt = await _ask(
+      'Did the notifications come at once?',
+      'Within about two seconds, as far as you saw.',
+      'Yes',
+      'No',
+    );
+    await api.watchBluetooth(false);
+    await api.logEvent('bluetooth_counted', jsonEncode({'times': counted, 'prompt': prompt}));
+    return null;
+  }
+
+  Future<String?> _askAboutWidget() async {
+    final tick = await _ask(
+      'When you ticked a row',
+      'Did the line through the text appear within about one second?',
+      'Yes',
+      'No',
+    );
+    if (!mounted) return null;
+    final turn = await _ask(
+      'The next day',
+      'Did the widget show "Next day" before you opened the app again?',
+      'Yes',
+      'No',
+    );
+    await api.logEvent('widget_seen', jsonEncode({'tick': tick, 'turn': turn}));
+    return null;
+  }
+
+  Future<String?> _fillWidget(AppDb db) async {
+    for (var i = 1; i <= 5; i++) {
+      await db.addTask('w-today-$i', 'Today, row $i');
+      await db.addTask('w-next-$i', 'Next day, row $i');
+    }
     await api.setWidgetRows([
       for (var i = 1; i <= 5; i++) WidgetRow(id: 'w-today-$i', day: 0, position: i, title: 'Today, row $i'),
       for (var i = 1; i <= 5; i++) WidgetRow(id: 'w-next-$i', day: 1, position: i, title: 'Next day, row $i'),
@@ -281,8 +396,9 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     final bytes = Uint8List.fromList(utf8.encode(await api.report()));
     final uri = await FilePicker.saveFile(fileName: _reportName(), bytes: bytes, mimeType: 'application/json');
     if (uri == null) return 'Not saved.';
-    await api.logEvent('report_saved', jsonEncode({'bytes': bytes.length, 'scheme': uri.scheme}));
-    return 'Saved, ${bytes.length} bytes.';
+    final same = await api.holdsBytes('$uri', bytes);
+    await api.logEvent('report_saved', jsonEncode({'bytes': bytes.length, 'scheme': uri.scheme, 'same': same}));
+    return null;
   }
 
   Future<String?> _shareReport() async {
@@ -298,6 +414,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   Widget build(BuildContext context) {
     final report = _report;
     final condition = report?['condition'] as Json?;
+    final running = (condition?['running'] as List?)?.cast<String>() ?? const <String>[];
     return Scaffold(
       appBar: AppBar(title: const Text('Nagdone Lab')),
       body: report == null || condition == null
@@ -329,41 +446,44 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                   ),
                   _Step(
                     'Nearby devices (Bluetooth)',
-                    null,
+                    Verdict(condition['bluetooth_allowed'] == true, _onOff(condition['bluetooth_allowed'])),
                     'Allow',
                     () => _run('Permission', (_) async {
-                      final status = await Permission.bluetoothConnect.request();
-                      return 'Nearby devices: ${status.name}.';
+                      await Permission.bluetoothConnect.request();
+                      return null;
                     }),
                   ),
                   _Step(
-                    'Packages',
-                    _checks == null
-                        ? null
-                        : Verdict(
-                            !_checks!.values.any((v) => v.startsWith('FAILED')),
-                            _checks!.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
-                          ),
-                    'Check',
-                    () => _run('Packages', _checkPackages),
+                    'Battery use',
+                    Verdict(
+                      condition['background_restricted'] != true,
+                      condition['background_restricted'] == true
+                          ? 'Restricted: only for the test of that name'
+                          : condition['unrestricted_battery'] == true
+                          ? 'Unrestricted'
+                          : 'Optimised, as it should be',
+                    ),
+                    'Settings',
+                    () => api.openSettings('app'),
                   ),
+                  _Step('Packages', packages(report), 'Check', () => _run('Packages', _checkPackages)),
                 ]),
                 _Section('2. Reminders', [
                   for (final test in chainTests)
                     _Step(
                       test.title,
-                      chain(report, test.id, recordOnly: test.recordOnly),
-                      'Start',
-                      () => _run(test.title, (_) => _startChain(test)),
+                      chain(report, test.id),
+                      running.contains(test.id) ? 'Running' : 'Start',
+                      () => _begin(test.id, test.title, (_) => _startChain(test)),
                       hint: test.steps,
                     ),
                 ]),
                 _Section('3. Done on a notification', [
                   _Step(
                     '200 presses in a row',
-                    receiver(report, 'burst', 200),
+                    receiver(report, 'burst'),
                     'Start',
-                    () => _run('Presses', (db) async {
+                    () => _begin('burst', '200 presses in a row', (db) async {
                       await startPresses(db, 'burst', 200, 100, cold: false);
                       return 'Runs for about 20 seconds.';
                     }),
@@ -372,7 +492,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     'Both databases under load',
                     stress(report),
                     'Start',
-                    () => _run('Load', (db) async {
+                    () => _begin('stress', 'Both databases under load', (db) async {
                       await stressTest(db);
                       return null;
                     }),
@@ -380,13 +500,20 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                   ),
                   _Step(
                     'App closed',
-                    coldDrain(report, 'cold', 40),
-                    'Start',
-                    () => _run('Presses', (db) async {
+                    coldDrain(report, 'cold'),
+                    running.contains('cold') ? 'Running' : 'Start',
+                    () => _begin('cold', 'App closed', (db) async {
                       await startPresses(db, 'cold', 40, 45000, cold: true);
                       return 'Started.';
                     }),
                     hint: 'Start, then swipe the app away. Leave it closed for 35 minutes.',
+                  ),
+                  _Step(
+                    'Press Done yourself',
+                    realDone(report),
+                    'Start',
+                    () => _begin('real_done', 'Press Done yourself', _postDone),
+                    hint: 'Start, swipe the app away, then tap Done on the notification.',
                   ),
                   _Step('One process', oneProcess(report), null, null),
                 ]),
@@ -394,9 +521,16 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                   _Step(
                     'Connect and disconnect',
                     bluetooth(report),
-                    null,
-                    null,
-                    hint: 'With the app closed, switch a paired device on and off, ten times. A silent notification appears each time.',
+                    condition['bluetooth_watched'] == true ? 'Stop' : 'Start',
+                    condition['bluetooth_watched'] == true
+                        ? () => _run('Bluetooth', (_) => _stopBluetooth())
+                        : () => _begin('bluetooth', 'Bluetooth', (_) async {
+                            await api.watchBluetooth(true);
+                            return 'Started. Swipe the app away.';
+                          }),
+                    hint:
+                        'Start and swipe the app away. Switch a paired device on and off again, ten times, and count. A '
+                        'silent notification appears each time. Then open the app and tap Stop.',
                   ),
                 ]),
                 _Section('5. Widget', [
@@ -413,8 +547,15 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     'Tick and page turn',
                     widget_(report),
                     'Start',
-                    () => _run('Widget', (_) => _fillWidget()),
+                    () => _begin('widget', 'Widget', _fillWidget),
                     hint: 'Start, close the app, tick two rows on the widget, then wait until it shows the next day.',
+                  ),
+                  _Step(
+                    'What you saw',
+                    null,
+                    'Answer',
+                    hasStarted(report, 'widget_started') ? () => _run('Widget', (_) => _askAboutWidget()) : null,
+                    hint: 'Two questions, after the widget has shown the next day.',
                   ),
                 ]),
                 _Section('6. Backup', [
@@ -434,15 +575,21 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     'A file every day',
                     backup(report),
                     'Start',
-                    () => _run('Backup', (_) async {
-                      await api.startBackup();
-                      return 'Started. Now restart the phone and leave the app closed for three days.';
-                    }),
+                    condition['folder_chosen'] == true
+                        ? () => _run('Backup', (_) async {
+                            await api.startBackup();
+                            return 'Started. Now restart the phone and leave the app closed for three days.';
+                          })
+                        : null,
                     hint: 'Start, restart the phone, do not open the app for three days.',
                   ),
                 ]),
                 _Section('7. Report', [
-                  _Step('Save as a file', null, 'Save', () => _run('Save', (_) => _saveReport())),
+                  const Text(
+                    'The report holds the phone\'s model and time zone, and the times at which the lab\'s own alarms, taps '
+                    'and Bluetooth test events happened. No names, no addresses, nothing about other apps.',
+                  ),
+                  _Step('Save as a file', saved(report), 'Save', () => _run('Save', (_) => _saveReport())),
                   _Step('Send it', null, 'Share', () => _run('Share', (_) => _shareReport())),
                   _Step('Phone', Verdict(null, _phone(condition)), null, null),
                 ]),
