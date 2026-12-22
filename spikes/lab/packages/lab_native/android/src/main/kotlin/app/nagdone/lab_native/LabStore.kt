@@ -292,6 +292,9 @@ class LabStore private constructor(private val context: Context) {
         one("SELECT rowid FROM lab_device WHERE address = ?", address) { getInt(0) }!!
     }
 
+    fun backupStartedAt(): Long? =
+        tx { one("SELECT at FROM lab_event WHERE kind = 'backup_started' ORDER BY rowid DESC LIMIT 1") { getLong(0) } }
+
     /** Days with a good backup and the app never opened, since the latest start of that test (SPK-007). */
     fun backupDays(): Int = tx {
         one(

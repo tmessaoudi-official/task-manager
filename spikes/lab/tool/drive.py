@@ -208,6 +208,11 @@ def doze():
     send("chain", test="doze", n=4, first=90, gap=90, probe=30)
     close_app()
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP; dumpsys deviceidle enable")
+    # Android refuses Doze within 30 to 60 minutes of an alarm clock and leaves it minutes before one. On a phone the
+    # test waits for hours instead; here both limits are lowered.
+    sh("device_config set_sync_disabled_for_tests until_reboot", check=False)
+    sh("device_config put device_idle min_time_to_alarm 2000")
+    sh("device_config put alarm_manager min_device_idle_fuzz 500; device_config put alarm_manager max_device_idle_fuzz 1000")
     time.sleep(3)
     try:
         # A fire ends Doze, so it is forced again after each. The report is asked for only at the end: a broadcast every
@@ -216,7 +221,13 @@ def doze():
             log(sh("dumpsys deviceidle force-idle deep", check=False) + ", " + sh("dumpsys deviceidle get deep", check=False))
             time.sleep(90)
         fires("doze", 4, 60)
+        slept = [f for f in report()["fires"] if f["test"] == "doze" and f["kind"] == "probe" and f["data"]["doze"]]
+        if not slept:
+            raise RuntimeError("no check found the phone in deep Doze")
+        log(f"{len(slept)} checks in deep Doze")
     finally:
+        sh("device_config delete device_idle min_time_to_alarm", check=False)
+        sh("device_config delete alarm_manager min_device_idle_fuzz; device_config delete alarm_manager max_device_idle_fuzz", check=False)
         sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
 
 

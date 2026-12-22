@@ -346,9 +346,9 @@ interface LabApi {
   /** Model, versions, permissions, standby bucket, Doze state, exit reasons. */
   fun condition(): String
   /**
-   * SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds inexact alarms that
-   * long before each fire: they record the state of the phone, above all Doze, which an exact alarm ends before it
-   * arrives. [backstop] keeps one inexact alarm three minutes behind the exact one.
+   * SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds alarms that
+   * long before each fire: they record the state of the phone, above all Doze, which the alarm clock of the fire ends
+   * minutes before it rings. [backstop] keeps one inexact alarm three minutes behind the exact one.
    */
   fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, backstop: Boolean)
   fun cancelChain(test: String)

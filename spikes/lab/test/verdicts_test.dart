@@ -9,7 +9,14 @@ Json _report({
   List<Json> deliveries = const [],
   List<Json> presses = const [],
   List<Json> events = const [],
-}) => {'fires': fires, 'deliveries': deliveries, 'presses': presses, 'events': events};
+  int now = _t0 + 60 * _minute,
+}) => {
+  'fires': fires,
+  'deliveries': deliveries,
+  'presses': presses,
+  'events': events,
+  'condition': <String, Object?>{'now': now},
+};
 
 Json _event(String kind, Json data, {int at = _t0, int pid = 1, int boot = 1}) => {
   'kind': kind,
@@ -140,8 +147,24 @@ void main() {
       );
     });
 
-    test('a record-only test is never judged', () {
-      expect(judge('restricted', [_fire('restricted', 0, 900000)]).ok, isNull);
+    test('a restart that the phone hid from the app is a failure, one the user spoiled is repeated', () {
+      Json rearm(String why) => _event('rearm', {'why': why}, at: _t0 + 30000, boot: 2);
+      final fires = three('restart', boot: 2);
+      expect(judge('restart', fires, events: [rearm('BOOT_COMPLETED')]).ok, isTrue);
+      expect(judge('restart', fires, events: [rearm('BOOT_COMPLETED'), rearm('app_open')]).ok, isNull);
+      expect(judge('restart', fires, events: [rearm('app_open')]).ok, isFalse);
+    });
+
+    test('a record-only test is never judged, and says when its action was not done', () {
+      final v = judge('restricted', three('restricted'));
+      expect(v.ok, isNull);
+      expect(v.text, contains('please repeat'));
+      Json exit(String text) => _event('exit', {'ended_at': _t0 + 5000, 'reason': 10, 'text': text}, at: _t0 + 9000000);
+      String stop(List<Json> events) =>
+          judge('force_stop', [], deliveries: [_missed('force_stop', 0, 2)], events: events).text;
+      expect(stop([exit('stop app.nagdone.lab due to from pid 1')]), startsWith('recorded'));
+      expect(stop([exit('remove task')]), contains('please repeat'));
+      expect(stop([]), contains('please repeat'));
     });
   });
 
@@ -197,7 +220,9 @@ void main() {
     expect(judge([day(22), day(23), day(24)]).ok, isTrue);
     expect(judge([day(22), day(23), day(25)]).ok, isNull);
     expect(judge([day(22), day(23), day(24, opened: true)]).ok, isNull);
-    expect(judge([day(22), day(23), day(24, ok: false)]).ok, isFalse);
+    expect(judge([day(22), day(23), day(24, ok: false)]).ok, isNull, reason: 'the next run may repair it');
+    expect(judge([day(22), day(23), day(24, ok: false), day(24, ok: false)]).ok, isFalse);
+    expect(judge([day(22), day(22, ok: false), day(23), day(24)]).ok, isTrue);
     expect(judge([day(30), day(31), day(32)]).ok, isTrue, reason: 'across the new year');
     expect(judge([day(21, ok: false), day(22), day(23), day(24)], from: 22).ok, isTrue, reason: 'an earlier failure');
   });
@@ -223,6 +248,7 @@ void main() {
       expect(judge([tick(2), drawn(_t0 + 10900), turn(2), next, applied, seen]).ok, isFalse, reason: '900 + 200 ms');
       expect(judge([tick(2), drawn(_t0 + 10100, done: []), turn(2), next, applied, seen]).ok, isFalse);
       expect(judge([tick(2), drawn(_t0 + 10700), turn(2), applied, seen]).ok, isFalse);
+      expect(judge([tick(2), drawn(_t0 + 10700), applied, seen]).ok, isFalse, reason: 'an hour later, still no turn');
     });
     test('proves nothing in a process with a Flutter engine', () {
       final engine = _event('engine_attached', {'headless': false}, pid: 1);
@@ -253,14 +279,28 @@ void main() {
     test('compares what was seen with the user\'s own count', () {
       expect(judge(times(10), 10).ok, isTrue);
       expect(judge(times(10), null).ok, isNull);
-      expect(judge(times(10), 12).ok, isFalse, reason: 'two were lost');
+      expect(judge(times(10), 11).ok, isNull, reason: 'a slip in counting, or one lost');
+      expect(judge(times(10), 13).ok, isFalse, reason: 'three were lost');
       expect(judge(times(5), 5).ok, isNull, reason: 'a second link of the same device does not count twice');
-      expect(judge(times(10), 10, prompt: false).ok, isFalse);
+      expect(judge(times(10), 10, prompt: false).ok, isNull);
     });
     test('stays open when the permission was missing or the app was open', () {
       expect(judge([], null, allowed: false).text, contains('not allowed'));
       expect(judge(times(10, ui: true), 10).ok, isNull);
     });
+  });
+
+  test('Done by hand counts with the app closed', () {
+    Verdict judge(int age, int? drained) => realDone(
+      _report(
+        presses: [
+          {...press(1, age: age, drained: drained), 'test': 'by_hand'},
+        ],
+      ),
+    );
+    expect(judge(300, 2000).ok, isTrue);
+    expect(judge(90000, 2000).ok, isNull);
+    expect(judge(300, null).ok, isNull);
   });
 
   test('one process: judged by its name, not by its number', () {

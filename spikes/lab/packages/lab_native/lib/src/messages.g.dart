@@ -299,9 +299,9 @@ class LabApi {
     return pigeonVar_replyValue! as String;
   }
 
-  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds inexact alarms that
-  /// long before each fire: they record the state of the phone, above all Doze, which an exact alarm ends before it
-  /// arrives. [backstop] keeps one inexact alarm three minutes behind the exact one.
+  /// SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds alarms that
+  /// long before each fire: they record the state of the phone, above all Doze, which the alarm clock of the fire ends
+  /// minutes before it rings. [backstop] keeps one inexact alarm three minutes behind the exact one.
   Future<void> startChain(String test, List<int> offsetsSec, bool silent, List<int> probesBeforeSec, bool backstop) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.lab_native.LabApi.startChain$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(

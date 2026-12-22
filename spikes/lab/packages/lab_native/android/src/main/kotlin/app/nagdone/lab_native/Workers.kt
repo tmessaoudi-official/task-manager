@@ -122,9 +122,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         // Our own checks have fixed texts; a system message could name the folder, so only its type is kept.
         val text = error?.let { if (it is IllegalStateException) it.message else it.javaClass.simpleName }
         store.event("backup", data.put("ok", error == null).put("error", text ?: JSONObject.NULL))
-        if (store.backupDays() == 3) {
-            note(applicationContext, "backup", "Lab: the three days are done", "You can open the app now.", true, null)
-        }
+        noteAlone(applicationContext, data.getBoolean("opened_since_boot"))
         Result.success()
     }
 

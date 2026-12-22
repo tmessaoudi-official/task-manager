@@ -36,6 +36,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val next = (step + 1).takeIf { it < run.plan.size }
                 store.delivered(run, step, plannedAt, firedAt, next, intent.getBooleanExtra("armed_exact", false), catchUp = false)
                 armRun(context, runId)
+                if (runId == "three_days" && next == null) noteAlone(context, openedSinceBoot = false)
             }
             BACKSTOP -> {
                 val run = store.run(runId) ?: return
@@ -123,6 +124,7 @@ class SystemReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.substringAfterLast('.') ?: return
         rearmAll(context, action)
+        if (action == "BOOT_COMPLETED") unnote(context, "backup")
         ColdPresses.resume(context)
         val store = LabStore.get(context)
         if (store.meta("widget") != null) {

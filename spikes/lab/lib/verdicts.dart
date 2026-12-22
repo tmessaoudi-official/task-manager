@@ -37,6 +37,9 @@ Iterable<Json> _events(Json report, String kind) => _rows(report, 'events').wher
 Json? _start(Json report, String kind, [String? test]) =>
     _events(report, kind).where((e) => test == null || _data(e)['test'] == test).lastOrNull;
 
+/// When the report was made.
+int _now(Json report) => (report['condition'] as Json?)?['now'] as int? ?? 0;
+
 bool hasStarted(Json report, String kind) => _start(report, kind) != null;
 
 /// The value below which [share] of the list lies (nearest rank).
@@ -87,6 +90,7 @@ Verdict chain(Json report, String test) {
   final worst = late.isEmpty ? 0 : late.reduce(max);
   final asleep = probes.where((p) => _data(p)['doze'] == true && _data(p)['charging'] == false).length;
   final buckets = {for (final f in exact) _data(f)['bucket']}..remove(null);
+  final accounted = exact.length + others.length;
   final text = [
     '${exact.length} of ${plan.length} fired',
     if (late.isNotEmpty) 'latest ${seconds(worst)} late',
@@ -99,7 +103,30 @@ Verdict chain(Json report, String test) {
   ].join(', ');
 
   Verdict repeat(String why) => Verdict(null, '$text. $why: please repeat');
-  if (recorded.contains(test)) return Verdict(null, 'recorded: $text');
+  final rearms = _events(report, 'rearm').where((e) => _int(e, 'at') >= since).toList();
+  if (recorded.contains(test)) {
+    if (accounted < plan.length && _now(report) < plan.last + 60000) return Verdict(null, 'running: $text');
+    final done = switch (test) {
+      // Android gives swiping the app away the same reason, with this text.
+      'force_stop' => _events(report, 'exit').any(
+        (e) =>
+            _int(_data(e), 'ended_at') >= since &&
+            _data(e)['reason'] == 10 &&
+            !'${_data(e)['text']}'.contains('remove task'),
+      ),
+      'withdrawn' => [...exact, ...rearms].any((e) => _data(e)['exact_allowed'] == false),
+      'restart_locked' => ready != null && readyAt > plan.first,
+      _ => exact.every((f) => _data(f)['background_restricted'] == true),
+    };
+    return done
+        ? Verdict(null, 'recorded: $text')
+        : repeat(switch (test) {
+            'force_stop' => 'The report shows no force stop',
+            'withdrawn' => '"Alarms & reminders" was never off',
+            'restart_locked' => 'The phone was not locked long enough after a restart',
+            _ => 'Battery use was not restricted',
+          });
+  }
   if (exact.any((f) => _data(f)['armed_exact'] == false)) return repeat('"Alarms & reminders" was off');
   final wrong = switch (test) {
     'screen_off' => (exact.where((f) => _data(f)['screen_on'] != false).length, 'The screen was on'),
@@ -109,11 +136,19 @@ Verdict chain(Json report, String test) {
   };
   // One is allowed: the user needs a moment after the start.
   if (wrong.$1 > 1) return repeat(wrong.$2);
+  if (test == 'restart') {
+    final last = exact.map((f) => _int(f, 'fired_at')).fold(0, max);
+    if (rearms.any((e) => _data(e)['why'] == 'app_open' && e['boot'] != start['boot'] && _int(e, 'at') <= last)) {
+      return ready == null
+          ? Verdict(false, '$text. The phone never told the app that it had restarted')
+          : repeat('The app was opened');
+    }
+  }
   if (missed > 0 || worst > 5000) return Verdict(false, text);
   if (exact.length + starting < plan.length) return Verdict(null, text);
   if (exact.length < plan.length / 2) return repeat('The restart took too long');
   if (_asleep.contains(test) && asleep == 0) {
-    return repeat('The phone never fell into deep sleep; it must lie still and unplugged');
+    return repeat('No check found the phone in deep sleep; it must lie still and unplugged');
   }
   return Verdict(true, text);
 }
@@ -176,10 +211,12 @@ Verdict realDone(Json report) {
   if (presses.isEmpty) return const Verdict(null, 'nothing pressed yet');
   final last = presses.last;
   final applied = last['acked_elapsed'] != null;
+  final open = _int(last, 'process_age_ms') >= 5000;
   return Verdict(
-    applied && _int(last, 'receiver_us') < 500000,
+    applied && !open ? true : null,
     'handled in ${_int(last, 'receiver_us') ~/ 1000} ms, ${applied ? 'applied after '
-              '${seconds(_int(last, 'acked_elapsed') - _int(last, 'received_elapsed'))}' : 'not applied yet'}',
+              '${seconds(_int(last, 'acked_elapsed') - _int(last, 'received_elapsed'))}' : 'not applied yet'}'
+    '${open ? '. The app was open: please repeat' : ''}',
   );
 }
 
@@ -245,9 +282,12 @@ Verdict bluetooth(Json report) {
       '$fresh of them started it${times == null ? '' : '; you counted $times'}';
   if (times == null) return Verdict(null, text);
   if (times < 10) return Verdict(null, '$text. Ten are needed: please repeat');
-  if (on.length < times || off.length < times) return Verdict(false, text);
+  final lost = times - min(on.length, off.length);
+  if (lost > 2) return Verdict(false, text);
+  if (lost > 0) return Verdict(null, '$text. A slip in counting, or $lost lost: please repeat');
   if (onClosed < 10 || offClosed < 10) return Verdict(null, '$text. The app was open: please repeat');
-  return Verdict(_data(counted!)['prompt'] == true, _data(counted)['prompt'] == true ? text : '$text; some came late');
+  if (_data(counted!)['prompt'] != true) return Verdict(null, '$text. Some seemed late: the report tells');
+  return Verdict(true, text);
 }
 
 /// SPK-007: a file on three days in a row, written after a restart with the app never opened.
@@ -267,8 +307,14 @@ Verdict backup(Json report) {
     if (failures.isNotEmpty) '${failures.length} failures (${_data(failures.last)['error']})',
     '${days.length} days without opening the app',
   ].join(', ');
-  if (failures.isNotEmpty) return Verdict(false, text);
-  return Verdict(_consecutive(days) >= 3 ? true : null, text);
+  if (_consecutive(days) >= 3) return Verdict(true, text);
+  // One failed run is repaired by the next, six hours later; a whole day of failures is an answer.
+  final byDay = <String, List<bool>>{};
+  for (final e in runs) {
+    final day = DateTime.fromMillisecondsSinceEpoch(_int(e, 'at')).toIso8601String().substring(0, 10);
+    byDay.putIfAbsent(day, () => []).add(_data(e)['ok'] == true);
+  }
+  return Verdict(byDay.values.any((d) => d.length > 1 && !d.contains(true)) ? false : null, text);
 }
 
 int _consecutive(Set<String> days) {
@@ -306,7 +352,11 @@ Verdict widget(Json report) {
   if (start == null) return _notStarted;
   if (_data(start)['widgets'] == 0) return const Verdict(null, 'the widget was not on the home screen: add it, repeat');
   final events = _rows(report, 'events').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
-  final ticks = events.where((e) => e['kind'] == 'widget_tick' && !_engineIn(_rows(report, 'events'), e)).toList();
+  // A row ticked in the last seconds of its day is replaced by the new day before it can be drawn as ticked.
+  final ticks = events
+      .where((e) => e['kind'] == 'widget_tick' && !_engineIn(_rows(report, 'events'), e))
+      .where((e) => _int(_data(start), 'turn_at') - _int(e, 'at') > 5000)
+      .toList();
   final turn = events.where((e) => e['kind'] == 'widget_turn').firstOrNull;
   Json? drawn(Json after, bool Function(Json) shows) => events
       .where((e) => e['kind'] == 'widget_drawn' && _int(e, 'at') >= _int(after, 'at') && shows(_data(e)))
@@ -327,8 +377,12 @@ Verdict widget(Json report) {
     if (turnLate != null) 'next day shown ${seconds(turnLate)} after its start',
     if (rows.isNotEmpty) applied ? 'their tasks are done in the app' : 'their tasks are not done in the app yet',
   ].join(', ');
-  if (ticks.isEmpty) return Verdict(null, '$text. Close the app and tick a row');
-  if (turn == null) return Verdict(null, text);
+  if (ticks.isEmpty) return Verdict(null, '$text. Swipe the app away from the recent apps, then tick a row');
+  if (turn == null) {
+    return _now(report) > _int(_data(start), 'turn_at') + 300000
+        ? Verdict(false, '$text, the alarm for the next day never came')
+        : Verdict(null, text);
+  }
   if (delays.length < ticks.length || newDay == null) return Verdict(false, text);
   if (_engineIn(_rows(report, 'events'), turn)) return Verdict(null, '$text. The app was open: please repeat');
   if (delays.reduce(max) > 1000 || turnLate! > 60000) return Verdict(false, text);

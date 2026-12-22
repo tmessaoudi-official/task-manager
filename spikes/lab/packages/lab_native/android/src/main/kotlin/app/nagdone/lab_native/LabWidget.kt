@@ -68,18 +68,22 @@ class LabWidget : GlanceAppWidget() {
                         Text("Nothing here", style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant))
                     }
                     rows.forEach { row ->
-                        CheckBox(
-                            checked = row.done,
-                            // A ticked row cannot be unticked from the widget (AND-009).
-                            onCheckedChange =
-                                if (row.done) null else actionRunCallback<TickAction>(actionParametersOf(ROW to row.id)),
-                            modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
-                            text = row.title,
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurface,
-                                textDecoration = if (row.done) TextDecoration.LineThrough else TextDecoration.None,
-                            ),
-                        )
+                        if (row.done) {
+                            // No checkbox: Android flips one at a second tap, and a ticked row cannot be unticked (AND-009).
+                            Text(
+                                "✓  ${row.title}",
+                                GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+                                TextStyle(color = GlanceTheme.colors.onSurface, textDecoration = TextDecoration.LineThrough),
+                            )
+                        } else {
+                            CheckBox(
+                                checked = false,
+                                onCheckedChange = actionRunCallback<TickAction>(actionParametersOf(ROW to row.id)),
+                                modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+                                text = row.title,
+                                style = TextStyle(color = GlanceTheme.colors.onSurface),
+                            )
+                        }
                     }
                 }
             }

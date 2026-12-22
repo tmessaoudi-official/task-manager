@@ -17,6 +17,7 @@ import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import java.io.File
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -205,7 +206,8 @@ class LabHost(private val context: Context) :
     }
 
     override fun holdsBytes(uri: String, bytes: ByteArray): Boolean =
-        context.contentResolver.openInputStream(Uri.parse(uri))!!.use { it.readBytes() }.contentEquals(bytes)
+        Uri.parse(uri).let { if (it.scheme == null) Uri.fromFile(File(uri)) else it }
+            .let { checkNotNull(context.contentResolver.openInputStream(it)) }.use { it.readBytes() }.contentEquals(bytes)
 
     override fun logEvent(kind: String, dataJson: String) = store.event(kind, JSONObject(dataJson)).let { }
 

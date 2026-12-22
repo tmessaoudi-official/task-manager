@@ -96,9 +96,10 @@ fun armRun(context: Context, runId: String) {
     probes(store, runId).forEachIndexed { slot, before ->
         val probeAt = at - before * 1000
         if (probeAt > System.currentTimeMillis()) {
-            manager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP, probeAt, alarmIntent(context, PROBE, run.id, run.nextStep, probeAt, slot = slot),
-            )
+            // Exact, because an inexact one may be held until Doze is over; unlike an alarm clock it does not end Doze.
+            val probe = alarmIntent(context, PROBE, run.id, run.nextStep, probeAt, slot = slot)
+            if (exact) manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, probeAt, probe)
+            else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, probeAt, probe)
         }
     }
     store.setArmed(run.id, exact)
@@ -187,6 +188,19 @@ fun note(context: Context, tag: String, title: String, text: String, silent: Boo
         .setContentText(text)
     done?.let { builder.addAction(Notification.Action.Builder(null, "Done", it).build()) }
     notifications(context).notify(tag, 1, builder.build())
+}
+
+/** Tells the user when the days alone are over, so that nobody opens the app to look (SPK-001, SPK-007). */
+fun noteAlone(context: Context, openedSinceBoot: Boolean) {
+    val store = LabStore.get(context)
+    val started = store.backupStartedAt() ?: return
+    val enough = store.backupDays() >= 3
+    val firing = store.run("three_days")?.nextFireAt != null
+    if (enough && !firing) {
+        note(context, "backup", "Lab: the three days are done", "You can open the app now.", true, null)
+    } else if (!enough && openedSinceBoot && System.currentTimeMillis() - started > 3_600_000) {
+        note(context, "backup", "Lab: restart the phone now", "The three days have not begun yet.", true, null)
+    }
 }
 
 fun unnote(context: Context, tag: String) = notifications(context).cancel(tag, 1)

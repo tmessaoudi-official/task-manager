@@ -61,10 +61,11 @@ const _everyMinute = [60, 120, 180, 240, 300, 360, 420];
 /// Ten minutes for the restart, then one fire a minute.
 const _afterRestart = [600, 660, 720, 780, 840, 900, 960];
 
-/// Three times the first steps of a nag chain (NAG-003), three hours apart: a phone needs over an hour without a near
-/// alarm before it sleeps deeply. The check 25 minutes before each group shows whether it did.
+/// The first steps of a nag chain (NAG-003) after three hours, and again after six: a phone needs about an hour without a
+/// near alarm before it sleeps deeply, and leaves that sleep up to an hour before an alarm clock is due. The checks in
+/// the hour before that show whether it slept.
 const _night = [10800, 11100, 11700, 21600, 21900, 22500, 23400];
-const _beforeEachGroup = [1500];
+const _beforeEachGroup = [5700, 4800, 3900, 1500];
 
 const chainTests = [
   ChainTest('screen_off', 'Screen off', 'Start, then turn the screen off for 8 minutes.', _everyMinute),
@@ -104,8 +105,9 @@ const chainTests = [
   ChainTest(
     'restricted',
     'Restricted battery use',
-    'First set battery use of this app to "Restricted" in the phone\'s settings. Then start, close the app and wait 8 '
-        'minutes. Afterwards set battery use back to "Optimised".',
+    'First set battery use of this app to "Restricted" in the phone\'s settings; on newer phones, switch off "Allow '
+        'background usage". Then start, swipe the app away from the recent apps and wait 8 minutes. Afterwards set '
+        'battery use back as it was.',
     _everyMinute,
   ),
   ChainTest(
@@ -295,14 +297,28 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
         ? 'Switch on notifications first, under Prepare.'
         : now['exact_allowed'] != true
         ? 'Switch on "Alarms & reminders" first, under Prepare.'
-        : id == 'restricted' && now['background_restricted'] != true
-        ? 'First set battery use of this app to "Restricted" in the phone\'s settings.'
+        : id == 'bluetooth' && now['bluetooth_allowed'] != true
+        ? 'Allow "Nearby devices" first, under Prepare.'
         : id != 'restricted' && now['background_restricted'] == true
-        ? 'Battery use of this app is still "Restricted". Set it back to "Optimised" first.'
+        ? 'Battery use of this app is still restricted. Set it back as it was first.'
         : null;
     if (wrong != null) return setState(() => _message = wrong);
+    if (id == 'restricted' &&
+        now['background_restricted'] != true &&
+        !await _ask(
+          'Battery use is not restricted',
+          'The phone does not report it for this app. Set it in the phone\'s settings first, or start anyway if you did.',
+          'Start anyway',
+        )) {
+      return;
+    }
+    if (id == 'backup' &&
+        hasStarted(_report!, 'backup_started') &&
+        !await _ask('The backup test has already begun', 'Starting again counts its days from zero.', 'Start again')) {
+      return;
+    }
     final running = (now['running']! as List).cast<String>();
-    if (running.isNotEmpty) {
+    if (running.isNotEmpty && id != 'backup') {
       final names = running
           .map((r) => chainTests.where((t) => t.id == r).firstOrNull?.title ?? 'App closed')
           .join(', ');
@@ -317,6 +333,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   Future<bool> _ask(String title, String text, String yes, [String no = 'Cancel']) async =>
       await showDialog<bool>(
         context: context,
+        barrierDismissible: false,
         builder: (context) => AlertDialog(
           title: Text(title),
           content: Text(text),
@@ -338,9 +355,16 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     final times = TextEditingController();
     final counted = await showDialog<int>(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: const Text('How many times did you switch the device on and off again?'),
-        content: TextField(controller: times, autofocus: true, keyboardType: TextInputType.number),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('The lab saw: ${bluetooth(_report!).text}.'),
+            TextField(controller: times, autofocus: true, keyboardType: TextInputType.number),
+          ],
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, int.tryParse(times.text.trim())),
@@ -351,8 +375,9 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     );
     if (counted == null) return 'Please enter a number. The test is still running.';
     final prompt = await _ask(
-      'Did the notifications come at once?',
-      'Within about two seconds, as far as you saw.',
+      'Did the notifications come in time?',
+      'Compare with the phone itself: did each one appear within about two seconds of the phone showing the device as '
+          'connected or disconnected? How long the device took does not matter.',
       'Yes',
       'No',
     );
@@ -388,7 +413,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
       for (var i = 1; i <= 5; i++) WidgetRow(id: 'w-today-$i', day: 0, position: i, title: 'Today, row $i'),
       for (var i = 1; i <= 5; i++) WidgetRow(id: 'w-next-$i', day: 1, position: i, title: 'Next day, row $i'),
     ], 180);
-    return 'The widget changes to "Next day" in 3 to 4 minutes. Close the app now.';
+    return 'The widget changes to "Next day" in 3 to 4 minutes. Swipe the app away from the recent apps now.';
   }
 
   /// SPK-004: the save dialog must write exactly the bytes it was given.
@@ -396,8 +421,15 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     final bytes = Uint8List.fromList(utf8.encode(await api.report()));
     final uri = await FilePicker.saveFile(fileName: _reportName(), bytes: bytes, mimeType: 'application/json');
     if (uri == null) return 'Not saved.';
-    final same = await api.holdsBytes('$uri', bytes);
-    await api.logEvent('report_saved', jsonEncode({'bytes': bytes.length, 'scheme': uri.scheme, 'same': same}));
+    Object? error;
+    final same = await api.holdsBytes('$uri', bytes).catchError((Object e) {
+      error = e.runtimeType;
+      return false;
+    });
+    await api.logEvent(
+      'report_saved',
+      jsonEncode({'bytes': bytes.length, 'scheme': uri.scheme, 'same': same, 'error': error?.toString()}),
+    );
     return null;
   }
 
@@ -548,7 +580,9 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     widget_(report),
                     'Start',
                     () => _begin('widget', 'Widget', _fillWidget),
-                    hint: 'Start, close the app, tick two rows on the widget, then wait until it shows the next day.',
+                    hint:
+                        'Start, swipe the app away from the recent apps, tick two rows on the widget, then wait until it '
+                        'shows the next day.',
                   ),
                   _Step(
                     'What you saw',
@@ -576,7 +610,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     backup(report),
                     'Start',
                     condition['folder_chosen'] == true
-                        ? () => _run('Backup', (_) async {
+                        ? () => _begin('backup', 'Backup', (_) async {
                             await api.startBackup();
                             return 'Started. Now restart the phone and leave the app closed for three days.';
                           })
