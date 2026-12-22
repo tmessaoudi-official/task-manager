@@ -14,7 +14,7 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 
 | Class | Form | Result | Since |
 |---|---|---|---|
-| Note | `//` at the very start | The item is a note; in it only `#`, `@` and, from M4, `&` are tokens, everything else stays text | M3 |
+| Note | `//` at the very start | The item is a note; in it only `#`, `@` and, from M4, `&` are tokens, everything else stays text | M1 |
 | Project | `#name`, `#"two words"` | Project, created on save if new | M1 |
 | Tag | `@name` | Tag, created on save if new; several allowed | M1 |
 | Priority | `!1`, `!2`, `!3` | Priority 1 to 3 | M1 |

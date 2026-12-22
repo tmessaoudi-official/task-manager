@@ -1,6 +1,6 @@
 # Cold-read findings and how each was settled (step 17d, 2026-12-21)
 
-This is the working table, kept as a record. The spec is what binds; row 1 was replaced by the rule now in REM-003.
+This is the working table, kept as a record. The spec is what binds; row 1 was replaced by the rule now in REM-003, and row 15 by the author's ruling of 2026-12-22: `//` works from M1, with a plain-text note screen.
 
  95 findings confirmed by refuters, 0 refuted, ~25 missed ones added.
 Class C consistency | P platform fact | D chooses behaviour (ASSUMED (review)). Where readers and refuters disagree, the choice and its reason are given.

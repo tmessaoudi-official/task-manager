@@ -8,7 +8,7 @@ This chapter fixes structure, content and behaviour of each screen. Visual styli
 Bottom bar:  Today | Inbox | Browse | Mirror          (+) add button on every tab
 
 Today   → Decide card, fix-it banner, adaptive card, capacity meter, first step, task groups, notes for today
-Inbox   → unsorted tasks and, from M3, notes
+Inbox   → unsorted tasks and notes
 Browse  → Upcoming, Projects → Project, Notes, Tags → Tag, Search,
           Done, Dropped, Archived projects, Trash, Settings
 Mirror  → kept rate, ledger, slip reasons, zombies, estimates, forgotten lists
@@ -42,8 +42,8 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-007** · M2 · both — The level picker presents the four nag levels as a vertical list, each with its name, a one-line description and a small timeline drawing of its fires. A "Preview sound" button plays the level's sounds in order.
 - Accept: the timeline for `nag` shows seven marks at 0, 5, 15, 30, 60, 120 and 240 minutes.
 
-**UIX-008** · M3 · both — The note screen opens in read view when the note has content and in edit view when it is empty. A single button switches views. Commitment suggestions appear in read view as a small "Make it a task" button at the end of the line, with a dismiss control.
-- Accept: a new note opens with the keyboard up; an existing note opens rendered.
+**UIX-008** · M1 · both — The note screen shows the title, the project, the tags and the body, each edited in place; its overflow menu offers Delete. In M1 the body is one plain-text field, with no toolbar and no read view. From M3 the screen opens in read view when the note has content and in edit view when it is empty, and a single button switches views. Commitment suggestions appear in read view as a small "Make it a task" button at the end of the line, with a dismiss control.
+- Accept: a note captured as "// idea #garden" opens from the project screen; text typed in its body, `**bold**` included, is there unchanged after leaving and reopening it. From M3 an empty note opens with the keyboard up and an existing one opens rendered.
 
 ## 8.4 Sheets
 
@@ -55,7 +55,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.5 Browse, search and settings
 
-**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes (from M3), Tags, Search (from M3), Done, Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
+**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes, Tags, Search (from M3), Done, Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
 - Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
 
 **UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Smart behaviour (from M3: one switch per adaptive rule, ADP-006), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.

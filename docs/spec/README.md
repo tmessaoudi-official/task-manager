@@ -25,7 +25,7 @@ This is the implementation spec for Nagdone: a phone app for tasks and notes who
 | 16 | [Adaptive behaviour](16-adaptive.md) | The rules by which the app adjusts to its user, and what each may do by itself |
 | — | `corpus/` | Test data that defines expected behaviour: `quick-add.tsv`, `commitments.tsv`, `nag-plan.tsv`, `adaptive.tsv` |
 
-Suggested reading order for a developer starting M1: 1, 2, 3, then 4 and 5 (tasks only), 8, 9, 12, 13. Chapter 16 is not needed before M2.
+Suggested reading order for a developer starting M1: 1, 2, 3, then 4 and 5 (tasks, and the notes requirements tagged M1), 8, 9, 12, 13. Chapter 16 is not needed before M2.
 
 ## How to read a requirement
 
@@ -110,6 +110,6 @@ The review of 2026-11-29 found eleven gaps between the report and an implementab
 - Decision D4 (first calendar provider) is open until the Phase 2 spec (LTR-010).
 - Ruling R7 (nag chain defaults) is confirmed or adjusted at the end of M2.
 - Every claim graded Unverified is listed with the experiment that settles it: SPK-001 to SPK-008 for Phase 1, LTR-002 to LTR-006 for iPhone.
-- Picks made while writing that were not ruled on by the author are logged as "ASSUMED (review)" in the plan's decisions log: minimum Android version, state and navigation packages, the two-store design, minimum iOS version, the default level of Moment reminders, and the backup file format. The reviews of 2026-12-21 added more, among them: titles hidden in every notification and not only on the lock screen, the `//` note prefix from M3, archived projects that keep their reminders, the fate of sub-tasks, silent `whisper` reminders in M1, and the group of unanswered reminders on Today.
+- Picks made while writing that were not ruled on by the author are logged as "ASSUMED (review)" in the plan's decisions log: minimum Android version, state and navigation packages, the two-store design, minimum iOS version, the default level of Moment reminders, and the backup file format. The choices of the reviews of 2026-12-21 that a user can see were put to the author on 2026-12-22: all were confirmed except one, and plain notes moved from M3 to M1.
 - The thresholds of the adaptive rules (chapter 16) are first values, logged the same way, and are confirmed or changed at the exit of M6.
 - Whether any phone offers a suitable on-phone model at no cost has not been researched (LTR-011).

@@ -11,9 +11,9 @@ Effort figures are rough planning numbers for one developer. [Speculative: deriv
 | Milestone | Outcome | Effort |
 |---|---|---|
 | P0 | The eight riskiest assumptions are tested on the reference phone | 60 h |
-| M1 | Capture and remind: a usable daily app with reliable one-shot reminders | 195 h |
+| M1 | Capture and remind: a usable daily app with reliable one-shot reminders | 200 h |
 | M2 | Nag engine: recurring tasks and reminders that insist until decided | 155 h |
-| M3 | Capture everywhere and notes | 170 h |
+| M3 | Capture everywhere and full notes | 165 h |
 | M4 | Moments and automatic backup | 75 h |
 | M5 | Honest mirror | 120 h |
 | M6 | Adaptive rules: the app adjusts to its user | 80 h |
@@ -58,9 +58,9 @@ Each experiment answers one question with a throwaway prototype and a short writ
 
 ## M1 — Capture and remind
 
-Scope in one sentence: tasks, projects and tags; quick-add in English and French without recurrence; one-shot exact reminders with Done and Snooze from the notification, and the outcome of each run; Today, Inbox, Upcoming, Trash; settings; onboarding with the self-test; manual encrypted export and restore.
+Scope in one sentence: tasks, projects and tags; plain-text notes with their list; quick-add in English and French without recurrence; one-shot exact reminders with Done and Snooze from the notification, and the outcome of each run; Today, Inbox, Upcoming, Trash; settings; onboarding with the self-test; manual encrypted export and restore.
 
-Built in this order: (1) app database, repositories, clock, ids, sort keys, the settings accessor; (2) the reminder domain: step 0, run creation and outcomes (REM-002, REM-003, REM-004, REM-020, NAG-013) and `planChain` in Dart; (3) parser and quick-add; (4) task screens and lists; (5) the plugin package: native store, `syncRuns()`, alarms, notifications, buttons, boot and zone handling, `planChain` in Kotlin; (6) drain, headless job, passes; (7) self-test, fix-it banner, delivery and diagnostic logs; (8) export and restore; (9) onboarding, settings screens, both languages.
+Built in this order: (1) app database, repositories, clock, ids, sort keys, the settings accessor; (2) the reminder domain: step 0, run creation and outcomes (REM-002, REM-003, REM-004, REM-020, NAG-013) and `planChain` in Dart; (3) parser and quick-add; (4) task screens and lists, the note screen and its list; (5) the plugin package: native store, `syncRuns()`, alarms, notifications, buttons, boot and zone handling, `planChain` in Kotlin; (6) drain, headless job, passes; (7) self-test, fix-it banner, delivery and diagnostic logs; (8) export and restore; (9) onboarding, settings screens, both languages.
 
 In M1 every nag level behaves as a single fire (NAG-001): silent for `whisper`, on the `gentle` channel for the others. The snooze button offers 10 minutes only, and an unanswered reminder stays live until it is answered (NAG-013). `planChain` is nevertheless complete and tested in M1 (QLT-004); its two callers cut the plan to step 0 until M2 (REM-005).
 
@@ -72,9 +72,9 @@ Scope: recurrence and its quick-add forms; the four levels and their chains; qui
 
 **Exit of M2:** all M2 requirements done; the soak test passes with `nag`-level chains; 14 days of daily use. Decision R7 is confirmed or adjusted by the author from that use (quiet hours, number of steps, gaps), and any change is made in `tools/nag_plan.py`, `corpus/nag-plan.tsv` and NAG-003 together.
 
-## M3 — Capture everywhere and notes
+## M3 — Capture everywhere and full notes
 
-Scope: widget, Quick Settings tile, share target, app shortcuts; notes with Markdown, links and pins, and their `//` prefix in quick-add; turning a line into a task; commitment detection; search; readable export. From chapter 16: the shared rules (ADP-001 to ADP-007), the duplicate hint, the project and tag hint, the repeat proposal, the linked note in a reminder and the notes for today, each with its switch.
+Scope: widget, Quick Settings tile, share target, app shortcuts; notes gain Markdown, links, pins and reminders; turning a line into a task; commitment detection; search; readable export. From chapter 16: the shared rules (ADP-001 to ADP-007), the duplicate hint, the project and tag hint, the repeat proposal, the linked note in a reminder and the notes for today, each with its switch.
 
 **Exit of M3:** all M3 requirements done; 7 days of daily use including notes; the commitment corpus passes and the author's dismiss rate over that week is recorded as the first real measure of the detector.
 

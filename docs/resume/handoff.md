@@ -1,6 +1,6 @@
 # Handoff
 
-Written 2026-12-21 at the end of plan step 17d; it replaces the handoff of 2026-11-30.
+Written 2026-12-21 and updated 2026-12-22, after the author ruled on the choices of the review.
 
 ## State
 The Nagdone spec (`docs/spec/`: 247 requirements, 16 chapters) is written and reviewed. These checks are green, each run from
@@ -16,8 +16,9 @@ again until a round found nothing blocking. The plan's row 17 names the commits.
 `claude/lucid-thompson-p19frw`; the developer lands it on the PC.
 
 ## Next
-1. The developer reviews the `ASSUMED (review)` entries of 2026-11-29 and 2026-12-21 in the plan's Decisions Log. Those marked
-   PRODUCT change what a user sees; most sit in a commit of their own, so a rejected one can be reverted alone.
+1. The choices of 2026-12-21 that a user can see are ruled (2026-12-22): eleven confirmed, one changed (plain notes in M1). Still
+   `ASSUMED (review)` in the plan: the technical picks and the adaptive thresholds of 2026-11-29, the engine rules and the backup
+   format of 2026-12-21.
 2. Then, and only on the developer's word: the Phase 0 experiments SPK-001 to SPK-008 (`docs/spec/13-milestones.md`).
 
 ## Context

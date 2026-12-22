@@ -411,7 +411,7 @@ def check_corpus():
     if len(ids) != len(set(ids)):
         fail("docs/spec/corpus/quick-add.tsv", "duplicate row id")
     # A row cannot expect what a later milestone ships (the token table of CAP-003).
-    ships = (("kind", lambda v: v == "note", "a note", "M3"), ("rrule", lambda v: v != "-", "a recurrence", "M2"),
+    ships = (("rrule", lambda v: v != "-", "a recurrence", "M2"),
              ("moment", lambda v: v != "-", "a Moment", "M4"))
     for number, row in enumerate(rows, 2):
         cell = dict(zip(header, row))

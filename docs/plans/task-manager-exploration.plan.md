@@ -50,6 +50,8 @@
 - [2026-12-21 23:41] AGREED (ratified ASSUMED, 2026-12-22 00:23): PRODUCT, user-visible: 'tonight at midnight' and 'tonight 1am' mean the night that follows, so the date is the next day — because the literal date is already past. Alternatives: keep the literal date and show 'This time has passed'.
 - [2026-12-21 23:50] AGREED (ratified ASSUMED, 2026-12-22 00:23): PRODUCT, user-visible (M2): the safety notification of a recurring task, shown only when no background work ran since the last Done, has a single button, More — because a Done on it could complete the wrong day when a task has two reminders. Alternatives: a Done without a run id that also stops the task's other safety fires.
 - [2026-12-22 00:23] AGREED: M1 gets plain notes: a simple text editor for notes, so the // prefix of quick-add works from M1. About 5 h more in M1 (Speculative). Markdown, links, pins, commitment detection and note search stay in M3.
+- [2026-12-22 00:24] ASSUMED (review): ENGINE correction to the entry of 2026-12-21 23:31: a run that ended as kept before its own reminder time also goes live again when its task is open again (1da4172), not only a cancelled one — because a task completed early and reopened lost its reminder (executed on schema.sql). Alternatives: the special clause in TSK-002, which revived runs of removed reminders.
+- [2026-12-22 00:24] ASSUMED (review): PRODUCT details of plain notes in M1: autosave, a list by last edit, notes shown on project and tag screens and in the Inbox, no swipe on a note row, an empty title keeps the last one; 5 h moved from M3 to M1 with the total unchanged (Speculative) — because the ruling of 2026-12-22 asks for a usable editor and these rules already existed for M3. Alternatives: a note screen without a list.
 
 ## Formal Plan
 1. Repo setup: git init + local identity/signing (done), README + .gitignore, gh repo create --public, signed initial commit, push.
@@ -90,7 +92,7 @@ Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/s
 
 State on 2026-12-21: all steps are complete (17 did what step 10 had deferred). The reviewed spec is on the branch `claude/lucid-thompson-p19frw`; `origin/master` still holds the version from before the review. Read `docs/resume/README.md` too.
 
-Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 117 quick-add rows; per milestone P0=9 M1=111 M2=30 M3=32 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2. `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (aad2c7e). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
+Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 117 quick-add rows; per milestone P0=9 M1=115 M2=30 M3=28 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2 (after plain notes moved to M1 on 2026-12-22). `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (aad2c7e). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
 
 What step 17 did:
 
@@ -104,9 +106,9 @@ To tell the user plainly at the close (never delivered, the session died first):
 
 - Earned quiet is narrow: only recurring tasks set to `nag` or `alarm`.
 - Grouped alerts already existed (NAG-006, AND-008); ADP-015 only specifies the summary content.
-- The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 195 + 155 + 170 + 75 + 120 + 80). Speculative.
-- `ASSUMED (review)` entries above await a ruling: two of 2026-11-29 16:03, the thresholds of 21:09, and those of 2026-12-21. The ones marked PRODUCT change what a user sees.
-- The hour figures were not re-estimated after 17d. The reviews added work to M1 (diagnostic log, single-pass lock, stricter restore), so 195 h is more likely low than high. Speculative.
+- The adaptive rules add about 125 h; Phase 1 is now about 855 h (60 + 200 + 155 + 165 + 75 + 120 + 80; 5 h moved from M3 to M1 with the plain notes). Speculative.
+- `ASSUMED (review)` entries above await a ruling: two of 2026-11-29 16:03, the thresholds of 21:09, and the engine and backup format entries of 2026-12-21. The user ruled on all PRODUCT entries on 2026-12-22.
+- The hour figures were not re-estimated after 17d. The reviews added work to M1 (diagnostic log, single-pass lock, stricter restore), so its 200 h is more likely low than high. Speculative.
 
 Stance to keep (user rulings 2026-11-29): a mobile app with "maximum imagination and innovation"; in every brainstorm set one unconventional option beside the conventional one; intelligence is rule-based and on the phone, never a paid or hosted model; the app may order and group alone, anything that changes a time, a level or a task needs one tap, and every smart choice shows a "Why?" line with its numbers. Work as the specialist of each domain (Android alarms and background limits, iOS notifications, SQLite, Flutter), with every unverified fact tied to a Phase 0 experiment (SPK-001 to SPK-008).
 
@@ -137,7 +139,7 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 ### Blocked
 ### Needs input
 - D1–D3, D5–D7, D9–D14 decided (see Decisions Log); D8 withdrawn and replaced by the AI rule of 2026-11-29 (no paid AI). D4 (first calendar provider) stays open for the Phase 2 spec.
-- User: review the ASSUMED (review) entries of 2026-11-29 (adaptive rule thresholds included) and of 2026-12-21. Where the PRODUCT picks are: titles 4792182, notes cccc216, projects c4a467f, sub-tasks 360c7d5, quick-add a993581, whisper ff7b088; the group on Today, the deleted one-off reminders of a repeating task, the repeat after a restore and "tonight at midnight" 1da4172; the More-only notification 2c675cb.
+- User: review the remaining ASSUMED (review) entries: minimum versions, packages and the two-store design (2026-11-29 16:03), adaptive thresholds (2026-11-29 21:09, due at the exit of M6), engine rules and backup format (2026-12-21).
 - User: move the three scripts of `docs/resume/` to `tools/` and delete the rest of that folder, or keep it.
 - User: register nagdone.app + GitHub org; formal EUIPO/INPI trademark check.
 - User, before iPhone work starts (Phase 2): a Mac or rented macOS build time, a test iPhone, Apple Developer Program membership.
