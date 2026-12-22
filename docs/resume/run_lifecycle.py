@@ -1,4 +1,4 @@
-"""Model of the proposed REM-003 on the real schema: every path that ends an unfired run must name what brings it back."""
+"""REM-003 and UIX-010 on the real schema: every path that ends an unfired run must name what brings it back."""
 import itertools, pathlib, sqlite3, sys
 from datetime import datetime as D, timedelta as T
 SCHEMA=(pathlib.Path(__file__).resolve().parents[1]/'spec'/'schema.sql').read_text(encoding='utf-8')
@@ -113,8 +113,37 @@ def undo_after_fire():
     a=App(); a.rem(); a.run_pass(); r1=a.db.execute("SELECT id FROM reminder_runs").fetchone()[0]; a.now='2026-12-02T15:20'; a.posted={r1}; a.end_all('cancelled'); a.item(due_date='2026-12-03'); a.run_pass()
     a.item(due_date='2026-12-02'); a.db.execute("UPDATE reminder_runs SET outcome='cancelled',ended_at=2 WHERE outcome='live'"); a.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL WHERE id=?",(r1,)); a.run_pass()
     return one(a,'2026-12-02T15:00'),a.rows()
+def undo(a,before,item,rule):
+    """Undo of an action on the item: put back the item and the runs it ended, then stop what went live since (UIX-010)."""
+    a.item(**item)
+    now={r[0] for r in a.db.execute("SELECT id FROM reminder_runs WHERE outcome='live'")}
+    if rule=='new': stop=now-before
+    elif rule=='all': stop=now                          # reading b): every run of the item
+    else: stop=set()                                    # reading a): only runs of a reminder the action wrote
+    for r in stop: a.end(r,'cancelled')
+    for r in before-now: a.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL WHERE id=?",(r,))
+    a.run_pass()
+def live_ids(a): return {r[0] for r in a.db.execute("SELECT id FROM reminder_runs WHERE outcome='live'")}
+def undo_without_run(rule):       # captured after its due time: a reminder and no run; moved to tomorrow; undone
+    def f():
+        a=App(); a.now='2026-12-02T20:30'; a.rem(); a.run_pass(); b=live_ids(a); a.item(due_date='2026-12-03'); a.run_pass(); undo(a,b,dict(due_date='2026-12-02'),rule)
+        return live_ids(a)==set(),a.rows()
+    return f
+def undo_leaves_other_run(rule):  # an absolute reminder has fired and waits; the due moves and moves back
+    def f():
+        a=App(); a.item(due_date='2026-12-04'); a.rem(); a.rem('absolute','2026-12-02','15:00'); a.run_pass(); a.now='2026-12-02T15:20'
+        a.posted={r[0] for r in a.db.execute("SELECT id FROM reminder_runs WHERE occurrence_key='2026-12-02T15:00'")}; b=live_ids(a)
+        a.item(due_date='2026-12-05'); a.run_pass(); undo(a,b,dict(due_date='2026-12-04'),rule)
+        return sorted(r[0] for r in a.rows() if r[1]=='live')==['2026-12-02T15:00','2026-12-04T15:00'],a.rows()
+    return f
+def setting_later_today():
+    a=App(); a.item(due_kind='date',due_time=None); a.rem(); a.run_pass(); a.now='2026-12-02T09:05'; a.posted=live_ids(a); a.end_all('kept'); a.item(status='done',completed_at=1); a.now='2026-12-02T09:20'; a.reopen(); a.now='2026-12-02T09:30'; a.allday='10:00'; a.setting_at=a.now; a.run_pass()
+    return one(a,'2026-12-02T10:00'),a.rows()
+for n,f in [('undo when the task had no run',undo_without_run('new')),('undo leaves an untouched waiting run',undo_leaves_other_run('new')),('setting moved later today, task reopened',setting_later_today)]: t(n,f)
+for n,f in [('undo when the task had no run',undo_without_run('written')),('undo leaves an untouched waiting run',undo_leaves_other_run('all'))]:
+    good,rows=f(); res.append(not good); print('OLD WORDING','fails as reported' if not good else 'UNEXPECTEDLY PASSES',n,rows)
 for n,f in [('counted from completion, same key',after_completion_same_key(False)),('reopened after its reminder was removed',reopen_without_reminder(False)),('setting moved past fired reminders',setting_makes_past_run(False)),('run never made is caught up',never_made),('undo of a reschedule after the fire',undo_after_fire)]: t(n,f)
 for n,f in [('counted from completion, same key',after_completion_same_key(True)),('reopened after its reminder was removed',reopen_without_reminder(True)),('setting moved past fired reminders',setting_makes_past_run(True))]:
-    good,rows=f(); print('OLD RULE', 'fails as reported' if not good else 'UNEXPECTEDLY PASSES', n, rows)
+    good,rows=f(); res.append(not good); print('OLD RULE', 'fails as reported' if not good else 'UNEXPECTEDLY PASSES', n, rows)
 ok,rows=recurring(True)(); print('CONTROL reviving any outcome wrongly rings:', not ok, rows)
 sys.exit(not all(res) or ok)
