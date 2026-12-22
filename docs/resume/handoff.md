@@ -1,30 +1,37 @@
 # Handoff
 
-Written 2026-12-21 and updated 2026-12-22, after the author ruled on the choices of the review.
+Updated 2026-12-22, in Phase 0.
 
 ## State
-The Nagdone spec (`docs/spec/`: 247 requirements, 16 chapters) is written and reviewed. These checks are green, each run from
-the repository root:
+The spec (`docs/spec/`, 248 requirements) is written and reviewed. Phase 0 is running; its plan with the status of each step is
+[`phase0-experiments.plan.md`](../plans/phase0-experiments.plan.md).
 
-- `python3 tools/check-spec.py`: PASS, 0 findings;
-- `python3 docs/resume/sabotage.py .`: 29 of 29 caught;
-- `python3 docs/resume/reminder_model.py spec`: 0 violations of 60,000, and its three controls go red;
-- `python3 docs/resume/run_lifecycle.py`: 18 traces pass, six controls fail as they should, exit 0.
+- **Answered**: SPK-004 (toolchain), SPK-005 (recurrence, written directly, corpus of 142 rows) and SPK-006 (sync can adopt the
+  database). Reports are in [`docs/spikes/`](../spikes); what they change is already in the chapters.
+- **Waiting for a real phone**: SPK-001, 002, 003, 007 and 008. The app `spikes/lab` measures them and
+  [`phone-guide.md`](../spikes/phone-guide.md) says how. Emulators only show that the lab works. They answer none of the five.
+- **Skeleton**: `app/`, `packages/nagdone_native/`, `tools/check-code.py`, workflow `ci.yml`. No feature code before the phone
+  results are read.
 
-The cold read of the M1 chapters (step 17c) confirmed 95 findings; all were settled in step 17d, then the changed text was read
-again until a round found nothing blocking. The plan's row 17 names the commits. The work is on the branch
-`claude/lucid-thompson-p19frw`; the developer lands it on the PC.
+Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 docs/resume/sabotage.py .`;
+`python3 docs/resume/reminder_model.py spec`; `python3 docs/resume/run_lifecycle.py`; `python3 tools/check-code.py` and
+`python3 tools/test_check_code.py` (after `flutter pub get` in `app/`).
 
 ## Next
-1. The choices of 2026-12-21 that a user can see are ruled (2026-12-22): eleven confirmed, one changed (plain notes in M1). Still
-   `ASSUMED (review)` in the plan: the technical picks and the adaptive thresholds of 2026-11-29, the engine rules and the backup
-   format of 2026-12-21.
-2. Then, and only on the developer's word: the Phase 0 experiments SPK-001 to SPK-008 (`docs/spec/13-milestones.md`).
+1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
+   Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.
+2. Write SPK-001, 002, 003, 007 and 008 from it, apply a fallback where an acceptance fails, then close Phase 0 and start M1.
+3. The user confirms or changes the picks marked `ASSUMED (review)`: four of 2026-12-22 under "Needs input" of the Phase 0 plan;
+   in the exploration plan the technical picks and thresholds of 2026-11-29, the engine rules and the backup format of
+   2026-12-21 (the backup format before M1).
 
 ## Context
+- Toolchain: `bash spikes/toolchain.sh`, then `. var/toolchain/env.sh`. In a cloud session Maven Central answers 429; the script
+  uses Google's mirror on that machine only.
+- A push that touches `spikes/lab/**`, `spikes/toolchain.sh`, `lab.yml` or the schema files starts six emulator jobs (about 30
+  minutes) and cancels a run in progress.
 - Stance: maximum imagination and innovation, one unconventional option in every brainstorm; no paid or hosted AI in any phase
   (ruling 2026-11-29; the checker fails on such wording).
-- Any change to a reminder rule (REM, REC, TSK-002, UIX-010) goes with a run of both models. Careful readers missed two ways to
-  ring after Done that the random model found.
+- Any change to a reminder rule (REM, REC, TSK-002, UIX-010) goes with a run of both models.
 - Agents need the expertise files (`docs/resume/expertise/`) quoted in their prompt, or the expertise gate blocks the launch.
 - Commits carry no Co-Authored-By. A cloud session works on its `claude/...` branch, never `master`.

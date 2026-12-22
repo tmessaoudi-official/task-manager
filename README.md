@@ -2,13 +2,15 @@
 
 A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, notes that turn into tasks, and rules that adapt to how you actually work. No AI service is involved and none is planned. iPhone, sync and a desktop app follow in Phase 2.
 
-**Status: specification written (2026-11-29) and reviewed (2026-12-21). No app code yet.**
+**Status: specification written (2026-11-29) and reviewed (2026-12-21). Phase 0 is running: the open technical questions are answered by experiments before features are built. The app itself is an empty skeleton so far.**
 
 ## Documents
 
 | Document | What it is |
 |---|---|
 | [`docs/spec/`](docs/spec/README.md) | The implementation spec: Phase 0 and Phase 1 in full, later phases at interface level. Checked by `python3 tools/check-spec.py`. Where it and the research report disagree, the spec wins. |
+| [`docs/spikes/`](docs/spikes) | Results of the Phase 0 experiments, and the guide for the tests on a phone. The prototypes are in [`spikes/`](spikes). |
+| [`app/`](app), [`packages/nagdone_native/`](packages/nagdone_native) | The app and its Kotlin plugin. `python3 tools/check-code.py` checks the rules the Dart analyser cannot see. |
 | [`docs/research/exploration.md`](docs/research/exploration.md) | Full exploration report (vision, competitors, feasibility, framework decision, architecture, stack, effort, roadmap, risks, costs, open decisions, 352 sources). Every load-bearing claim carries an evidence grade. |
 | [`docs/research/exploration.html`](docs/research/exploration.html) | The same report as a designed page. |
 | [`docs/research/raw/`](docs/research/raw/) | The six research dives and their adversarial verification reports. |

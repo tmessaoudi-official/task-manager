@@ -120,7 +120,8 @@ const chainTests = [
   ChainTest(
     'three_days',
     'Three days alone',
-    'Start together with the backup test. 18 silent fires, one every 4 hours. Do not open the app.',
+    'Start together with the backup test. 20 silent fires, one every 4 hours. Do not open the app, and keep '
+        'the phone switched on and charged.',
     [
       14400,
       28800,
@@ -140,6 +141,8 @@ const chainTests = [
       230400,
       244800,
       259200,
+      273600,
+      288000,
     ],
     probes: _beforeEachGroup,
   ),
@@ -330,20 +333,25 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     await _run(title, work);
   }
 
-  Future<bool> _ask(String title, String text, String yes, [String no = 'Cancel']) async =>
-      await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(text),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
-          ],
-        ),
-      ) ??
-      false;
+  Future<bool> _ask(String title, String text, String yes) async =>
+      await _question(title, text, [('Cancel', false), (yes, true)]) ?? false;
+
+  /// Yes, no, or null for "not sure".
+  Future<bool?> _askWhatYouSaw(String title, String text) =>
+      _question(title, text, const [('Not sure', null), ('No', false), ('Yes', true)]);
+
+  Future<bool?> _question(String title, String text, List<(String, bool?)> answers) => showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(text),
+      actions: [
+        for (final (label, value) in answers)
+          TextButton(onPressed: () => Navigator.pop(context, value), child: Text(label)),
+      ],
+    ),
+  );
 
   Future<String?> _postDone(AppDb db) async {
     await db.addTask('item-by_hand', 'Press Done by hand');
@@ -374,12 +382,10 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
       ),
     );
     if (counted == null) return 'Please enter a number. The test is still running.';
-    final prompt = await _ask(
+    final prompt = await _askWhatYouSaw(
       'Did the notifications come in time?',
       'Compare with the phone itself: did each one appear within about two seconds of the phone showing the device as '
           'connected or disconnected? How long the device took does not matter.',
-      'Yes',
-      'No',
     );
     await api.watchBluetooth(false);
     await api.logEvent('bluetooth_counted', jsonEncode({'times': counted, 'prompt': prompt}));
@@ -387,18 +393,14 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   }
 
   Future<String?> _askAboutWidget() async {
-    final tick = await _ask(
+    final tick = await _askWhatYouSaw(
       'When you ticked a row',
       'Did the line through the text appear within about one second?',
-      'Yes',
-      'No',
     );
     if (!mounted) return null;
-    final turn = await _ask(
+    final turn = await _askWhatYouSaw(
       'The next day',
       'Did the widget show "Next day" before you opened the app again?',
-      'Yes',
-      'No',
     );
     await api.logEvent('widget_seen', jsonEncode({'tick': tick, 'turn': turn}));
     return null;
@@ -588,8 +590,8 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     'Start',
                     () => _begin('widget', 'Widget', _fillWidget),
                     hint:
-                        'Start, swipe the app away from the recent apps, tick two rows on the widget, then wait until it '
-                        'shows the next day.',
+                        'Start, swipe the app away from the recent apps, tick two rows on the widget and watch how fast they '
+                        'are struck through. Then wait until it shows the next day.',
                   ),
                   _Step(
                     'What you saw',
@@ -627,8 +629,10 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                 ]),
                 _Section('7. Report', [
                   const Text(
-                    'The report holds the phone\'s model and time zone, and the times at which the lab\'s own alarms, taps '
-                    'and Bluetooth test events happened. No names, no addresses, nothing about other apps.',
+                    'The report holds the phone\'s model, Android version and time zone; the times at which the lab was '
+                    'started and ended and at which its alarms and taps happened, each with the state of the phone: '
+                    'screen, lock, charging, sleep, power saving; and, during the Bluetooth test, when a device '
+                    'connected, by number. No names, no addresses, nothing about other apps.',
                   ),
                   _Step('Save as a file', saved(report), 'Save', () => _run('Save', (_) => _saveReport())),
                   _Step('Send it', null, 'Share', () => _run('Share', (_) => _shareReport())),
@@ -685,6 +689,8 @@ class _Step extends StatelessWidget {
     final (icon, color) = switch (verdict?.ok) {
       true => (Icons.check_circle, theme.colorScheme.primary),
       false => (Icons.error, theme.colorScheme.error),
+      // A test that only records what happens has no pass mark, but it is done.
+      null when verdict?.text.startsWith('recorded') ?? false => (Icons.task_alt, theme.colorScheme.primary),
       null => (Icons.circle_outlined, theme.colorScheme.outline),
     };
     return ListTile(

@@ -147,6 +147,29 @@ void main() {
       );
     });
 
+    test('three days: a phone that may have been off is no failure and no pass, one that was on is a failure', () {
+      // Restarted 90 seconds after the start; the app hears of it half a minute later.
+      final up = {
+        ..._event('rearm', {'why': 'BOOT_COMPLETED'}, at: _t0 + 2 * _minute + 1000, boot: 2),
+        'elapsed': 31000,
+      };
+      final sign = _event('process_start', {}, at: _t0 + 50000), late = _event('exit', {}, at: _t0 + 70000);
+      Verdict v(List<Json> events, int missed) => judge(
+        'three_days',
+        [
+          for (var i = 0; i < 3; i++)
+            if (i != missed) _fire('three_days', i, 20),
+        ],
+        deliveries: [_missed('three_days', missed, missed)],
+        events: events,
+      );
+      expect(v([sign, up], 0).ok, isNull, reason: 'a phone that keeps the lab silent looks the same');
+      expect(v([sign, up], 0).text, contains('1 due while the phone was off'));
+      expect(v([late, up], 0).ok, isFalse, reason: 'the app was seen after the missed time, so the phone was on');
+      expect(v([sign, up], 2).ok, isFalse, reason: 'due after the restart');
+      expect(v([sign], 0).ok, isFalse, reason: 'no restart');
+    });
+
     test('a restart that the phone hid from the app is a failure, one the user spoiled is repeated', () {
       Json rearm(String why) => _event('rearm', {'why': why}, at: _t0 + 30000, boot: 2);
       final fires = three('restart', boot: 2);
@@ -243,6 +266,9 @@ void main() {
       expect(judge([tick(2), drawn(_t0 + 10700), turn(2), next, applied, seen]).ok, isTrue);
       expect(judge([tick(2), drawn(_t0 + 10700), turn(2), next, applied]).ok, isNull);
       expect(judge([tick(2), drawn(_t0 + 10700), turn(2), next, seen]).ok, isNull);
+      Json said(bool? tick, bool? turn) => _event('widget_seen', {'tick': tick, 'turn': turn}, at: _t0 + 200000);
+      expect(judge([tick(2), drawn(_t0 + 10700), turn(2), next, applied, said(null, true)]).ok, isNull);
+      expect(judge([tick(2), drawn(_t0 + 10700), turn(2), next, applied, said(null, false)]).ok, isFalse);
     });
     test('fails when the row was drawn late or not at all, or the new day never came', () {
       expect(judge([tick(2), drawn(_t0 + 10900), turn(2), next, applied, seen]).ok, isFalse, reason: '900 + 200 ms');
@@ -266,7 +292,7 @@ void main() {
         seen('bt_disconnect', 2 * i + 1, ui: ui),
       ],
     ];
-    Verdict judge(List<Json> events, int? counted, {bool prompt = true, bool allowed = true}) => bluetooth(
+    Verdict judge(List<Json> events, int? counted, {bool? prompt = true, bool allowed = true}) => bluetooth(
       _report(
         events: [
           _event('bluetooth_started', {'bluetooth_allowed': allowed}),
@@ -283,6 +309,7 @@ void main() {
       expect(judge(times(10), 13).ok, isFalse, reason: 'three were lost');
       expect(judge(times(5), 5).ok, isNull, reason: 'a second link of the same device does not count twice');
       expect(judge(times(10), 10, prompt: false).ok, isNull);
+      expect(judge(times(10), 10, prompt: null).text, contains('not sure'));
     });
     test('stays open when the permission was missing or the app was open', () {
       expect(judge([], null, allowed: false).text, contains('not allowed'));

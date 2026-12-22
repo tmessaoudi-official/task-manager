@@ -194,8 +194,9 @@ fun note(context: Context, tag: String, title: String, text: String, silent: Boo
 fun noteAlone(context: Context, openedSinceBoot: Boolean) {
     val store = LabStore.get(context)
     val started = store.backupStartedAt() ?: return
-    val enough = store.backupDays() >= 3
     val firing = store.run("three_days")?.nextFireAt != null
+    // A backup that never works must not keep the user waiting for ever.
+    val enough = store.backupDays() >= 3 || !firing && System.currentTimeMillis() - started > 3 * 86_400_000L
     if (enough && !firing) {
         note(context, "backup", "Lab: the three days are done", "You can open the app now.", true, null)
     } else if (!enough && openedSinceBoot && System.currentTimeMillis() - started > 3_600_000) {

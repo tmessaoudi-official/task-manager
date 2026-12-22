@@ -8,6 +8,26 @@ prepared fallback of every experiment that fails, so that M1 starts on facts.
 - [2026-12-22 00:35] ASSUMED (review): One lab app for all phone experiments, exporting one report file — because the user installs once and copies no figures by hand (advisor agreed). Alternatives: one throwaway app per experiment; emulators only.
 - [2026-12-22 00:35] ASSUMED (review): Accepting the Android SDK licences on the build machine — because no Android build is possible without them and the user asked for one (advisor agreed). Alternatives: build only in GitHub Actions, whose images have them accepted.
 - [2026-12-22 00:35] ASSUMED (review): Build with the versions current on 2026-12-22 (Flutter 3.50.4, newest packages) and re-pin chapter 15 afterwards — because chapter 15 orders a re-read at SPK-004. Alternatives: the pins of 2026-11-29.
+- [2026-12-22 01:48] ASSUMED (review): The release package is built for arm64-v8a only — because one package for three processor types is 64.6 MB and QLT-009 allows 40 MB (advisor agreed); the CI emulators keep using the x86_64 part. Alternatives: raise the budget; one package per processor type.
+- [2026-12-22 01:48] ASSUMED (review): The product skeleton is one Flutter app in app/ and the plugin in packages/nagdone_native, with its own CI workflow, no feature code — because the exit of Phase 0 asks for a skeleton with the static checks of QLT-006 and the layout is easy to move (advisor agreed). Alternatives: the app at the repository root; wait for the phone results.
+- [2026-12-22 02:18] ASSUMED (review): Recurrence is written directly and the rrule package is dropped — because behind the interface both pass all 142 rows and 25,000 random rules, while validation, zones, end dates and the anchor are our code either way and the package slows down with the age of a series; SPK-005 itself did not force this, since no case failed (advisor agreed). Alternatives: keep rrule behind the interface.
+- [2026-12-22 02:18] ASSUMED (review): REC-003: an all-day task ticked at 00:30 counts for the logical day before — because DAT-008 already counts every other event that way (advisor agreed). Alternatives: count the calendar day.
+- [2026-12-22 02:18] ASSUMED (review): REC-004: 'every! month' after 31 January falls on 28 or 29 February, and intervals count logical days on both sides — because skipping to 31 March would lose two months and a 01:00 task would otherwise never move forward (advisor agreed). Alternatives: skip to the next month that has the day.
+- [2026-12-22 02:18] ASSUMED (review): REC-007: moving an occurrence with 'yes' changes the weekday or month day of the rule and lowers COUNT to what remains; the rule editor shows the remaining number — because without it the next occurrence falls back to the old day and a series of ten runs longer (advisor agreed). Alternatives: re-anchor only.
+- [2026-12-22 02:18] ASSUMED (review): LTR-007 is rewritten with the four rules measured in SPK-006 — because SPK-006 asks for them and nothing in Phase 1 changes (advisor agreed). Alternatives: leave them in the report until Phase 2.
+- [2026-12-22 02:31] ASSUMED (review): a skipped every! occurrence counts from the later of the skip day and the current due (REC-004) — because counting from the skip day alone can give the skipped date again. Alternatives: count from occurrence_key; forbid skipping in that mode
+- [2026-12-22 02:31] ASSUMED (review): moving an occurrence with Yes replaces every matching entry of both lists by one entry; no match leaves the lists alone (REC-007) — because the old text had no answer for no ordinal, several matches or none. Alternatives: replace one entry only; ask the user
+- [2026-12-22 02:31] ASSUMED (review): removing the due date of a recurring task ends the repeat, after saying so (REC-007) — because schema.sql refuses a repeat without a due. Alternatives: refuse the removal
+- [2026-12-22 02:31] ASSUMED (review): every! with named days is the same as every (CAP-007) — because REC-004 forbids BYDAY and BYMONTHDAY there and fixed mode already gives the next such day after completion. Alternatives: keep the words in the title; block Save
+- [2026-12-22 02:31] ASSUMED (review): every 3 days 8:00 typed at 10:00 starts tomorrow (CAP-007) — because CAP-006 already reads 8:00 alone that way. Alternatives: start in three days
+- [2026-12-22 02:31] ASSUMED (review): interfaces of repositories and system capabilities live in domain; ui, data and platform import domain only; main.dart joins them (AND-003) — because the checker needs a rule it can test and clock.dart already works so. Alternatives: interfaces in data and platform with a naming rule
+- [2026-12-22 02:31] ASSUMED (review): direct packages of app/ must be named in chapter 15 (check-code.py dependencies) — because a list of known collectors misses new ones. Alternatives: a committed list of all resolved packages
+- [2026-12-22 02:37] ASSUMED (review): LTR-007 rule 2 keeps two lists (gone, and lost a clash) and treats references to purged rows as DAT-005 does; columns tied by one CHECK are merged as a group; joining with an older copy warns about purges before the first switch-on — because the old text dropped living rows and tags. Alternatives: refuse such uploads; one list. Phase 2 design, unmeasured
+- [2026-12-22 02:37] ASSUMED (review): REC-001 also advances due_kind, and all-day is defined by rrule_anchor — because the CHECK on due_kind refuses the write otherwise. Alternatives: forbid moving between all-day and timed with No
+- [2026-12-22 02:37] ASSUMED (review): REC-004 takes the logical day in the task's zone when it has one — because the phone's zone can give a next due before the completion. Alternatives: always the phone's zone
+- [2026-12-22 02:37] ASSUMED (review): the strings check allows keys, routes and indexes, and any line marked // not shown: why — because AND-004 and UIX-001 need such literals. Alternatives: a longer list of exempt calls
+- [2026-12-22 02:37] ASSUMED (review): the three-day test has 20 fires instead of 18, and stays open when a missed step lies before a restart — because the backup needs three full days and a silenced lab looks like a phone that was off. Alternatives: judge it green or red
+- [2026-12-22 02:37] ASSUMED (review): the lab's questions about what the user saw accept Not sure, which leaves the result open — because an honest did-not-look was counted as red. Alternatives: keep yes and no
 
 ## Formal Plan
 
@@ -59,19 +79,21 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 <!-- progress-block v1 -->
 | # | Step | Size | State | Evidence | Files |
 |---|------|------|-------|----------|-------|
-| 1 | Toolchain script, lab skeleton, release build with the full package set | M | doing | - | spikes/lab/**, spikes/toolchain.sh |
-| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | todo | - | .github/workflows/** |
-| 3 | SPK-005 recurrence corpus and verdict | M | todo | - | spikes/recurrence/**, docs/spec/corpus/recurrence.tsv |
-| 4 | SPK-006 sync adoption prototype and verdict | M | todo | - | spikes/sync/** |
-| 5 | SPK-001 lab part built and tested (not the answer) | L | todo | - | spikes/lab/** |
-| 6 | SPK-002 lab part built and tested (not the answer) | L | todo | - | spikes/lab/** |
-| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | todo | - | spikes/lab/** |
+| 1 | Toolchain script, lab skeleton, release build with the full package set | M | done | docs/spikes/SPK-004.md | spikes/lab/**, spikes/toolchain.sh |
+| 2 | CI: build, permissions, emulator tests at API 31 and 36 | M | doing | - | .github/workflows/** |
+| 3 | SPK-005 recurrence corpus and verdict | M | done | docs/spikes/SPK-005.md | spikes/recurrence/**, docs/spec/corpus/recurrence.tsv |
+| 4 | SPK-006 sync adoption prototype and verdict | M | done | docs/spikes/SPK-006.md | spikes/sync/** |
+| 5 | SPK-001 lab part built and tested (not the answer) | L | doing | - | spikes/lab/** |
+| 6 | SPK-002 lab part built and tested (not the answer) | L | doing | - | spikes/lab/** |
+| 7 | SPK-003, SPK-007, SPK-008 lab parts built and tested (not the answers) | L | doing | - | spikes/lab/** |
 | 8 | APK and test guide handed to the user | S | todo | - | docs/spikes/** |
 | 9 | Phone report read, results written, fallbacks applied, pins updated | M | todo | - | docs/spikes/**, docs/spec/** |
+| 10 | Repository skeleton with the static checks of QLT-006 | M | done | 54ba7d0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
 - User: run the lab app on the reference phone and send back the report; name the phone (QLT-001).
+- User: confirm or change seven picks of 2026-12-22 that change what the app does: recurrence written directly instead of with `rrule`; an all-day task ticked after midnight counts for the day before (REC-003); "every! month" after 31 January falls on the last day of February (REC-004); moving an occurrence with "yes" changes the weekday of the rule and keeps the total number (REC-007); removing the due date of a repeating task ends the repeat, after saying so (REC-007); "every! monday" means the same as "every monday" (CAP-007); the user interface imports only `domain`, never `data` or `platform` (AND-003).
 ### Needs research
 ### Fragile
 ### Known issues

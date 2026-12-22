@@ -78,8 +78,9 @@ Verdict chain(Json report, String test) {
   bool wasAnnounced(int at) =>
       announced.any((d) => at >= _int(d, 'planned_at') && (at == d['planned_at'] || at <= plan[_int(d, 'step')]));
   final others = plan.where((at) => !fired.contains(at) && wasAnnounced(at));
-  final starting = others.where((at) => at <= readyAt).length;
-  final missed = others.where((at) => at > readyAt).length;
+  final off = test == 'three_days' ? _off(report, since) : (int _) => false;
+  final starting = others.where((at) => at <= readyAt || off(at)).length;
+  final missed = others.length - starting;
 
   if (exact.isEmpty && others.isEmpty) {
     final stopped = _start(report, 'chain_stopped', test);
@@ -94,7 +95,7 @@ Verdict chain(Json report, String test) {
   final text = [
     '${exact.length} of ${plan.length} fired',
     if (late.isNotEmpty) 'latest ${seconds(worst)} late',
-    if (starting > 0) '$starting due while the phone was starting',
+    if (starting > 0) '$starting due while the phone was ${test == 'three_days' ? 'off, it seems' : 'starting'}',
     if (missed > 0) '$missed announced as missed',
     if (probes.isNotEmpty) '$asleep of ${probes.length} checks in between found deep Doze',
     if (test == 'restricted')
@@ -145,12 +146,26 @@ Verdict chain(Json report, String test) {
     }
   }
   if (missed > 0 || worst > 5000) return Verdict(false, text);
+  // Nothing the lab saw tells a phone that was off from one that kept the lab silent and then restarted.
+  if (test == 'three_days' && starting > 0) return Verdict(null, '$text. The report tells more');
   if (exact.length + starting < plan.length) return Verdict(null, text);
   if (exact.length < plan.length / 2) return repeat('The restart took too long');
   if (_asleep.contains(test) && asleep == 0) {
     return repeat('No check found the phone in deep sleep; it must lie still and unplugged');
   }
   return Verdict(true, text);
+}
+
+/// Whether a time lies between the last sign of life before a restart and the moment the app heard of that restart.
+bool Function(int) _off(Json report, int since) {
+  final events = _rows(report, 'events');
+  final signs = [...events.map((e) => _int(e, 'at')), ..._rows(report, 'fires').map((f) => _int(f, 'fired_at'))];
+  final gaps = [
+    for (final e in events)
+      if (e['kind'] == 'rearm' && _data(e)['why'] == 'BOOT_COMPLETED' && _int(e, 'at') >= since)
+        (signs.where((at) => at < _int(e, 'at') - _int(e, 'elapsed')).fold(since, max), _int(e, 'at')),
+  ];
+  return (at) => gaps.any((gap) => at > gap.$1 && at <= gap.$2);
 }
 
 /// Late by the wall clock, or by the clock since boot when that one says more: a corrected wall clock hides nothing.
@@ -286,7 +301,10 @@ Verdict bluetooth(Json report) {
   if (lost > 2) return Verdict(false, text);
   if (lost > 0) return Verdict(null, '$text. A slip in counting, or $lost lost: please repeat');
   if (onClosed < 10 || offClosed < 10) return Verdict(null, '$text. The app was open: please repeat');
-  if (_data(counted!)['prompt'] != true) return Verdict(null, '$text. Some seemed late: the report tells');
+  if (_data(counted!)['prompt'] != true) {
+    final late = _data(counted)['prompt'] == false ? 'Some seemed late' : 'You were not sure about the delay';
+    return Verdict(null, '$text. $late: the report tells');
+  }
   return Verdict(true, text);
 }
 
@@ -389,10 +407,15 @@ Verdict widget(Json report) {
   if (!applied) return Verdict(null, text);
   if (answers == null) return Verdict(null, '$text. Please answer the two questions');
   final saw = _data(answers);
+  String said(Object? answer, String yes, String no) => switch (answer) {
+    true => yes,
+    false => no,
+    _ => 'not sure',
+  };
   return Verdict(
-    saw['tick'] == true && saw['turn'] == true,
-    '$text; you saw the line ${saw['tick'] == true ? 'at once' : 'late or never'}, '
-    'the next day ${saw['turn'] == true ? 'by itself' : 'not by itself'}',
+    saw['tick'] == false || saw['turn'] == false ? false : (saw['tick'] == true && saw['turn'] == true ? true : null),
+    '$text; the line you saw: ${said(saw['tick'], 'at once', 'late or never')}; '
+    'the next day: ${said(saw['turn'], 'by itself', 'not by itself')}',
   );
 }
 

@@ -63,12 +63,17 @@ class LabStore private constructor(private val context: Context) {
         exits.forEach {
             event(
                 "exit",
-                JSONObject().put("ended_at", it.timestamp).put("reason", it.reason).put("text", it.description ?: "")
+                JSONObject().put("ended_at", it.timestamp).put("reason", it.reason).put("text", exitText(it.description))
                     .put("process", it.processName),
             )
         }
         exits.lastOrNull()?.let { setMeta("last_exit", it.timestamp.toString()) }
     }
+
+    /** The system's own words may name anything, so only the known ones are kept. */
+    private fun exitText(description: String?): String =
+        listOf("remove task", "kill background", "stop ").firstOrNull { description.orEmpty().contains(it, true) }?.trim()
+            ?: if (description.isNullOrEmpty()) "" else "other"
 
     fun boot(): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
