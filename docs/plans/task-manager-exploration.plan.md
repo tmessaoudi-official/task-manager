@@ -48,6 +48,7 @@
 - [2026-12-21 23:41] ASSUMED (review): PRODUCT, user-visible (M2): completing or skipping a recurring task deletes its absolute reminders that lie before the new due time — because they belonged to the finished occurrence. Alternatives: let them ring although the occurrence is done.
 - [2026-12-21 23:41] ASSUMED (review): PRODUCT, user-visible: after a restore or a lost native store, a reminder that fired in the last 24 hours may be announced once more — because the record that it fired is lost with the store and a repeat is better than a loss. Alternatives: record every fire in the app database too.
 - [2026-12-21 23:41] ASSUMED (review): PRODUCT, user-visible: 'tonight at midnight' and 'tonight 1am' mean the night that follows, so the date is the next day — because the literal date is already past. Alternatives: keep the literal date and show 'This time has passed'.
+- [2026-12-21 23:50] ASSUMED (review): PRODUCT, user-visible (M2): the safety notification of a recurring task, shown only when no background work ran since the last Done, has a single button, More — because a Done on it could complete the wrong day when a task has two reminders. Alternatives: a Done without a run id that also stops the task's other safety fires.
 
 ## Formal Plan
 1. Repo setup: git init + local identity/signing (done), README + .gitignore, gh repo create --public, signed initial commit, push.
