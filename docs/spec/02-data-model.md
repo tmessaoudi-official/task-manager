@@ -36,7 +36,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 - Accept: 1,000 successive insertions at the top of a list never rewrite another row and never produce a key longer than 64 characters; two rows with equal keys keep a stable order.
 
 **DAT-010** · M1 · both — The domain layer enforces these invariants in the same transaction as the write that could break them:
-  1. `items.parent_id` points to an open task that itself has no parent (one level of sub-tasks) and is in the same project.
+  1. `items.parent_id` points to a task that itself has no parent (one level of sub-tasks), is not deleted, and is in the same project. The parent is open at the moment a sub-task is created under it or attached to it; it may be completed or dropped later while sub-tasks stay open (TSK-004).
   2. A note has no `relative` reminder; only `absolute` and `moment` reminders.
   3. A `relative` reminder belongs to a task whose `items.due_kind` is not `none`; removing the due date soft-deletes its relative reminders.
   4. An item that is deleted, or whose status is not `open`, has no run with `reminder_runs.outcome` = `live`.
