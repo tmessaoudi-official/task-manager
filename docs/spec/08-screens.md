@@ -10,7 +10,7 @@ Bottom bar:  Today | Inbox | Browse | Mirror          (+) add button on every ta
 Today   → Decide card, fix-it banner, adaptive card, capacity meter, first step, task groups, notes for today
 Inbox   → unsorted tasks and notes
 Browse  → Upcoming, Projects → Project, Notes, Tags → Tag, Search,
-          Dropped, Archived projects, Trash, Settings
+          Done, Dropped, Archived projects, Trash, Settings
 Mirror  → kept rate, ledger, slip reasons, zombies, estimates, forgotten lists
 
 Sheets  → Quick-add, Reschedule, Snooze, Decision, Not today, Level picker
@@ -36,7 +36,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-005** · M1 · both — The task screen shows, in order: title, due with repeat, reminders, nag level, project, tags, priority, estimate and time spent, future-self message, body, sub-tasks, and "Mentioned in". From M3 linked notes appear as chips under the title (ADP-040), and from M6 a blocked task shows what it waits on (ADP-031). Each field is edited in place or through a small sheet. Changes save immediately; there is no save button. The overflow menu offers Drop, Delete, Duplicate and, for recurring tasks, Skip this one and Complete and stop repeating.
 - Accept: every field of TSK-001 can be set and cleared from this screen; editing the title and leaving the screen without any other action persists the change.
 
-**UIX-006** · M1 · both — The reminder editor lists a task's reminders and adds one of: at the due time, before the due time (5, 15, 30 minutes, 1 hour, 1 day, or custom), at a specific date and time, or at a Moment (from M4). Each reminder can override the nag level. A task with a due time and no reminder shows "No reminder: this task will stay silent".
+**UIX-006** · M1 · both — The reminder editor lists a task's reminders and adds one of: at the due time, before the due time (5, 15, 30 minutes, 1 hour, 1 day, or custom), at a specific date and time, or at a Moment (from M4). Each reminder can override the nag level. A task with a due time and no reminder shows "No reminder: this task will stay silent"; one whose reminders all lie in the past, with no live run, shows "This time has passed: no reminder will come". A custom reminder can be at most 28 days before.
 - Accept: adding "1 day before" to a task due 10 December 09:00 creates a reminder with `reminders.offset_min` = -1440 and a run scheduled 9 December 09:00.
 
 **UIX-007** · M2 · both — The level picker presents the four nag levels as a vertical list, each with its name, a one-line description and a small timeline drawing of its fires. A "Preview sound" button plays the level's sounds in order.
@@ -55,7 +55,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.5 Browse, search and settings
 
-**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes (from M3), Tags, Search (from M3), Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
+**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes (from M3), Tags, Search (from M3), Done, Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
 - Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
 
 **UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Smart behaviour (from M3: one switch per adaptive rule, ADP-006), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.
@@ -75,7 +75,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 **UIX-015** · M1 · both — Accessibility: every control has a text label for screen readers; touch targets are at least 48 by 48 dp; text scales to 200% without clipping in lists and sheets; colour is never the only carrier of meaning (priority also has a label); contrast meets WCAG 2.2 level AA.
 - Accept: the automated accessibility scan in the widget tests reports no missing label, no small target and no contrast failure on every screen of this chapter.
 
-**UIX-016** · M1 · both — Dates and times are shown in the app language and the phone's 12 or 24 hour preference; relative words are used for today, tomorrow and yesterday; a time zone is shown only when an item has a fixed zone different from the phone's.
+**UIX-016** · M1 · both — Dates and times are shown in the app language and the phone's 12 or 24 hour preference; relative words are used for today, tomorrow and yesterday, counted from the logical day as in CAP-006; a time zone is shown only when an item has a fixed zone different from the phone's.
 - Accept: a task due tomorrow 15:00 reads "Tomorrow, 15:00" or "Tomorrow, 3:00 PM" according to the phone setting, and "Demain, 15:00" in French.
 
 **UIX-017** · M1 · both — Light and dark themes follow the system by default and can be forced in Settings.

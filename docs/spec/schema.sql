@@ -39,6 +39,7 @@ CREATE TABLE tags (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+-- lower() folds unaccented letters only; the domain compares names itself (TSK-006), this index is a second net.
 CREATE UNIQUE INDEX tags_name_live ON tags (lower(name)) WHERE deleted_at IS NULL;
 
 -- ---------------------------------------------------------------------------

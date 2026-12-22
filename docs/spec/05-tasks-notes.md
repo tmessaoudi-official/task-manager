@@ -8,7 +8,7 @@
 **TSK-002** · M1 · both — Completing a task sets its status to `done`, stamps `items.completed_at`, records a `completed` event and ends its live runs (REM-020). An "Undo" is offered for 5 seconds; undo restores the task and its runs exactly as they were and records nothing. Reopening a done task later sets it back to `open`, clears `items.completed_at` and records a `reopened` event; a run that ended as `kept` and whose step 0 is still ahead goes live again, every other ended run keeps its outcome, and the pass that follows creates what REM-003 asks for.
 - Accept: complete then undo leaves the task open, its run `live` and no event recorded; completing it after its reminder has fired and reopening it an hour later records `completed` and `reopened` events and leaves the ended run as it was; completing it before the reminder and reopening it, still before, makes the same run live again.
 
-**TSK-003** · M1 · both — Dropping a task sets its status to `dropped` and records a `dropped` event. Dropped tasks are hidden from Today, Inbox and Upcoming, listed under Browse → Dropped, and can be reopened. Dropping is distinct from deleting: a dropped task stays in history and in insight.
+**TSK-003** · M1 · both — Dropping a task sets its status to `dropped` and records a `dropped` event. Dropped tasks are hidden from Today, Inbox and Upcoming, listed under Browse → Dropped, and can be reopened; completed tasks are listed the same way under Browse → Done, newest first. Dropping is distinct from deleting: a dropped task stays in history and in insight.
 - Accept: a dropped task is absent from Today, present under Dropped, and its live run ends as `released` if its reminder had already fired, otherwise as `cancelled` (NAG-013).
 
 **TSK-004** · M1 · both — A task can have sub-tasks one level deep. A sub-task is a full task with its own due and reminders, shown indented under its parent and in Today on its own due date. Completing a parent that has open sub-tasks asks "Complete the N open sub-tasks too?" with Yes and No. A sub-task cannot have sub-tasks.
@@ -17,23 +17,24 @@
 **TSK-005** · M1 · both — Projects are a flat list with a name and one of nine colours. A project can be archived: it disappears from pickers and its open tasks stay visible only under Browse → Archived projects. Deleting a project asks whether to move its items to the Inbox or delete them with it.
 - Accept: archiving a project with three open tasks removes them from Today and Upcoming; unarchiving brings them back.
 
-**TSK-006** · M1 · both — Tags are single words, unique without regard to case. Renaming a tag renames it everywhere. Deleting a tag removes it from all items after confirmation.
-- Accept: creating `@Urgent` when `@urgent` exists reuses the existing tag.
+**TSK-006** · M1 · both — Tags are single words, unique without regard to case, `É` and `é` included; accents count. Names are compared in Dart after `toLowerCase()`, because the database only folds unaccented letters; its unique index is a second net. Giving a tag a name that is in use is refused with a message. Renaming a tag renames it everywhere. Deleting a tag removes it from all items after confirmation.
+The tag screen lists its open tasks in manual order.
+- Accept: creating `@Urgent` when `@urgent` exists, or `@École` when `@école` exists, reuses the existing tag.
 
 **TSK-007** · M1 · both — Changing a task's due date or time records a `rescheduled` event with the old and new values, moves its relative reminders with it, and ends and recreates the affected runs (REM-020, REM-003). If step 0 of a live run had already fired, that run ends as `moved`; otherwise as `cancelled`.
 - Accept: moving a task from today 15:00 to tomorrow 15:00 before 15:00 yields a `cancelled` run and a new live run; doing it at 15:20 yields a `moved` run.
 
-**TSK-008** · M1 · both — Today lists, in this order: overdue tasks (due before today, oldest first), tasks due today with a time (by time), tasks due today all day (by priority, then manual order), and tasks completed today (collapsed). "Today" is the logical day of DAT-008. A task whose reminder has fired and whose run is live is marked with a bell.
-- Accept: a seeded database with one task per group renders the four groups in that order; at 02:00 with the default day start, yesterday's tasks are still under "today".
+**TSK-008** · M1 · both — Today lists, in this order: overdue tasks (due before today, oldest first), tasks due today with a time (by time), tasks due today all day (by priority, then manual order), and tasks completed today (collapsed). "Today" is the logical day of DAT-008: a timed due belongs to the logical day that contains its instant, an all-day due to its date. Every list and count that sorts by day uses the same rule. A task whose reminder has fired and whose run is live is marked with a bell.
+- Accept: a seeded database with one task per group renders the four groups in that order; at 02:00 with the default day start, yesterday's tasks are still under "today"; a task due tomorrow at 00:30 is listed this evening.
 
 **TSK-009** · M1 · both — Inbox lists open tasks and notes that have no project, newest first. Upcoming lists open tasks with a due date after today, grouped by day for the next 7 days and then by week, with recurring tasks shown once at their current occurrence.
 - Accept: a new capture with no project appears at the top of Inbox; assigning a project removes it from Inbox.
 
-**TSK-010** · M1 · both — Swipe actions on a task row: swipe right completes; swipe left opens Reschedule with one-tap choices Today, Tomorrow, This weekend, Next week and Pick a date. From M6 each day shows whether it has room (ADP-030). Long-press starts multi-select with Complete, Reschedule, Move to project and Delete.
+**TSK-010** · M1 · both — Swipe actions on a task row: swipe right completes; swipe left opens Reschedule with one-tap choices Today, Tomorrow, This weekend (the coming Saturday; hidden on Saturday and Sunday), Next week (the first day of next week, as in CAP-004) and Pick a date. Each changes the date and keeps the time of day; when the new due time has already passed, the confirmation says "This time has passed: no reminder will come". From M6 each day shows whether it has room (ADP-030). Long-press starts multi-select with Complete, Reschedule, Move to project and Delete.
 - Accept: rescheduling five selected tasks to Tomorrow records five `rescheduled` events and one Undo restores all five.
 
-**TSK-011** · M1 · both — Within a group that has no natural order, the user can drag rows to reorder; the order is stored in `items.sort_key` (DAT-009).
-- Accept: dragging the third all-day task to the top changes only that row's key.
+**TSK-011** · M1 · both — Within a group that has no natural order, the user can drag a row by its handle to reorder; the order is stored in `items.sort_key` (DAT-009). Where a group is sorted by priority first (TSK-008), a row moves only among rows of the same priority.
+- Accept: dragging the third of three all-day tasks of equal priority to the top changes only that row's key.
 
 **TSK-012** · M3 · both — Search matches titles and bodies of tasks and notes through the full-text index, ignoring case and accents, with prefix matching on the last word typed. Results show tasks and notes in separate sections, open items first. Filters: project, tag, kind, status. Results for a 10,000-item database appear within 100 ms on the reference phone.
 - Accept: searching "cafe" finds an item titled "Café avec Léa"; the benchmark over 10,000 seeded items reports a 95th percentile at or under 100 ms.

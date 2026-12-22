@@ -8,7 +8,7 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 - Accept: a frame-timed test on the reference phone measures tap-to-focus at or under 300 ms on Today, Inbox, Browse and Mirror.
 
 **CAP-002** · M1 · both — Parsing is one pure function: `parse(text, now, zone, language, settings, projects, tags, moments) → Draft`. It reads no clock, no database and no network by itself. The same input always gives the same draft.
-- Accept: the parser's unit tests run with an injected `now` of `2026-12-02T10:00` in Europe/Paris and never call the system clock (enforced by a lint that bans `DateTime.now()` in the parser package).
+- Accept: the parser's unit tests run with an injected `now` of `2026-12-02T10:00` in Europe/Paris, or that of the row, and never call the system clock (enforced by a lint that bans `DateTime.now()` in the parser package).
 
 **CAP-003** · M1 · both — The parser recognises these token classes. Keywords match without regard to case or accents, with one exception: a three-letter weekday abbreviation matches in lower case only, or capitalised when it is the very first word of the input, where phone keyboards capitalise by themselves. So in "dîner Sam 20h" Sam is a name, and in "dîner sam 20h" and "Sam 20h dîner" it is samedi. Known limit: a French input that starts with the name Sam is read as Saturday; the chip shows it and one tap undoes it (CAP-011).
 
@@ -26,6 +26,7 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 | Time | see CAP-005 | Due time | M1 |
 | Recurrence | see CAP-007 | Recurrence rule | M2 |
 
+Boundaries, for every class. A token starts at the start of the text or after a space, and ends at a space, at the end of the text, or before a trailing `.` `,` `;` `:` `!` or `?`, which is dropped with it; `!!` and `!!!` are level tokens only when they stand alone. An unquoted name is made of letters, digits, `-` and `_`. Where two tokens overlap, the longest wins, then the leftmost. A linking word directly before a token is dropped with it: `at` or `à` before a time, `on` or `le` before a weekday or a day and month, `by` or `pour` before any date or time. A token whose value the schema does not allow (an estimate over 24 hours, a reminder more than 28 days ahead) stays text. `^` counts from the due time, or from the `all_day_reminder_time` setting on an all-day task; with no due it stays text, and the preview says that it needs a date.
 - Accept: every row of `corpus/quick-add.tsv` whose `since` milestone has shipped produces exactly the expected draft.
 
 **CAP-004** · M1 · both — Date forms.
@@ -38,13 +39,13 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 | `monday` … `sunday`, `mon` … `sun` | `lundi` … `dimanche`, `lun` `mar` `mer` `jeu` `ven` `sam` `dim` | The next such day strictly after today |
 | `next <weekday>` | `<jour> prochain` | That weekday in the week after the current one |
 | `next week` | `semaine prochaine` | The first day of next week, per the `week_start` setting |
-| `in N days`, `in N weeks`, `in N months` | `dans N jours`, `dans N semaines`, `dans N mois` | Today plus N |
+| `in N day(s)`, `in N week(s)`, `in N month(s)` | `dans N jour(s)`, `dans N semaine(s)`, `dans N mois` | Today plus N; for months, the same day number, or the last day of a shorter month |
 | `15/3`, `15/03/2027` | same | Day/month, always in that order |
-| `dec 15`, `15 dec`, `december 15` | `15 déc`, `15 décembre` | That day; month names and their standard abbreviations |
-| — | `le 15` | Day 15 of this month, or of next month if already past |
+| `dec 15`, `15 dec`, `december 15`, each also with a year (`15 dec 2027`) | `15 déc`, `15 décembre`, `15 décembre 2027` | That day; month names and their standard abbreviations |
+| — | `le 15` | Day 15 of this month, or if it is past, of the next month that has that day |
 | `2027-01-15` | same | ISO date |
 
-Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `oct` `nov` `dec`. French: `janv` `févr` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. Past-relative words ("yesterday", "hier") are not date tokens.
+Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `oct` `nov` `dec`. French: `janv` `févr` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. A date that does not exist (`31/2`) is not a token. Past-relative words ("yesterday", "hier") are not date tokens.
 - Accept: the date rows of the corpus pass in both languages, including QA43, QA44 and QF01.
 
 **CAP-005** · M1 · both — Time forms.
@@ -53,17 +54,20 @@ Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `s
 |---|---|
 | `15:30`, `15h30`, `15h`, `9am`, `3:30pm` | That time |
 | `at 15`, `at 5` / `à 15`, `à 5` | A bare hour, valid only after `at` or `à`: 1 to 6 means afternoon (13:00 to 18:00), 7 to 23 is taken as written, 0 is midnight |
+| `at 3:30` / `à 3:30` | After `at` or `à`, an hour of 1 to 6 written `H:MM` also means afternoon (15:30). With a leading zero (`03:30`) or in the form `3h30` it is taken as written |
 | `noon` / `midi` | 12:00 |
 | `midnight` / `minuit` | 00:00 |
 | `morning` / `matin`, `afternoon` / `après-midi`, `evening` / `soir` | The matching day-part setting |
 | `tonight` / `ce soir` | Today at the `daypart_night` setting |
-| `in N min`, `in N hours` / `dans N min`, `dans N heures` | Now plus N, rounded up to the minute |
+| `in N min`, `in N minute(s)`, `in N hour(s)` / `dans N min`, `dans N minute(s)`, `dans N heure(s)` | Now plus N, rounded up to the minute |
+
+A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00.
 
 A number with none of these markers is never a time: "buy 2 apples" has no due.
 - Accept: the time rows of the corpus pass, including "meeting at 5" giving 17:00 and "buy 2 apples" giving no due.
 
-**CAP-006** · M1 · both — Resolution rules. A time with no date means today if that time is at least one minute ahead, otherwise tomorrow. A date with no time is an all-day due. A day and month with no year means the next such date that is not in the past. When several date tokens or several time tokens appear, the last one is used and the earlier ones stay in the title.
-- Accept: at 10:00, "take pills at 8" resolves to tomorrow 08:00; on 2 December, "15/3" resolves to 15 March of the next year.
+**CAP-006** · M1 · both — Resolution rules. Day words (`today`, `tomorrow`, weekday names, `in N days`) count from the current logical day (DAT-008): at 00:30 on 3 December the day is still 2 December, so "tomorrow 9:00" is 3 December, 09:00. The result is an ordinary calendar date and clock time. Between midnight and `day_start`, `today` or `tonight` with a time means the next instant at which the clock shows that time. A time with no date means the next instant at which the clock shows it, at least one minute ahead. A date with no time is an all-day due. A day and month with no year means the next such date that is not in the past. When several date tokens or several time tokens appear, the last one is used and the earlier ones stay in the title.
+- Accept: at 10:00, "take pills at 8" resolves to tomorrow 08:00; on 2 December, "15/3" resolves to 15 March of the next year; the rows of the corpus with their own `now` pass.
 
 **CAP-007** · M2 · both — Recurrence forms, each producing the RRULE shown. Property order in the stored rule is always `FREQ`, `INTERVAL`, `BYDAY`, `BYMONTHDAY`; `INTERVAL` is omitted when it is 1.
 
@@ -88,22 +92,22 @@ The first occurrence is the date token when one is given, otherwise the first da
 **CAP-008** · M1 · both — Language. The parser tries the app's language first. A word it does not recognise is then tried in the other language, but only if it is a full word or a multi-word expression; abbreviations of three letters or fewer are never taken from the other language.
 - Accept: in English, "dentiste demain 15h" gets tomorrow's date, and "dinner sam 20h" keeps "sam" in the title; in French, "dîner sam 20h" resolves to Saturday (rows QA41, QA42, QF36).
 
-**CAP-009** · M1 · both — Literal text. A token preceded by a backslash is kept as text without the backslash. Text inside double quotes is kept as text without the quotes. At most one project is taken (the last); any number of tags.
+**CAP-009** · M1 · both — Literal text. A token preceded by a backslash is kept as text without the backslash; the backslash covers the longest token that starts there, so `\next friday` leaves no `friday` behind. Text inside double quotes is kept as text without the quotes. At most one project is taken (the last); any number of tags.
 - Accept: `email \#hashtag report friday` gives the title "email #hashtag report"; `"read 1984" tomorrow` gives the title "read 1984".
 
-**CAP-010** · M1 · both — The title is what remains after recognised tokens are removed, with runs of spaces collapsed and ends trimmed. A draft whose title is empty cannot be saved, and the field says why.
+**CAP-010** · M1 · both — The title is what remains after recognised tokens are removed, with runs of spaces collapsed and ends trimmed. A draft whose title is empty, or longer than 500 characters, cannot be saved, and the field says why; nothing is cut.
 - Accept: typing only "tomorrow 15:00" disables Save and shows "Add a few words to describe it".
 
-**CAP-011** · M1 · both — While typing, each recognised token is highlighted as a chip inside the field, and a preview line under the field states the result in words ("Thu 3 Dec, 15:00 · Inbox · nudge"). Tapping a chip turns that token back into plain text for this capture. From M3 the preview line can also carry the duplicate hint of ADP-020 and the project and tag chips of ADP-021.
-- Accept: typing "sunset photos sat 17:00" highlights "sat" and "17:00"; tapping the "sat" chip restores it to the title and the preview changes to "Today, 17:00".
+**CAP-011** · M1 · both — While typing, each recognised token is highlighted as a chip inside the field, and a preview line under the field states the result in words ("Thu 3 Dec, 15:00 · Inbox · nudge"). Tapping a chip turns that token back into plain text by writing a backslash before it (CAP-009). When the due time has already passed, so that no reminder will come (REM-003), the preview says "This time has passed: no reminder". From M3 the preview line can also carry the duplicate hint of ADP-020 and the project and tag chips of ADP-021.
+- Accept: typing "sunset photos sat 17:00" highlights "sat" and "17:00"; tapping the "sat" chip restores it to the title and the preview changes to "Today, 17:00"; at 20:30, "call mum tonight" shows the message about the passed time.
 
-**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" for 5 seconds, clears the field and keeps the sheet open for the next capture. From M3 that confirmation can carry the repeat proposal of ADP-022. Closing the sheet with unsaved text keeps the text as a draft for the next opening. An item with no project goes to the Inbox.
+**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" for 5 seconds, clears the field and keeps the sheet open for the next capture. From M3 that confirmation can carry the repeat proposal of ADP-022. Closing the sheet with unsaved text keeps the text for the next opening, in memory only: it is gone when the system stops the app. An item with no project goes to the Inbox.
 - Accept: three captures in a row need three lines of typing and three presses of the send key, with no other tap.
 
 **CAP-013** · M1 · both — Parsing a 200-character input takes at most 5 ms at the median and 20 ms at the 99th percentile on the reference phone, so the chips keep up with typing.
 - Accept: a benchmark over the corpus inputs padded to 200 characters reports median and 99th percentile within those limits.
 
-**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped. The limit is 50 lines per paste.
+**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved with its own words as title. Above 50 lines Save is disabled with a message; nothing is cut.
 - Accept: pasting five lines and choosing "One item per line" creates five items and one Undo that removes all five.
 
 ## 4.2 Capture from outside the app
