@@ -37,6 +37,22 @@ def package(name, permission=None, manifest="src/main"):
     return change
 
 
+def dependency(name):
+    def change(root):
+        path = root / "app/pubspec.yaml"
+        path.write_text(path.read_text().replace("dependencies:\n", f"dependencies:\n  {name}: 1.0.0\n", 1))
+    return change
+
+
+def permissions(*extra, without=()):
+    names = {"POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "VIBRATE", "WAKE_LOCK"} - set(without)
+    return add("permissions.txt", "".join(f"android.permission.{n}\n" for n in [*sorted(names), *extra]))
+
+
+def dart(where, *lines):
+    return add(f"app/lib/{where}", "\n".join(lines) + "\n")
+
+
 def drop_french(root):
     path = root / "app/lib/l10n/app_fr.arb"
     data = json.loads(path.read_text())
@@ -69,7 +85,41 @@ CASES = [
     ("a package that asks for the network", package("net", "android.permission.INTERNET"), "dependencies"),
     ("a package that asks for it in debug only", package("net", "android.permission.INTERNET", "src/debug"), None),
     ("an analytics package", package("firebase_analytics"), "dependencies"),
-    ("a permission outside the list", add("permissions.txt", "android.permission.CAMERA\n"), "permissions"),
+    ("a permission outside the list", permissions("CAMERA"), "permissions"),
+    ("a permission of the list missing", permissions(without=["VIBRATE"]), "permissions"),
+    ("the permissions of the list and of libraries", permissions("FOREGROUND_SERVICE"), None),
+    ("domain imports the translations", dart("domain/x.dart", "import '../l10n/strings.g.dart';"), "layers"),
+    ("domain imports the start of the app", dart("domain/x.dart", "import 'package:nagdone/main.dart';"), "layers"),
+    ("domain imports a package nobody listed", dart("domain/x.dart", "import 'package:sqflite/sqflite.dart';"), "layers"),
+    ("domain imports dart:ui", dart("domain/x.dart", "import 'dart:ui';"), "layers"),
+    ("domain imports platform on a condition", dart("domain/x.dart", "import 'clock.dart'",
+        "    if (dart.library.io) '../platform/system_clock.dart';"), "layers"),
+    ("domain imports what it may", dart("domain/x.dart", "import 'dart:math';", "import 'package:timezone/timezone.dart';"), None),
+    ("user interface imports data", dart("ui/x.dart", "import '../data/database.dart';"), "layers"),
+    ("user interface imports platform", dart("ui/x.dart", "import '../platform/system_clock.dart';"), "layers"),
+    ("a file outside the layers", dart("widgets/x.dart", "final x = 1;"), "layers"),
+    ("text in the start of the app", dart("main.dart", "void main() => runApp(Text('Hello'));"), "strings"),
+    ("generated code in the user interface", dart("ui/x.g.dart", "const name = 'selectedTabProvider';"), None),
+    ("names that nobody reads", dart("ui/x.dart", "final a = [PageStorageKey<String>('inbox'), ValueKey('a')];",
+        "final b = GoRoute(path: '/task/:id');", "final c = context.go('/task/$id');", "final d = Text('${row['title']}');",
+        "final e = DateFormat('HH:mm'); // not shown: a pattern"), None),
+    ("text in a list of the user interface", dart("ui/x.dart", "final a = ['Hello'];"), "strings"),
+    ("the clock read through the time zone package", dart("domain/x.dart", "final n = tz.TZDateTime.now(paris);"), "clock"),
+    ("the zone of the device read by domain code", dart("domain/x.dart", "final n = at.toLocal();"), "clock"),
+    ("the clock package in data code", dart("data/x.dart", "import 'package:clock/clock.dart';"), "clock"),
+    ("a remark about the clock", dart("domain/x.dart", "/// Never DateTime.now() here.", "/* nor DateTime.now() */",
+        "final a = 'x'; // DateTime.now()"), None),
+    ("a clock read behind a text with slashes", dart("data/x.dart", "final a = 'http://x'; final n = DateTime.now();"), "clock"),
+    ("a channel of nested types in Dart", dart("platform/x.dart",
+        "const c = BasicMessageChannel<Map<String, Object?>>('x', codec);"), "channels"),
+    ("a channel of nested types in Kotlin", add(KOTLIN, 'val c = BasicMessageChannel<List<Any?>>(messenger, "x", codec)\n'), "channels"),
+    ("an optional channel", dart("platform/x.dart", "const c = OptionalMethodChannel('x');"), "channels"),
+    ("the raw messenger in Dart", dart("platform/x.dart", "final r = binding.defaultBinaryMessenger.send('x', null);"), "channels"),
+    ("the raw messenger in Kotlin", add(KOTLIN,
+        'fun f(b: B) = b.binaryMessenger.setMessageHandler("x") { m, r -> r.reply(null) }\n'), "channels"),
+    ("a dependency that chapter 15 does not name", dependency("statsig"), "dependencies"),
+    ("a dependency that chapter 15 turned down", dependency("home_widget"), "dependencies"),
+    ("a dependency that chapter 15 names", dependency("go_router"), None),
 ]
 
 
@@ -88,6 +138,8 @@ def main():
         ignore = shutil.ignore_patterns("build", ".gradle", "__pycache__", "*.apk")
         for folder in ("app", "packages", "tools"):
             shutil.copytree(REPO / folder, base / folder, ignore=ignore)
+        (base / "docs/spec").mkdir(parents=True)
+        shutil.copy(REPO / "docs/spec/15-pins.md", base / "docs/spec")
         for number, (name, change, expected) in enumerate([("untouched copy", lambda root: None, None), *CASES]):
             root = pathlib.Path(tmp) / f"case{number}"
             shutil.copytree(base, root)

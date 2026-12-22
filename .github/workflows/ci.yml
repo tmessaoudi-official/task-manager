@@ -18,7 +18,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# One step per check of QLT-006, so that the name of a failed step is the name of the check.
+# The checks of QLT-006: a failed one is named by its step, those of tools/check-code.py by an annotation each.
 jobs:
   spec:
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
       - name: Formatting
         run: |
           . var/toolchain/env.sh
-          git ls-files -z 'app/*.dart' 'packages/*.dart' \
+          git ls-files -z 'app/*.dart' 'packages/*.dart' ':!*.g.dart' \
             | xargs -0 dart format --line-length 120 --output none --set-exit-if-changed
       - name: Dart analysis
         run: |
@@ -85,5 +85,5 @@ jobs:
       - name: Permissions are those of AND-002
         run: |
           var/toolchain/sdk/build-tools/36.0.0/aapt2 dump badging app/build/app/outputs/flutter-apk/app-release.apk \
-            | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" > var/permissions.txt
+            | sed -n "s/^uses-permission\(-sdk-23\)\{0,1\}: name='\([^']*\)'.*/\2/p" > var/permissions.txt
           python3 tools/check-code.py --permissions var/permissions.txt
