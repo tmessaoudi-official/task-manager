@@ -1,0 +1,65 @@
+# Phone test guide
+
+Nagdone Lab is a small test app. It answers one question: does your phone let Nagdone ring on time? It is not Nagdone itself, and you delete it afterwards.
+
+You need about two and a half hours on one day, most of it waiting, then one night, then three days in which you leave the app alone.
+
+**Good to know**
+
+- The lab has no internet access. Nothing leaves your phone until you send the report yourself.
+- The report holds the phone's model, its Android version and time zone, and the times at which the lab's own alarms and taps happened. Bluetooth devices appear as numbers, never by name. It says nothing about your other apps.
+- Run one test at a time. The app warns you before it ends a running one.
+- "Close the app" always means: open the recent apps and **swipe Nagdone Lab away**. Pressing Home is not enough.
+- While a test runs, do not open the app to look. The result is there afterwards.
+- A test can be repeated; the last run counts. When a result says "please repeat", the test did not work out, and the text says why. A red mark is a real result, not a mistake of yours. Go on with the next test.
+
+## 1. Install (5 minutes)
+
+1. Open the file `nagdone-lab.apk` on your phone and allow the installation when Android asks.
+2. Open **Nagdone Lab**. Under **Prepare**, tap the three **Allow** buttons one after the other and switch each permission on.
+3. Wait until **Packages** shows a check mark. It starts by itself.
+
+## 2. Short tests (one day)
+
+| | Test | What you do | Wait |
+|---|---|---|---|
+| 1 | 200 presses in a row | **Start**, keep the app open. | 1 min |
+| 2 | Both databases under load | **Start**, keep the app open. | 3 min |
+| 3 | Press Done yourself | **Start**, close the app, tap **Done** on the notification. | |
+| 4 | Screen off | **Start**, turn the screen off. This one makes a sound. | 8 min |
+| 5 | App closed (under Reminders) | **Start**, close the app. | 8 min |
+| 6 | Restart | **Start**, restart the phone at once and unlock it. | 17 min |
+| 7 | Restart, left locked | **Start**, restart the phone at once and leave it locked for **12 minutes**. Then unlock it. | 17 min |
+| 8 | Force stop | **Start**. Open the app's page in the phone's settings and tap **Force stop**. Open the app after the wait. | 8 min |
+| 9 | Permission withdrawn | **Start**. Open the phone's settings yourself, switch off **Alarms & reminders** for the app, then press **Home, not Back**. After the wait, open the app and switch it on again. | 14 min |
+| 10 | Restricted battery use | In the phone's settings, set battery use of the app to **Restricted**; on newer phones, switch off **Allow background usage**. Then **Start**, close the app. After the wait, **set battery use back as it was**. | 8 min |
+| 11 | App closed (under Done on a notification) | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
+| 12 | Bluetooth | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again ten times**, about 20 seconds apart, and count. A silent notification appears each time. Then open the app, tap **Stop** and answer. | 10 min |
+| 13 | Put the widget on the home screen | **Add**, then confirm. | |
+| 14 | Tick and page turn | **Start**, close the app, tick two rows on the widget, wait until it shows "Next day". Open the app and tap **Answer**. | 5 min |
+
+If a number under **Packages** or in tests 1 to 3 is red, send the report now instead of going on: then the lab itself is probably wrong.
+
+## 3. One night
+
+At bedtime, with the battery above half: **unplug** the phone, tap **Start** next to **Night**, turn the screen off and leave the phone lying still. The test makes no sound and ends after 6½ hours. In the morning, look at the result.
+
+## 4. Three days alone
+
+1. Under **Backup**, tap **Choose** and pick a folder, for example **Documents**.
+2. Tap **Start** next to **A file every day**, then **Start** next to **Three days alone**.
+3. **Restart the phone**, unlock it, and use it as you always do.
+4. Do not open the lab. After a little more than three days a silent notification tells you: **"Lab: the three days are done"**.
+
+If you open the lab by accident, restart the phone; the days of the backup test count again from there.
+
+## 5. Send the report
+
+1. Tap **Save** next to **Save as a file** and save it anywhere. That button is a test of its own.
+2. Tap **Share** next to **Send it**, send yourself the file, and add it to our conversation.
+3. Uninstall the app and delete the files named `nagdone-lab-…` in the folder you chose.
+
+## If something goes wrong
+
+- **The app does not install over an older version.** Send the report first, then uninstall the old version. Uninstalling deletes the results.
+- **You want to stop.** Uninstall the app. Nothing remains except the test files in your folder.

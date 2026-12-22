@@ -1,44 +1,44 @@
 # 15. Version pins
 
-This is the only place in the spec where versions are written. All were read from their source pages on 2026-11-29. Pins age: SPK-004 re-reads every row before the first line of product code, and each milestone start re-reads any row older than 30 days.
+This is the only place in the spec where versions are written. They were first read from their source pages on 2026-11-29 and read again on 2026-12-22 for SPK-004, which builds sections 15.1 and 15.2 together in one release package: evidence marked "SPK-004" means that build ([docs/spikes/SPK-004.md](../spikes/SPK-004.md)). Pins age: each milestone start re-reads any row older than 30 days.
 
 ## 15.1 Toolchain
 
 | Item | Pin | Evidence |
 |---|---|---|
-| Flutter | 3.50.1 (stable); fallback line 3.47.9 if SPK-004 finds a blocking package | [Verified: Flutter release notes and "What's new in Flutter 3.50", https://flutter.dev/blog/whats-new-in-flutter-3-50 and https://docs.flutter.dev/release/release-notes] |
-| Dart | 3.14 (bundled with Flutter 3.50) | [Verified: same pages] |
-| Android Gradle Plugin / Gradle / Kotlin Gradle Plugin | 9.3.1 / 9.5.0 / 2.4.20 | [Verified: Flutter 3.50 defaults, same pages] |
-| Java | 17 | [Verified: same pages] |
-| compileSdk / targetSdk | 36 / 36 | [Verified: same pages; the store requires target 36, exploration report §4.1] |
+| Flutter | 3.50.4 (stable); no package needed the fallback line 3.47.9 | [Verified: SPK-004; release notes at https://docs.flutter.dev/release/release-notes] |
+| Dart | 3.14.4 (bundled with Flutter 3.50.4) | [Verified: SPK-004] |
+| Android Gradle Plugin / Gradle / Kotlin Gradle Plugin | 9.3.1 / 9.5.0 / 2.4.20 | [Verified: Flutter 3.50 defaults, SPK-004] |
+| Java | 17 | [Verified: SPK-004, in CI; the same build also passes with 21] |
+| compileSdk / targetSdk | 37 / 36 | [Verified: SPK-004; `permission_handler` and `receive_sharing_intent` do not build against 36. The store requires target 36, exploration report §4.1] |
 | minSdk | 31 | [Speculative: this spec's choice, AND-001; Flutter's own minimum is 24] |
-| Material widgets | `material_ui` 1.11.1, not the in-SDK library | [Verified: the in-SDK Material and Cupertino libraries are deprecated in 3.50, same pages; https://pub.dev/packages/material_ui] |
+| Material widgets | `material_ui` 1.14.0, not the in-SDK library | [Verified: the in-SDK Material and Cupertino libraries are deprecated in 3.50, "What's new in Flutter 3.50", https://flutter.dev/blog/whats-new-in-flutter-3-50; https://pub.dev/packages/material_ui] |
 
-Plugins must use the Kotlin support built into the Android Gradle Plugin; a plugin that still applies the separate Kotlin plugin will fail on the next major Gradle plugin version. [Verified: Flutter 3.50 release notes] SPK-004 checks each package below for this.
+Plugins must use the Kotlin support built into the Android Gradle Plugin; a plugin that still applies the separate Kotlin plugin will fail on the next major Gradle plugin version. [Verified: Flutter 3.50 release notes] Every package below builds with `android.builtInKotlin=true` and `android.newDsl=true`, which the Flutter template still sets to false. [Verified: SPK-004] With them, a Kotlin test names `kotlin-test-junit5` and its version itself: the plain `kotlin-test` no longer picks its JUnit half. [Verified: SPK-004]
 
 ## 15.2 Packages used in Phase 1
 
 | Package | Pin | Used for | Evidence |
 |---|---|---|---|
-| `drift` / `drift_dev` | 2.35.4 / 2.35.3 | App database | [Verified: https://pub.dev/packages/drift] |
-| `sqlite3` | 3.9.2 | Bundled SQLite with full-text search; replaces the older `sqlite3_flutter_libs` | [Verified: https://drift.simonbinder.eu/platforms/] |
+| `drift` / `drift_dev` | 2.36.0 / 2.36.0 | App database | [Verified: https://pub.dev/packages/drift] |
+| `sqlite3` | 3.9.3 | Bundled SQLite with full-text search; replaces the older `sqlite3_flutter_libs` | [Verified: https://drift.simonbinder.eu/platforms/] |
 | `flutter_riverpod` / `riverpod_annotation` / `riverpod_generator` | 3.5.0 / 4.0.8 / 4.0.10 | State | [Verified: pub.dev pages, published 23 days before the read] |
-| `go_router` | 18.1.4 | Navigation | [Verified: https://pub.dev/packages/go_router; "considered feature-complete", fixes continue] |
-| `pigeon` | 30.0.4 | Generated Dart–Kotlin–Swift contract | [Verified: https://pub.dev/packages/pigeon] |
-| `timezone` | 0.11.2 | Zone rules for REM-002 | [Verified: pub.dev page] |
-| `rrule` | 0.2.18 | Recurrence expansion behind REC-008; supports Monday week start only | [Verified: https://pub.dev/packages/rrule] |
-| `uuid` | 4.6.0 | Version 7 ids | [Verified: pub.dev page] |
+| `go_router` | 18.2.1 | Navigation | [Verified: https://pub.dev/packages/go_router; "considered feature-complete", fixes continue] |
+| `pigeon` | 31.1.0 | Generated Dart–Kotlin–Swift contract | [Verified: https://pub.dev/packages/pigeon] |
+| `timezone` | 0.11.2 | Zone rules for REM-002, whose own conversion replaces `TZDateTime(zone, …)`; holds no clock changes after 2037 | [Verified: pub.dev page] |
+| `uuid` | 4.7.0 | Version 7 ids | [Verified: pub.dev page] |
 | `intl` | 0.20.3 | Dates, numbers, translations | [Verified: pub.dev page] |
-| `sodium` | 4.1.5+1 | Backup encryption | [Verified: https://pub.dev/packages/sodium] |
+| `sodium` | 4.1.5+3 | Backup encryption | [Verified: https://pub.dev/packages/sodium] |
 | `flutter_secure_storage` | 11.2.0 | Backup password | [Verified: pub.dev page] |
-| `permission_handler` | 13.0.2 | Runtime permission requests | [Verified: pub.dev page] |
-| `file_picker` | 13.4.1 | Choosing a backup file to restore, and the save dialog of an export | [Verified: pub.dev page] |
+| `permission_handler` | 13.1.1 | Runtime permission requests | [Verified: pub.dev page] |
+| `file_picker` | 13.6.3 | Choosing a backup file to restore, and the save dialog of an export. After saving, it returns the path of a content address without its provider, so the app cannot open the file again through it ([SPK-004](../spikes/SPK-004.md)) | [Verified: pub.dev page] |
 | `share_plus` | 13.3.1 | Handing an export to the share sheet | [Verified: pub.dev page] |
 | `receive_sharing_intent` | 1.9.0 | Share target (M3) | [Verified: https://pub.dev/packages/receive_sharing_intent] |
 | `quick_actions` | 1.1.1 | App icon shortcuts (M3) | [Verified: https://pub.dev/packages/quick_actions] |
-| `flutter_markdown_plus` | 1.0.12 | Rendering notes (M3) | [Verified: pub.dev page; named as the replacement on the discontinued `flutter_markdown` page] |
+| `flutter_markdown_plus` | 1.1.0 | Rendering notes (M3) | [Verified: pub.dev page; named as the replacement on the discontinued `flutter_markdown` page] |
 | Jetpack Glance | 1.2.0 | Widget (M3), in Kotlin | [Verified: https://developer.android.com/jetpack/androidx/releases/glance, stable dated 2026-08-26] |
-| androidx WorkManager | pinned during SPK-004 | Headless worker | [Unverified: version page not read on 2026-11-29] |
+| androidx WorkManager | 2.12.0 | Headless worker | [Verified: SPK-004] |
+| androidx core-ktx | 1.20.0 | Notifications and file access in Kotlin | [Verified: SPK-004] |
 
 ## 15.3 Considered and not used in Phase 1
 
@@ -46,6 +46,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 |---|---|
 | `flutter_local_notifications` 23.0.4 | Notifications must be posted and re-armed with no Dart running; the plugin package does this in Kotlin (chapter 3). |
 | `workmanager` 0.10.10 | The headless job is started from Kotlin, when no Dart is running to register it (AND-012). |
+| `rrule` 0.2.18 | It passes `corpus/recurrence.tsv` behind REC-008, but validation, zones, end dates and the anchor are our code either way, and 73 lines replace the rest ([SPK-005](../spikes/SPK-005.md)). |
 | `home_widget` 0.10.0 | The widget reads the native store directly; kept as the fallback of SPK-008. |
 | `flutter_blue_plus` 2.3.16 | Moments need two system broadcasts and the list of paired devices, not a Bluetooth stack. |
 | `device_calendar` 4.3.3 | Last published two years before the read; busy time is read through one native call (AND-005). |
@@ -58,7 +59,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 
 | Item | Note | Evidence |
 |---|---|---|
-| Sync client | `powersync` 1.18.0 or later for raw tables; the drift bridge `drift_sqlite_async` is in beta | [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md and https://docs.powersync.com/client-sdks/orms/flutter-orm-support] |
+| Sync client | `powersync` 1.18.0 or later for raw tables; 2.6.5 tested, runs without Flutter ([SPK-006](../spikes/SPK-006.md)); the drift bridge `drift_sqlite_async` is in beta | [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md and https://docs.powersync.com/client-sdks/orms/flutter-orm-support] |
 | Server | Postgres 18 with an identity provider, self-hosted | [Verified: exploration report §7] |
 | iPhone tools | Xcode 27.2 needs macOS Tahoe 26.6 or later | [Verified: https://developer.apple.com/support/xcode/] |
 | iPhone alarms | AlarmKit, iOS 26.0 and later | [Verified: https://developer.apple.com/documentation/alarmkit/scheduling-an-alarm-with-alarmkit.md] |

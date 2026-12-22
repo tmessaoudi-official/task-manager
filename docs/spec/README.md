@@ -23,7 +23,7 @@ This is the implementation spec for Nagdone: a phone app for tasks and notes who
 | 14 | [Later phases](14-later-phases.md) | Phases 2 to 4 at interface level |
 | 15 | [Version pins](15-pins.md) | Every version number, with its source |
 | 16 | [Adaptive behaviour](16-adaptive.md) | The rules by which the app adjusts to its user, and what each may do by itself |
-| — | `corpus/` | Test data that defines expected behaviour: `quick-add.tsv`, `commitments.tsv`, `nag-plan.tsv`, `adaptive.tsv` |
+| — | `corpus/` | Test data that defines expected behaviour: `quick-add.tsv`, `commitments.tsv`, `nag-plan.tsv`, `adaptive.tsv`, `recurrence.tsv` |
 
 Suggested reading order for a developer starting M1: 1, 2, 3, then 4 and 5 (tasks, and the notes requirements tagged M1), 8, 9, 12, 13. Chapter 16 is not needed before M2.
 

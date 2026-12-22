@@ -10,7 +10,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 
 **DAT-002** · M1 · both — Every table is shaped so it can later be registered as a raw synced table without a rewrite: a single `TEXT` primary key named `id`; no composite keys (join tables carry their own `id`); every foreign key declared `DEFERRABLE INITIALLY DEFERRED`; deletions recorded in `deleted_at`, never by removing the row, for every table that has that column, except for the purge (DAT-005) and an Undo (UIX-010).
 - Accept: `python3 tools/check-spec.py` passes its schema checks; a drift migration test asserts the same three properties against the generated schema.
-- Basis: raw tables accept foreign keys only when deferrable, and their examples use a single `TEXT` id. [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md, fetched 2026-11-29] Whether rows written before sync is switched on are uploaded is not stated there; SPK-006 settles it.
+- Basis: raw tables accept foreign keys only when deferrable, and their examples use a single `TEXT` id. [Verified: https://docs.powersync.com/client-sdks/advanced/raw-tables.md, fetched 2026-11-29] Rows written before sync is switched on are not uploaded by themselves; LTR-007 has the one-time step. [Verified: [SPK-006](../spikes/SPK-006.md)]
 
 **DAT-003** · M1 · both — Identifiers are UUID version 7, generated on the device, stored as 36-character lower-case text. Exceptions: `settings.id` and `native_meta.id` are setting keys; `applied_actions.id`, `run_state.id`, `widget_rows.id` and `moment_index.id` repeat the id of the row they stand for.
 - Accept: 10,000 ids generated in a loop are unique, match `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, and sort in creation order.
@@ -66,7 +66,7 @@ The executable definitions are [`schema.sql`](schema.sql) for the app database a
 | `applied_actions` | Ids of native actions already applied, for exactly-once draining (REM-011). Rows older than 30 days are purged. | no | Dart |
 | `backup_log` | Result of each export attempt. | no | Dart |
 
-The full-text index `items_fts` is derived from `items` by triggers and is rebuilt after a restore.
+The full-text index `items_fts` is derived from `items` by triggers and is rebuilt after a restore. No statement uses `INSERT OR REPLACE` on `items`: it removes the old row without firing the delete trigger, and the index then reports itself as malformed. A write that may meet an existing row uses `ON CONFLICT (id) DO UPDATE`. [Verified: run against `schema.sql` with SQLite 3.55.0]
 
 ### Items
 
@@ -75,7 +75,7 @@ The full-text index `items_fts` is derived from `items` by triggers and is rebui
 - `items.priority`: 1 is highest, 4 means none.
 - `items.due_kind`, `items.due_date`, `items.due_time`, `items.due_tz`: when the task should happen. `date` means all day. Notes have no due.
 - `items.est_min`: the user's estimate in minutes.
-- `items.rrule`, `items.rrule_mode`, `items.rrule_anchor`, `items.occurrence_key`: recurrence, defined in REC-001 to REC-008. A recurring task is one row whose due moves forward; history is in `item_events` and `reminder_runs`.
+- `items.rrule`, `items.rrule_mode`, `items.rrule_anchor`, `items.occurrence_key`: recurrence, defined in REC-001 to REC-009. A recurring task is one row whose due moves forward; history is in `item_events` and `reminder_runs`.
 - `items.future_self_msg`: the message shown during a nag (NAG-011).
 - `items.first_step_for`: the day this task is pinned as "first step" by the shutdown review (INS-016).
 - `items.source`: how the item was captured, for insight.

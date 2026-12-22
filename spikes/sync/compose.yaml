@@ -1,0 +1,36 @@
+# SPK-006 throwaway test server. Every credential below is a LOCAL TEST VALUE, not a secret.
+# Published on 127.0.0.1 only. Data lives in the containers and is gone after "docker compose down -v".
+#
+# mirror.gcr.io is Google's pull-through mirror of Docker Hub (Docker Hub answered 429 on 2026-12-22).
+# The digests below are the ones Docker Hub itself lists for postgres:18.7 and
+# journeyapps/powersync-service:1.31.1, so the content is the same whichever registry serves it.
+name: spk006
+
+services:
+  postgres:
+    image: mirror.gcr.io/library/postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    command: ["postgres", "-c", "wal_level=logical"]
+    environment:
+      POSTGRES_PASSWORD: local-test-only   # LOCAL TEST VALUE
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d nagdone_test -c 'select 1' >/dev/null"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  powersync:
+    image: mirror.gcr.io/journeyapps/powersync-service:1.31.1@sha256:c08305a4f413291589de54b1b0ab08dcf41cac8eeb6bb07c81713271f65db62d
+    command: ["start", "-r", "unified"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./service:/config:ro

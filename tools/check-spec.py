@@ -14,6 +14,7 @@ It proves form, not product quality:
   7. every `table.column` named in a chapter exists in the schema, and every table is documented;
   8. the corpus files are well formed, the nag-plan vectors match tools/nag_plan.py, and the
      adaptive-rule vectors match tools/adapt_rules.py, with every rule named in chapter 16;
+     the recurrence rows use rules of REC-002 and carry the instants of REM-002;
   9. no chapter plans a paid or hosted AI service (ruling R8);
  10. every setting of chapter 2 and every group of channel calls of AND-005 names the milestone it
      starts in, and the native store's copy of the settings only uses keys that chapter 2 lists.
@@ -26,6 +27,8 @@ import pathlib
 import re
 import sqlite3
 import sys
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SPEC = ROOT / "docs" / "spec"
@@ -36,6 +39,7 @@ REQUIRED = [
     "10-iphone.md", "11-data-safety.md", "12-quality.md", "13-milestones.md", "14-later-phases.md",
     "15-pins.md", "16-adaptive.md", "schema.sql", "schema-native.sql",
     "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv", "corpus/adaptive.tsv",
+    "corpus/recurrence.tsv",
 ]
 PREFIXES = "PRD DAT REM NAG CAP TSK NTE REC MOM INS UIX AND IOS SAF QLT SPK LTR ADP".split()
 MILESTONES = "P0 M1 M2 M3 M4 M5 M6 P2 P3 P4".split()
@@ -398,6 +402,47 @@ def read_tsv(name):
     return header, [row for row in body if len(row) == len(header)]
 
 
+# The subset of REC-002, in the property order of CAP-007.
+WEEKDAY, MONTHDAY = r"(?:MO|TU|WE|TH|FR|SA|SU)", r"(?:[1-9]|[12]\d|3[01]|-1)"
+RULE = re.compile(
+    r"(?:FREQ=WEEKLY(?:;INTERVAL=[1-9]\d{0,2})?(?:;BYDAY=%s(?:,%s)*)?|"
+    r"FREQ=MONTHLY(?:;INTERVAL=[1-9]\d{0,2})?(?:;BYDAY=(?:[1-4]|-1)?%s(?:,(?:[1-4]|-1)?%s)*)?(?:;BYMONTHDAY=%s(?:,%s)*)?|"
+    r"FREQ=(?:DAILY|YEARLY)(?:;INTERVAL=[1-9]\d{0,2})?(?:;BYDAY=%s(?:,%s)*)?(?:;BYMONTHDAY=%s(?:,%s)*)?)"
+    r"(?:;UNTIL=\d{8}|;COUNT=[1-9]\d*)?" % ((WEEKDAY,) * 4 + (MONTHDAY,) * 2 + (WEEKDAY,) * 2 + (MONTHDAY,) * 2))
+
+
+def check_recurrence():
+    """Form of the rows, and the instants. That the dates are right is checked in spikes/recurrence."""
+    where = "docs/spec/corpus/recurrence.tsv"
+    header, rows = read_tsv("recurrence.tsv")
+    if len(rows) < 60:
+        fail(where, "needs at least 60 rows, has %d" % len(rows))
+    if len({row[0] for row in rows}) != len(rows):
+        fail(where, "duplicate row id")
+    for row in rows:
+        cell = dict(zip(header, row))
+        here = "%s (%s)" % (where, row[0])
+        if not RULE.fullmatch(cell["rule"]):
+            fail(here, "%s is not a rule of REC-002" % cell["rule"])
+        try:
+            anchor = datetime.fromisoformat(cell["anchor"])
+            expected = None if cell["expected"] == "none" else datetime.fromisoformat(cell["expected"])
+            datetime.fromisoformat(cell["after"].removesuffix("Z"))
+            zone = None if cell["zone"] == "-" else ZoneInfo(cell["zone"])
+        except (ValueError, KeyError) as error:
+            fail(here, "cannot be read: %s" % error)
+            continue
+        if expected and (expected < anchor or len(cell["expected"]) != len(cell["anchor"])):
+            fail(here, "expected must be written like the anchor and not lie before it")
+        # Python's fold=0 is the rule of REM-002: forward over a gap, the first of two equal times.
+        instant = "-"
+        if zone and expected:
+            instant = expected.replace(tzinfo=zone).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        if cell["instant"] != instant:
+            fail(here, "the instant of %s is %s (REM-002)" % (cell["expected"], instant))
+    return len(rows)
+
+
 def check_corpus():
     counts = {}
     header, rows = read_tsv("quick-add.tsv")
@@ -444,6 +489,7 @@ def check_corpus():
     if levels != set(nag_plan.OFFSETS):
         fail("docs/spec/corpus/nag-plan.tsv", "must cover every level: %s" % ", ".join(sorted(nag_plan.OFFSETS)))
     counts["adaptive"] = check_adaptive()
+    counts["recurrence"] = check_recurrence()
     return counts
 
 

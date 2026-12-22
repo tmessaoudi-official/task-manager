@@ -1,0 +1,34 @@
+# SPK-006 throwaway PowerSync service configuration. Every credential is a LOCAL TEST VALUE, not a secret.
+replication:
+  connections:
+    - type: postgresql
+      uri: postgresql://postgres:local-test-only@postgres:5432/nagdone_test
+      sslmode: disable
+
+storage:
+  type: postgresql
+  uri: postgresql://postgres:local-test-only@postgres:5432/powersync_storage
+  sslmode: disable
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+
+client_auth:
+  jwks:
+    keys:
+      - kty: oct
+        alg: HS256
+        kid: spk006-local
+        # LOCAL TEST VALUE: base64url of "local-test-only-not-a-secret-spk006"
+        k: bG9jYWwtdGVzdC1vbmx5LW5vdC1hLXNlY3JldC1zcGswMDY
+  audience: ['spk006-local']
+
+telemetry:
+  disable_telemetry_sharing: true
+
+system:
+  logging:
+    level: info
+    format: text

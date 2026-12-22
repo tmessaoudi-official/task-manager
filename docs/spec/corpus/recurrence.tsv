@@ -1,0 +1,167 @@
+# Conformance rows for nextOccurrence (REC-002, REC-003, REC-005, REC-008), written for SPK-005.
+# Expected values were derived by hand from RFC 5545 and the spec, then checked with python-dateutil and Python's zoneinfo
+# (spikes/recurrence/tool/crosscheck.py). They never come from the Dart code under test.
+# anchor: the first occurrence, a date (all-day task) or a local date and time. expected: the next occurrence in the same form, or none.
+# after: a local value is compared on the wall clock. A value ending in Z is an instant (the moment of a completion): the
+# occurrence whose instant is strictly later than it is wanted. All-day rows compare dates.
+# zone: "-" means no conversion is made. instant: the UTC instant of expected by the gap and overlap rule of REM-002.
+# A tag at the start of a note marks a row where RFC 5545 can be read in two ways, or is read against its letter; the other result is given.
+#   [anchor] an anchor that does not match its own rule is still the first occurrence, and COUNT counts it.
+#   [until]  UNTIL is a local date and includes that whole day, also for a task with a time.
+#   [gap]    a local time removed by a clock change is moved, not skipped, and counts as an occurrence.
+#   [instant] a completion is compared as an instant, not on the wall clock.
+id	rule	anchor	after	zone	expected	instant	note
+# Month ends
+RR01	FREQ=MONTHLY;BYMONTHDAY=31	2027-01-31T09:00	2027-01-31T09:00	-	2027-03-31T09:00	-	February has no 31st (the accept check of REC-005)
+RR02	FREQ=MONTHLY;BYMONTHDAY=31	2027-01-31T09:00	2027-03-31T09:00	-	2027-05-31T09:00	-	April has no 31st
+RR03	FREQ=MONTHLY	2027-01-31	2027-01-31	-	2027-03-31	-	the day comes from the anchor and is not cut to the 28th
+RR04	FREQ=MONTHLY	2027-01-31	2027-02-28	-	2027-03-31	-	no drift after a short month
+RR05	FREQ=MONTHLY;BYMONTHDAY=30	2027-01-30T18:00	2027-02-10T00:00	-	2027-03-30T18:00	-	February has no 30th
+RR06	FREQ=MONTHLY;BYMONTHDAY=29	2027-01-29	2027-01-29	-	2027-03-29	-	February 2027 has 28 days
+RR07	FREQ=MONTHLY;BYMONTHDAY=29	2028-01-29	2028-01-29	-	2028-02-29	-	February 2028 has 29 days
+RR08	FREQ=MONTHLY;BYMONTHDAY=-1	2027-01-31T20:00	2027-01-31T20:00	-	2027-02-28T20:00	-	last day of a 28-day month
+RR09	FREQ=MONTHLY;BYMONTHDAY=-1	2027-01-31T20:00	2027-02-28T20:00	-	2027-03-31T20:00	-	back to the 31st
+RR10	FREQ=MONTHLY;BYMONTHDAY=-1	2028-01-31	2028-01-31	-	2028-02-29	-	last day of a leap February
+RR11	FREQ=MONTHLY;BYMONTHDAY=-1	2027-03-31	2027-03-31	-	2027-04-30	-	last day of a 30-day month
+RR12	FREQ=MONTHLY;BYMONTHDAY=31,-1	2027-01-31	2027-01-31	-	2027-02-28	-	two month days, one of them missing
+RR13	FREQ=MONTHLY;BYMONTHDAY=31,-1;COUNT=4	2027-01-31	2027-03-31	-	2027-04-30	-	the 31st is also the last day and counts once
+RR14	FREQ=MONTHLY;BYMONTHDAY=31,-1;COUNT=4	2027-01-31	2027-04-30	-	none	-	31 January, 28 February, 31 March and 30 April are the four
+RR15	FREQ=MONTHLY;BYMONTHDAY=15,31	2027-04-15	2027-04-15	-	2027-05-15	-	the second day does not exist in April
+RR16	FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=31	2027-01-31	2027-07-31	-	2028-01-31	-	September and November are skipped, the two-month step is kept
+RR17	FREQ=MONTHLY;INTERVAL=2	2026-12-31	2026-12-31	-	2027-08-31	-	February, April and June have no 31st
+RR18	FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31	2027-04-15	2027-04-15	-	none	-	only April is visited, which never has a 31st: the search must end
+RR19	FREQ=MONTHLY;BYMONTHDAY=31;COUNT=3	2027-01-31	2027-03-31	-	2027-05-31	-	days that do not exist do not use up COUNT
+RR20	FREQ=MONTHLY;BYMONTHDAY=31;COUNT=3	2027-01-31	2027-05-31	-	none	-	series used up
+# Leap days
+RR21	FREQ=YEARLY	2024-02-29	2024-02-29	-	2028-02-29	-	29 February only in leap years (REC-005)
+RR22	FREQ=YEARLY	2024-02-29T08:00	2026-12-02T10:00	-	2028-02-29T08:00	-	from the middle of the gap
+RR23	FREQ=YEARLY;INTERVAL=3	2024-02-29	2024-02-29	-	2036-02-29	-	2027, 2030 and 2033 are not leap years
+RR24	FREQ=YEARLY	2096-02-29	2096-02-29	-	2104-02-29	-	2100 is not a leap year
+RR25	FREQ=YEARLY;COUNT=2	2024-02-29	2024-02-29	-	2028-02-29	-	the three missing years do not count
+RR26	FREQ=YEARLY;COUNT=2	2024-02-29	2028-02-29	-	none	-	series used up
+RR27	FREQ=YEARLY;INTERVAL=999	2024-02-29	2024-02-29	-	6020-02-29	-	largest interval: 3023, 4022 and 5021 are not leap years
+RR28	FREQ=YEARLY	2027-02-28	2027-02-28	-	2028-02-28	-	the 28th does not become the last day
+RR29	FREQ=DAILY	2028-02-28T07:00	2028-02-28T07:00	-	2028-02-29T07:00	-	daily through a leap day
+RR30	FREQ=DAILY	2027-02-28T07:00	2027-02-28T07:00	-	2027-03-01T07:00	-	daily at the end of a short February
+# Ordinals
+RR31	FREQ=MONTHLY;BYDAY=1MO	2026-12-07T12:30	2026-12-07T12:30	-	2027-01-04T12:30	-	first Monday
+RR32	FREQ=MONTHLY;BYDAY=2TU	2026-12-08	2026-12-08	-	2027-01-12	-	second Tuesday
+RR33	FREQ=MONTHLY;BYDAY=3WE	2026-12-16	2026-12-16	-	2027-01-20	-	third Wednesday
+RR34	FREQ=MONTHLY;BYDAY=4TH	2026-11-26	2026-11-26	-	2026-12-24	-	fourth Thursday of a month that has five
+RR35	FREQ=MONTHLY;BYDAY=4TH	2026-11-26	2026-12-24	-	2027-01-28	-	the fifth Thursday, 31 December, is not taken
+RR36	FREQ=MONTHLY;BYDAY=-1FR	2026-12-25T17:00	2026-12-25T17:00	-	2027-01-29T17:00	-	last Friday is the fifth
+RR37	FREQ=MONTHLY;BYDAY=-1FR	2026-12-25T17:00	2027-01-29T17:00	-	2027-02-26T17:00	-	last Friday is the fourth
+RR38	FREQ=MONTHLY;BYDAY=-1SU	2027-01-31	2027-01-31	-	2027-02-28	-	last Sunday on the last day, twice
+RR39	FREQ=MONTHLY;BYDAY=1MO,3MO	2026-12-07	2026-12-07	-	2026-12-21	-	two ordinals of one weekday
+RR40	FREQ=MONTHLY;BYDAY=1MO,-1FR	2026-12-07	2026-12-07	-	2026-12-25	-	first and last in one rule
+RR41	FREQ=MONTHLY;BYDAY=4SU,-1SU;COUNT=2	2027-02-28	2027-02-28	-	2027-03-28	-	the fourth Sunday is also the last and counts once
+RR42	FREQ=MONTHLY;INTERVAL=2;BYDAY=1MO	2026-12-07	2026-12-07	-	2027-02-01	-	every second month
+RR43	FREQ=MONTHLY;BYDAY=1MO,TU	2026-12-07	2026-12-07	-	2026-12-08	-	the first Monday and every Tuesday: BYDAY is a list, a day matches when one entry matches
+RR44	FREQ=MONTHLY;BYDAY=WE	2026-12-02	2026-12-23	-	2026-12-30	-	no ordinal under MONTHLY means every Wednesday
+RR45	FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13	2026-11-13	2026-11-13	-	2027-08-13	-	both properties must match: Friday the 13th
+# INTERVAL with an anchor in the past
+RR46	FREQ=DAILY;INTERVAL=3	2024-01-01T08:00	2026-12-02T10:00	-	2026-12-04T08:00	-	1065 days after the anchor is 1 December
+RR47	FREQ=DAILY;INTERVAL=10	2025-01-01	2026-12-02	-	2026-12-12	-	2 December is exactly 700 days after the anchor
+RR48	FREQ=DAILY;INTERVAL=999	2020-01-01T06:00	2026-12-02T10:00	-	2028-03-16T06:00	-	2997 days after the anchor
+RR49	FREQ=WEEKLY;INTERVAL=2	2026-01-03	2026-12-02	-	2026-12-05	-	48 weeks after the anchor
+RR50	FREQ=WEEKLY;INTERVAL=5	2026-01-03	2026-12-02	-	2026-12-19	-	50 weeks after the anchor
+RR51	FREQ=MONTHLY;INTERVAL=5	2024-03-10T09:00	2026-12-02T10:00	-	2027-02-10T09:00	-	35 months after the anchor
+RR52	FREQ=YEARLY;INTERVAL=4	2019-06-15	2026-12-02	-	2027-06-15	-	8 years after the anchor
+RR53	FREQ=DAILY	2020-01-01T09:00	2026-12-02T10:00	-	2026-12-03T09:00	-	missed occurrences are not replayed (REC-003)
+# Several weekdays and week boundaries
+RR54	FREQ=WEEKLY;BYDAY=MO,TH	2026-12-03T18:00	2026-12-03T18:00	-	2026-12-07T18:00	-	anchor on the second listed day
+RR55	FREQ=WEEKLY;BYDAY=MO,TH	2026-12-03T18:00	2026-12-07T18:00	-	2026-12-10T18:00	-	inside one week
+RR56	FREQ=WEEKLY;BYDAY=TH,MO	2026-12-03	2026-12-03	-	2026-12-07	-	the order in the list does not matter
+RR57	FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR	2026-12-03T09:30	2026-12-04T09:30	-	2026-12-07T09:30	-	Friday to Monday
+RR58	FREQ=WEEKLY;BYDAY=SA,SU	2026-12-05	2026-12-05	-	2026-12-06	-	Sunday is the last day of its week
+RR59	FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO	2026-12-06	2026-12-06	-	2026-12-14	-	Monday week start; a Sunday start would give 7 December
+RR60	FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU	1997-08-05T09:00	1997-08-05T09:00	-	1997-08-10T09:00	-	the RFC 5545 example for WKST=MO; a Sunday start would give 17 August
+RR61	FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU	1997-08-05T09:00	1997-08-10T09:00	-	1997-08-19T09:00	-	same example, next step
+RR62	FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR	2026-12-02	2026-12-04	-	2026-12-14	-	the week of 7 December is skipped
+RR63	FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR	2026-12-02	2026-12-14	-	2026-12-16	-	later weeks use all three days
+# COUNT and UNTIL
+RR64	FREQ=DAILY;COUNT=3	2026-12-02T09:00	2026-12-03T09:00	-	2026-12-04T09:00	-	the third and last
+RR65	FREQ=DAILY;COUNT=3	2026-12-02T09:00	2026-12-04T09:00	-	none	-	series used up
+RR66	FREQ=DAILY;COUNT=3	2026-12-02T09:00	2026-12-10T00:00	-	none	-	missed occurrences use up COUNT too
+RR67	FREQ=DAILY;COUNT=1	2026-12-02T09:00	2026-12-02T08:59	-	2026-12-02T09:00	-	the anchor is the only occurrence
+RR68	FREQ=DAILY;COUNT=1	2026-12-02T09:00	2026-12-02T09:00	-	none	-	nothing after it
+RR69	FREQ=MONTHLY;INTERVAL=2;BYDAY=-1FR;COUNT=3	2026-12-25	2027-02-26	-	2027-04-30	-	COUNT with an interval and an ordinal
+RR70	FREQ=DAILY;UNTIL=20261205	2026-12-02	2026-12-04	-	2026-12-05	-	the end date is included, all-day
+RR71	FREQ=DAILY;UNTIL=20261205	2026-12-02	2026-12-05	-	none	-	after the end date, all-day
+RR72	FREQ=DAILY;UNTIL=20261205	2026-12-02T09:00	2026-12-04T09:00	-	2026-12-05T09:00	-	[until] read as midnight, the end date would lose its 09:00: none
+RR73	FREQ=DAILY;UNTIL=20261205	2026-12-02T09:00	2026-12-05T09:00	-	none	-	after the end date
+RR74	FREQ=DAILY;UNTIL=20261205	2026-12-02T23:59	2026-12-04T23:59	-	2026-12-05T23:59	-	[until] last minute of the end date; read as midnight: none
+RR75	FREQ=DAILY;UNTIL=20261205	2026-12-02T00:00	2026-12-04T00:00	-	2026-12-05T00:00	-	midnight of the end date: both readings agree
+RR76	FREQ=DAILY;UNTIL=20261205	2026-12-02T23:30	2026-12-04T23:30	America/New_York	2026-12-05T23:30	2026-12-06T04:30Z	[until] the local date decides, although the instant lies on 6 December UTC; read as midnight: none
+RR77	FREQ=WEEKLY;BYDAY=MO;UNTIL=20261220	2026-12-07	2026-12-14	-	none	-	the end date lies one day before the next Monday
+RR78	FREQ=MONTHLY;BYMONTHDAY=31;UNTIL=20270330	2027-01-31	2027-01-31	-	none	-	the end date lies one day before the next 31st
+RR79	FREQ=DAILY;UNTIL=20261202	2026-12-02	2026-12-01	-	2026-12-02	-	the end date equals the anchor
+RR80	FREQ=DAILY;UNTIL=20261201	2026-12-02	2026-11-30	-	none	-	the end date lies before the anchor
+# Position of after
+RR81	FREQ=WEEKLY;BYDAY=MO	2026-12-07T09:00	2026-11-01T00:00	-	2026-12-07T09:00	-	long before the anchor
+RR82	FREQ=MONTHLY;BYDAY=1MO	2026-12-07T12:30	2026-12-07T12:29	-	2026-12-07T12:30	-	one minute before the anchor
+RR83	FREQ=WEEKLY;BYDAY=MO	2026-12-07T09:00	2026-12-10T12:00	-	2026-12-14T09:00	-	between two occurrences
+RR84	FREQ=MONTHLY;BYMONTHDAY=15	2026-12-15T09:00	2027-01-15T08:59	-	2027-01-15T09:00	-	same day, before the time
+RR85	FREQ=MONTHLY;BYMONTHDAY=15	2026-12-15T09:00	2027-01-15T09:00	-	2027-02-15T09:00	-	equal to an occurrence: strictly later
+RR86	FREQ=MONTHLY;BYMONTHDAY=15	2026-12-15T09:00	2027-01-15T09:01	-	2027-02-15T09:00	-	same day, after the time
+# Anchors that do not match their rule
+RR87	FREQ=WEEKLY;BYDAY=MO	2026-12-08T09:00	2026-12-01T00:00	-	2026-12-08T09:00	-	[anchor] a Tuesday anchor is still the first occurrence; other reading: 2026-12-14T09:00
+RR88	FREQ=WEEKLY;BYDAY=MO	2026-12-08T09:00	2026-12-08T09:00	-	2026-12-14T09:00	-	after the anchor both readings agree
+RR89	FREQ=WEEKLY;BYDAY=MO;COUNT=2	2026-12-08	2026-12-08	-	2026-12-14	-	second of two
+RR90	FREQ=WEEKLY;BYDAY=MO;COUNT=2	2026-12-08	2026-12-14	-	none	-	[anchor] the anchor used one of the two; other reading: 2026-12-21
+RR91	FREQ=WEEKLY;BYDAY=MO;COUNT=1	2026-12-08	2026-12-08	-	none	-	[anchor] the anchor used the only one; other reading: 2026-12-14
+RR92	FREQ=WEEKLY;INTERVAL=2;BYDAY=MO	2026-12-09	2026-12-09	-	2026-12-21	-	weeks are counted from the week of the anchor, not from the first match
+RR93	FREQ=MONTHLY;BYMONTHDAY=15	2026-12-20	2026-12-20	-	2027-01-15	-	the 15th of the anchor's month is already over
+RR94	FREQ=MONTHLY;BYDAY=1MO	2026-12-02	2026-12-02	-	2026-12-07	-	first match in the anchor's own month
+RR95	FREQ=MONTHLY;BYMONTHDAY=31	2026-11-30	2026-11-30	-	2026-12-31	-	anchor on the last day of a short month
+RR96	FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=5	2026-12-20	2026-12-20	-	2027-02-05	-	months are counted from the month of the anchor
+RR97	FREQ=DAILY;INTERVAL=2;BYDAY=MO	2026-12-02	2026-12-02	-	2026-12-14	-	under DAILY, BYDAY only filters: 7 December is an odd day
+RR98	FREQ=DAILY;INTERVAL=7;BYDAY=MO	2026-12-02	2026-12-02	-	none	-	only Wednesdays are visited: the search must end
+RR99	FREQ=DAILY;BYMONTHDAY=-1	2026-12-31	2026-12-31	-	2027-01-31	-	under DAILY, BYMONTHDAY only filters
+RR100	FREQ=YEARLY;BYMONTHDAY=15	2027-01-15	2027-01-15	-	2027-02-15	-	under YEARLY, BYMONTHDAY alone means every month, not once a year
+RR101	FREQ=YEARLY;INTERVAL=2;BYDAY=MO	2026-12-07	2026-12-28	-	2028-01-03	-	under YEARLY, BYDAY means every Monday of the year; 2027 is skipped
+# Year ends
+RR102	FREQ=DAILY	2026-12-30T22:00	2026-12-31T22:00	-	2027-01-01T22:00	-	daily into the new year
+RR103	FREQ=MONTHLY	2026-11-15	2026-12-15	-	2027-01-15	-	December to January
+RR104	FREQ=YEARLY	2026-12-31	2026-12-31	-	2027-12-31	-	last day of the year
+RR105	FREQ=WEEKLY	2026-12-28	2026-12-28	-	2027-01-04	-	weekly into the new year
+RR106	FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,FR	2026-12-31	2026-12-31	-	2027-01-01	-	one week lies in both years
+RR107	FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,FR	2026-12-31	2027-01-01	-	2027-01-14	-	the two-week step continues from that week
+# Clock changes, Europe/Paris (28 March 2027 forward at 02:00, 31 October 2027 back at 03:00)
+RR108	FREQ=DAILY	2027-03-26T02:30	2027-03-27T02:30	Europe/Paris	2027-03-28T02:30	2027-03-28T01:30Z	[gap] fires at 03:30; skipped as in RFC 5545 section 3.3.10: 2027-03-29T02:30
+RR109	FREQ=DAILY	2027-03-26T02:30	2027-03-28T02:30	Europe/Paris	2027-03-29T02:30	2027-03-29T00:30Z	back to 02:30 the next day
+RR110	FREQ=DAILY	2027-03-26T02:00	2027-03-27T02:00	Europe/Paris	2027-03-28T02:00	2027-03-28T01:00Z	[gap] first minute that does not exist; skipped: 2027-03-29T02:00
+RR111	FREQ=DAILY	2027-03-26T03:00	2027-03-27T03:00	Europe/Paris	2027-03-28T03:00	2027-03-28T01:00Z	first minute after the gap
+RR112	FREQ=DAILY	2027-03-01T09:00	2027-03-27T09:00	Europe/Paris	2027-03-28T09:00	2027-03-28T07:00Z	09:00 stays 09:00, 23 hours later
+RR113	FREQ=MONTHLY;BYDAY=-1SU	2027-02-28T02:30	2027-02-28T02:30	Europe/Paris	2027-03-28T02:30	2027-03-28T01:30Z	[gap] the last Sunday of March is the day of the change; skipped: 2027-04-25T02:30
+RR114	FREQ=DAILY;COUNT=3	2027-03-27T02:30	2027-03-28T02:30	Europe/Paris	2027-03-29T02:30	2027-03-29T00:30Z	the third and last
+RR115	FREQ=DAILY;COUNT=3	2027-03-27T02:30	2027-03-29T02:30	Europe/Paris	none	-	[gap] the moved occurrence of 28 March counts; skipped and not counted: 2027-03-30T02:30
+RR116	FREQ=DAILY;UNTIL=20270328	2027-03-26T02:30	2027-03-27T02:30	Europe/Paris	2027-03-28T02:30	2027-03-28T01:30Z	[until][gap] the series ends on the day of the change; read as midnight or skipped: none
+RR117	FREQ=DAILY	2027-10-29T02:30	2027-10-30T02:30	Europe/Paris	2027-10-31T02:30	2027-10-31T00:30Z	02:30 occurs twice: the first is used
+RR118	FREQ=DAILY	2027-10-29T02:30	2027-10-31T02:30	Europe/Paris	2027-11-01T02:30	2027-11-01T01:30Z	not a second time on the same day
+RR119	FREQ=DAILY	2027-10-29T03:00	2027-10-30T03:00	Europe/Paris	2027-10-31T03:00	2027-10-31T02:00Z	03:00 occurs once, in winter time
+RR120	FREQ=MONTHLY;BYDAY=-1SU	2027-09-26T02:30	2027-09-26T02:30	Europe/Paris	2027-10-31T02:30	2027-10-31T00:30Z	the last Sunday of October is the day of the change
+RR121	FREQ=DAILY	2027-03-26T02:30	2027-03-28T01:10Z	Europe/Paris	2027-03-28T02:30	2027-03-28T01:30Z	[instant][gap] completed at 03:10, before the moved occurrence of 03:30; on the wall clock, or skipped: 2027-03-29T02:30
+RR122	FREQ=DAILY	2027-03-26T02:30	2027-03-28T01:30Z	Europe/Paris	2027-03-29T02:30	2027-03-29T00:30Z	completed at the very instant of the moved occurrence
+RR123	FREQ=DAILY	2027-10-29T02:30	2027-10-31T00:10Z	Europe/Paris	2027-10-31T02:30	2027-10-31T00:30Z	completed at the first 02:10
+RR124	FREQ=DAILY	2027-10-29T02:30	2027-10-31T01:10Z	Europe/Paris	2027-11-01T02:30	2027-11-01T01:30Z	[instant] completed at the second 02:10, after the occurrence; on the wall clock: 2027-10-31T02:30, which is over
+RR125	FREQ=DAILY	2026-12-02T09:00	2026-12-05T09:00Z	Europe/Paris	2026-12-06T09:00	2026-12-06T08:00Z	the accept check of REC-003: completed at 10:00 on the fourth day
+# Clock changes, America/New_York (14 March 2027 forward at 02:00, 7 November 2027 back at 02:00)
+RR126	FREQ=DAILY	2027-03-12T02:30	2027-03-13T02:30	America/New_York	2027-03-14T02:30	2027-03-14T07:30Z	[gap] fires at 03:30; skipped: 2027-03-15T02:30
+RR127	FREQ=DAILY	2027-03-12T02:30	2027-03-14T02:30	America/New_York	2027-03-15T02:30	2027-03-15T06:30Z	back to 02:30 the next day
+RR128	FREQ=MONTHLY;BYDAY=2SU	2027-02-14T02:30	2027-02-14T02:30	America/New_York	2027-03-14T02:30	2027-03-14T07:30Z	[gap] the second Sunday of March is the day of the change; skipped: 2027-04-11T02:30
+RR129	FREQ=DAILY	2027-11-05T01:30	2027-11-06T01:30	America/New_York	2027-11-07T01:30	2027-11-07T05:30Z	01:30 occurs twice: the first is used
+RR130	FREQ=DAILY	2027-11-05T01:30	2027-11-07T01:30	America/New_York	2027-11-08T01:30	2027-11-08T06:30Z	not a second time on the same day
+RR131	FREQ=DAILY	2027-11-05T02:00	2027-11-06T02:00	America/New_York	2027-11-07T02:00	2027-11-07T07:00Z	02:00 occurs once, in winter time
+RR132	FREQ=DAILY	2027-03-12T02:30	2027-03-14T07:10Z	America/New_York	2027-03-14T02:30	2027-03-14T07:30Z	[instant][gap] completed at 03:10, before the moved occurrence of 03:30; on the wall clock, or skipped: 2027-03-15T02:30
+RR133	FREQ=DAILY	2027-11-05T01:30	2027-11-07T06:10Z	America/New_York	2027-11-08T01:30	2027-11-08T06:30Z	[instant] completed at the second 01:10, after the occurrence; on the wall clock: 2027-11-07T01:30, which is over
+# Clock changes of half an hour, Australia/Lord_Howe (4 April 2027 back from 02:00 to 01:30, 3 October 2027 forward from 02:00 to 02:30)
+RR134	FREQ=DAILY	2027-04-02T01:45	2027-04-03T01:45	Australia/Lord_Howe	2027-04-04T01:45	2027-04-03T14:45Z	01:45 occurs twice: the first is used
+RR135	FREQ=DAILY	2027-04-02T01:45	2027-04-04T01:45	Australia/Lord_Howe	2027-04-05T01:45	2027-04-04T15:15Z	not a second time on the same day
+RR136	FREQ=DAILY	2027-04-02T02:00	2027-04-03T02:00	Australia/Lord_Howe	2027-04-04T02:00	2027-04-03T15:30Z	02:00 occurs once, in winter time
+RR137	FREQ=DAILY	2027-10-01T02:15	2027-10-02T02:15	Australia/Lord_Howe	2027-10-03T02:15	2027-10-02T15:45Z	[gap] fires at 02:45, moved by 30 minutes; skipped: 2027-10-04T02:15
+RR138	FREQ=DAILY	2027-10-01T02:15	2027-10-03T02:15	Australia/Lord_Howe	2027-10-04T02:15	2027-10-03T15:15Z	back to 02:15 the next day
+RR139	FREQ=DAILY	2027-10-01T02:30	2027-10-02T02:30	Australia/Lord_Howe	2027-10-03T02:30	2027-10-02T15:30Z	first minute after the gap, which is half an hour long
+RR140	FREQ=MONTHLY;BYDAY=1SU	2027-09-05T02:15	2027-09-05T02:15	Australia/Lord_Howe	2027-10-03T02:15	2027-10-02T15:45Z	[gap] the first Sunday of October is the day of the change; skipped: 2027-11-07T02:15
+RR141	FREQ=DAILY	2027-10-01T02:15	2027-10-02T15:35Z	Australia/Lord_Howe	2027-10-03T02:15	2027-10-02T15:45Z	[instant][gap] completed at 02:35, before the moved occurrence of 02:45; on the wall clock, or skipped: 2027-10-04T02:15
+RR142	FREQ=DAILY	2027-04-02T01:45	2027-04-03T15:05Z	Australia/Lord_Howe	2027-04-05T01:45	2027-04-04T15:15Z	[instant] completed at the second 01:35, after the occurrence; on the wall clock: 2027-04-04T01:45, which is over

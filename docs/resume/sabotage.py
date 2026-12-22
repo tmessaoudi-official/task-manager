@@ -48,6 +48,9 @@ CASES = [
  ("a run that can never go live again", sub("docs/spec/schema.sql", "CREATE INDEX reminder_runs_item ", "CREATE TRIGGER once AFTER UPDATE OF outcome ON reminder_runs WHEN old.outcome <> 'live' BEGIN SELECT RAISE(ABORT, 'ended'); END;\nCREATE INDEX reminder_runs_item "), "smoke test: a cancelled run going live again (REM-003) was rejected"),
  ("a Moment row before Moments ship", sub("docs/spec/corpus/quick-add.tsv", "QA20\tM4\t", "QA20\tM3\t"), "(QA20): expects a Moment, which ships in M4, but says M3"),
  ("a recurrence row before recurrence ships", sub("docs/spec/corpus/quick-add.tsv", "\tM2\t", "\tM1\t"), "which ships in M2, but says M1"),
+ ("a recurrence row whose rule the spec forbids", sub("docs/spec/corpus/recurrence.tsv", "RR104\tFREQ=YEARLY\t", "RR104\tFREQ=HOURLY\t"), "(RR104): FREQ=HOURLY is not a rule of REC-002"),
+ ("a recurrence row with a wrong instant", sub("docs/spec/corpus/recurrence.tsv", "2027-03-28T02:30\t2027-03-28T01:30Z\t[gap] fires", "2027-03-28T02:30\t2027-03-28T00:30Z\t[gap] fires"), "(RR108): the instant of 2027-03-28T02:30 is 2027-03-28T01:30Z (REM-002)"),
+ ("a recurrence row used twice", sub("docs/spec/corpus/recurrence.tsv", "RR105\t", "RR104\t"), "recurrence.tsv: duplicate row id"),
  ("a requirement leans on a later milestone without saying so", sub("docs/spec/08-screens.md", "at most one adaptive card (ADP-007, from M6);", "at most one adaptive card (ADP-031);"), "UIX-003 (M1) relies on ADP-031 of the later milestone M6 without naming it"),
 ]
 failed = 0

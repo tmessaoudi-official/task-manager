@@ -69,7 +69,7 @@ A number with none of these markers is never a time: "buy 2 apples" has no due.
 **CAP-006** · M1 · both — Resolution rules. Day words (`today`, `tomorrow`, weekday names, `in N days`) count from the current logical day (DAT-008): at 00:30 on 3 December the day is still 2 December, so "tomorrow 9:00" is 3 December, 09:00. The result is an ordinary calendar date and clock time. Between midnight and `day_start`, `today` or `tonight` with a time means the next instant at which the clock shows that time. A time with no date means the next instant at which the clock shows it, at least one minute ahead. A date with no time is an all-day due. A day and month with no year means the next such date that is not in the past. When several date tokens or several time tokens appear, the last one is used and the earlier ones stay in the title.
 - Accept: at 10:00, "take pills at 8" resolves to tomorrow 08:00; on 2 December, "15/3" resolves to 15 March of the next year; the rows of the corpus with their own `now` pass.
 
-**CAP-007** · M2 · both — Recurrence forms, each producing the RRULE shown. Property order in the stored rule is always `FREQ`, `INTERVAL`, `BYDAY`, `BYMONTHDAY`; `INTERVAL` is omitted when it is 1.
+**CAP-007** · M2 · both — Recurrence forms, each producing the RRULE shown. Property order in the stored rule is always `FREQ`, `INTERVAL`, `BYDAY`, `BYMONTHDAY`, then `UNTIL` or `COUNT`; `INTERVAL` is omitted when it is 1.
 
 | English | French | RRULE |
 |---|---|---|
