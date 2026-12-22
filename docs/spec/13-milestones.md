@@ -36,7 +36,7 @@ Each experiment answers one question with a throwaway prototype and a short writ
 - Accept: ten connect and ten disconnect events with the app not running each produce a log line within 2 seconds. Fallback if not delivered: the companion-device path of MOM-010 is tested the same way; if that fails too, Moments move out of Phase 1 and the author is asked to confirm.
 - iPhone: the matching question is LTR-005. [Verified: `BLUETOOTH_CONNECT` is required for these broadcasts from API 31, https://developer.android.com/develop/connectivity/bluetooth/bt-permissions, fetched 2026-11-29; delivery to a stopped app is the open part]
 
-**SPK-004** · P0 · both — Toolchain. Question: does an empty app with the full Phase 1 package set of chapter 15 build in release mode on the pinned Flutter version for API 31 to the target API, and start on both CI emulators?
+**SPK-004** · P0 · both — Toolchain. Question: does an empty app with the full Phase 1 package set of chapter 15 build in release mode on the pinned Flutter version for API 31 to the target API, and start on both CI emulators? Record the merged manifest's permissions (AND-002) and check that the save dialog of `file_picker` writes the bytes it is given.
 - Accept: `flutter build apk --release` succeeds and the app starts on both emulators with every plugin initialised. Fallback if a package blocks the build: pin the previous Flutter line named in chapter 15, or replace the package; either change is recorded in chapter 15.
 
 **SPK-005** · P0 · both — Recurrence. Question: does the `rrule` package produce the occurrences this spec requires for the subset of REC-002, including month ends, leap days and clock changes?

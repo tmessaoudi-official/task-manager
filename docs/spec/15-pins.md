@@ -32,7 +32,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 | `sodium` | 4.1.5+1 | Backup encryption | [Verified: https://pub.dev/packages/sodium] |
 | `flutter_secure_storage` | 11.2.0 | Backup password | [Verified: pub.dev page] |
 | `permission_handler` | 13.0.2 | Runtime permission requests | [Verified: pub.dev page] |
-| `file_picker` | 13.4.1 | Choosing a backup file to restore | [Verified: pub.dev page] |
+| `file_picker` | 13.4.1 | Choosing a backup file to restore, and the save dialog of an export | [Verified: pub.dev page] |
 | `share_plus` | 13.3.1 | Handing an export to the share sheet | [Verified: pub.dev page] |
 | `receive_sharing_intent` | 1.9.0 | Share target (M3) | [Verified: https://pub.dev/packages/receive_sharing_intent] |
 | `quick_actions` | 1.1.1 | App icon shortcuts (M3) | [Verified: https://pub.dev/packages/quick_actions] |

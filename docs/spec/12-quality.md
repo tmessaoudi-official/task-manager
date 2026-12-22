@@ -24,7 +24,7 @@ A requirement is done when its acceptance line is demonstrated by a test that ru
 **QLT-006** · M1 · both — Static checks in CI, each failing the build: Dart analysis with no warnings; formatting; the import rules of AND-003; the manifest permission check of AND-002; the file-ownership check of DAT-006; the channel-code check of AND-005; the user-facing string check of PRD-006; the dependency audit of SAF-011; `python3 tools/check-spec.py`.
 - Accept: a pull request that breaks any one of these checks is reported as failed by CI with the name of the check.
 
-**QLT-007** · M1 · android — Manual reliability checklist on the reference phone, run before each milestone is declared done and after every OS update: self-test; a reminder with the screen off for 30 minutes; a reminder in forced Doze; a reminder across a reboot; a reminder with the app swiped from recents; Done and Snooze from the lock screen; a zone change; for M2 a full `nag` chain left untouched; for M4 a Moment with the app not running. Results are recorded with the delivery-log figures.
+**QLT-007** · M1 · android — Manual reliability checklist on the reference phone, run before each milestone is declared done and after every OS update: self-test; a reminder with the screen off for 30 minutes; a reminder in forced Doze; a reminder across a reboot, once unlocked at once and once left locked past the reminder time, with the time of the unlock noted; a reminder with the app swiped from recents; Done and Snooze from the lock screen; a zone change; for M2 a full `nag` chain left untouched; for M4 a Moment with the app not running. Results are recorded with the delivery-log figures.
 - Accept: the milestone report contains the filled checklist with the lateness of each fire.
 - iPhone: the same checklist without Doze and reboot rows, plus force-quit and Focus rows, defined in the Phase 2 spec. [Inferred: follows from chapter 10]
 
@@ -42,11 +42,11 @@ A requirement is done when its acceptance line is demonstrated by a test that ru
 
 ## 12.4 Diagnostics and process
 
-**QLT-011** · M1 · both — The app keeps a local diagnostic log of the last 2,000 events: scheduler passes, drains, native re-arms, permission changes, errors with stack traces. It records ids and counts, never titles or bodies. It is visible in Settings → Reliability and included in "Copy details". Nothing is sent anywhere.
-- Accept: after a forced error, the log shows the error with a timestamp and the "Copy details" text contains it; a search of the log for a seeded task title finds nothing.
+**QLT-011** · M1 · both — The app keeps a local diagnostic log of the last 2,000 events: scheduler passes, drains, native re-arms, permission changes, errors. Both sides write to `diag_log` in the native store (section 2.4), Dart through `appendDiagnostics()`, so that native events are recorded with no Dart running and a failing app database can still report itself. It records ids and counts, never titles or bodies; of an error it keeps the type, the code and the stack trace, never the message text, because database messages can repeat the values of a statement. It is visible in Settings → Reliability and included in "Copy details". Nothing is sent anywhere.
+- Accept: after a forced error, the log shows the error with a timestamp and the "Copy details" text contains it; after a restart of the phone with no app open, the log shows the native re-arm; a failed write of a seeded task title leaves no trace of that title in the log.
 
 **QLT-012** · M1 · both — Definition of done for a requirement: its acceptance line is covered by an automated test or a recorded manual check; code is reviewed; static checks pass; both languages are complete; the requirement ID appears in the test name or the manual record. Definition of done for a milestone: every requirement tagged with it is done, the checklist of QLT-007 is recorded, and the milestone's exit criteria in chapter 13 are met.
 - Accept: the milestone report lists every requirement ID of the milestone with a link to its test or record; `python3 tools/check-spec.py --list M1` and the report list the same IDs.
 
-**QLT-013** · M1 · both — Versions are pinned (chapter 15) and the lock file is committed. A dependency is added only with a recorded reason, a check that it is maintained, and a check that it does not request the network permission.
+**QLT-013** · M1 · both — Versions are pinned (chapter 15) and the lock file is committed. A dependency is added only with a recorded reason, a check that it is maintained, and a check that it does not request the network permission (`INTERNET`).
 - Accept: the lock file is present in the repository; the dependency audit of SAF-011 runs in CI.
