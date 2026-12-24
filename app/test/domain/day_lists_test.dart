@@ -56,6 +56,18 @@ void main() {
     paris = getLocation('Europe/Paris');
   });
 
+  test('UIX-016: yesterday, today and tomorrow count from the logical day', () {
+    List<DayWord?> words(String now) => [
+      for (final date in ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])
+        at(now).wordOf(wall(date)),
+    ];
+    const seen = [null, DayWord.yesterday, DayWord.today, DayWord.tomorrow, null];
+    expect(words('2026-12-02 10:00'), seen);
+    expect(words('2026-12-03 03:59'), seen);
+    expect(words('2026-12-03 04:00'), [null, null, DayWord.yesterday, DayWord.today, DayWord.tomorrow]);
+    expect(at('2027-03-28 12:00').wordOf(wall('2027-03-29')), DayWord.tomorrow);
+  });
+
   group('TSK-008', () {
     test('five groups in their order, each task once', () {
       final groups = at('2026-12-02 10:00').today([

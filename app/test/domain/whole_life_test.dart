@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart';
 
 /// Every rule about reminders at once: a task lives for days, and what rings is compared, minute by minute, with a plain
 /// count of what should. Undo is not here (undo_test.dart compares it with a world without the action), nor are zones.
+/// An edit silences what it ends at once, also when the pass comes late; docs/resume/reminder_model.py has the stale alarm.
 void main() {
   initializeTimeZones();
 
@@ -146,6 +147,10 @@ class _Life {
       drain();
     }
     inbox.clear();
+    // A crash must not apply an action twice: both sides have counted the same snoozes.
+    for (final run in runs.where((run) => run.isLive && rows.containsKey(run.id))) {
+      expect(run.snoozeCount, rows[run.id]!.snoozes, reason: story.join('\n'));
+    }
     for (final id in owed) {
       final at = timeOf(id);
       if (at == null || due != null && at < due! && due! <= minute) continue; // an early one has nothing more to tell

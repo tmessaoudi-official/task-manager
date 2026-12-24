@@ -42,6 +42,9 @@ enum TodayGroup { overdue, timed, allDay, unanswered, done }
 /// The one-tap choices of Reschedule (TSK-010) in the order of the menu.
 enum DayChoice { today, tomorrow, weekend, nextWeek }
 
+/// The words shown in place of a date (UIX-016).
+enum DayWord { yesterday, today, tomorrow }
+
 /// One day of Upcoming, or one week after the seven single days (TSK-009).
 typedef UpcomingGroup = ({DateTime first, DateTime last, List<ListedTask> tasks});
 
@@ -136,6 +139,14 @@ class DayLists {
 
   DateTime _endOf(DateTime first) =>
       first.isBefore(_firstWeek) ? first : weekOf(first, weekStart).add(const Duration(days: 6));
+
+  /// The word for the calendar date [date], or null when the date itself is shown.
+  DayWord? wordOf(DateTime date) => switch (date.difference(_today).inDays) {
+    -1 => DayWord.yesterday,
+    0 => DayWord.today,
+    1 => DayWord.tomorrow,
+    _ => null,
+  };
 
   DateTime _dayOf(DateTime instant) => logicalDay(instant, zone, dayStart: dayStart);
 

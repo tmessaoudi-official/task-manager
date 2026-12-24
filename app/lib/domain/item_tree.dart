@@ -127,3 +127,9 @@ class ItemTree {
       if (!deleteItems) item._under(item.parentId, projectId: null) else if (item.deletedAt == null) item._deleted(now),
   ];
 }
+
+/// The days left, the running one included, before the purge removes an item (TSK-014, DAT-005); at 0 it may go.
+int daysLeftInTrash(DateTime deletedAt, DateTime now) {
+  final left = deletedAt.add(const Duration(days: 30)).difference(now);
+  return (left.inMilliseconds / Duration.millisecondsPerDay).ceil().clamp(0, 30);
+}

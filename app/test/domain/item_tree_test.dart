@@ -114,6 +114,17 @@ void main() {
     });
   });
 
+  test('TSK-014, DAT-005: thirty days in Trash, then the purge', () {
+    int left(Duration since) => daysLeftInTrash(_day2, _day2.add(since));
+    expect(left(Duration.zero), 30);
+    expect(left(const Duration(minutes: 1)), 30);
+    expect(left(const Duration(days: 1)), 29);
+    expect(left(const Duration(days: 29, hours: 23)), 1);
+    expect(left(const Duration(days: 30)), 0);
+    expect(left(const Duration(days: 40)), 0);
+    expect(left(const Duration(days: -1)), 30);
+  });
+
   test('restoring what is not deleted, or deleting twice, changes nothing', () {
     expect(family.restore('p'), isEmpty);
     expect(family.delete('gone', _day2), isEmpty);

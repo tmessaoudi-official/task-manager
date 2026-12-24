@@ -34,6 +34,9 @@ class Token {
   final int start, end;
 }
 
+/// Why a title cannot be saved (CAP-010).
+enum TitleProblem { empty, tooLong }
+
 /// What one line of text says (CAP-002).
 class Draft {
   const Draft({
@@ -52,6 +55,13 @@ class Draft {
   });
 
   final String title;
+
+  /// Counted as the database counts, which knows no half of a surrogate pair.
+  TitleProblem? get titleProblem => title.isEmpty
+      ? TitleProblem.empty
+      : title.runes.length > 500
+      ? TitleProblem.tooLong
+      : null;
   final bool isNote;
   final List<Token> tokens;
   final List<String> tags;

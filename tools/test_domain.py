@@ -209,6 +209,13 @@ CASES = [
     ("quick_add", "a pasted line keeps its priority", "    reminders: const [],\n    priority: 4,", "    reminders: const [],\n    priority: draft.priority,"),
     ("quick_add", "a pasted line keeps its double spaces", "line.trim().replaceAll(RegExp(r'\\s+'), ' ')", "line.trim()"),
     ("health", "asks for a test that is running", "    SelfTest.running => null,\n", ""),
+    ("quick_add", "an emoji counts twice", "title.runes.length > 500", "title.length > 500"),
+    ("quick_add", "500 characters are too long", "title.runes.length > 500", "title.runes.length >= 500"),
+    ("quick_add", "an empty title is saved", "title.isEmpty\n      ? TitleProblem.empty\n      : ", ""),
+    ("day_lists", "words by the calendar day", "date.difference(_today).inDays", "date.difference(dateOf(toWall(now, zone))).inDays"),
+    ("day_lists", "yesterday is tomorrow", "    -1 => DayWord.yesterday", "    -1 => DayWord.tomorrow"),
+    ("item_tree", "the running day is not counted", ").ceil()", ").floor()"),
+    ("item_tree", "31 days in Trash", "Duration(days: 30)", "Duration(days: 31)"),
     ("sort_key", "limit of a fraction", "number + _middle(fraction, after.substring(number.length))", "number + _middle(fraction, null)"),
     ("sort_key", "next number", "return next.compareTo(after) < 0 ? next : number + _middle(fraction, null);", "return next;"),
     ("sort_key", "carry", "digits[at--] = empty;", "at--;"),
@@ -218,8 +225,11 @@ CASES = [
 ]
 
 
-# Errors that whole_life_test.dart must see as well, where all rules work together.
-TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), ("task_edit", "a deleted reminder alone goes unsaved")]
+# Errors that whole_life_test.dart must see as well, where all rules work together. It does not see the others that concern ringing
+# ("one live run", "played out", "closed task", "new key past", "posted is final", "no row counts as posted"), because its lives never
+# meet them: the setting for all-day tasks stays, an edit ends its runs in the same step, and each pass gives every live run a row.
+TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), ("drain", "applied twice"),
+            ("task_edit", "a deleted reminder alone goes unsaved")]
 
 
 def plant(app, number, name, old, new):
@@ -290,7 +300,7 @@ def main():
         wrong = {n: plant(app, n, name, old, new) for n, name, _, old, new in cases}
         files = sorted({f"{case[1]}_test.dart" for case in cases})   # the tests of the right files must pass in the same run
         suites = [f"{name}_{n}_test.dart" for n, name, *_ in cases if not wrong[n]]
-        found = verdicts(app, files + suites)
+        found = verdicts(app, files + suites) if suites else {}   # without names, Flutter would run every test
         whole = {pair: together(app, *pair) for pair in TOGETHER if len(sys.argv) < 2 or sys.argv[1] in ("whole_life", pair[0])}
     caught = 0
     for n, name, label, *_ in cases:

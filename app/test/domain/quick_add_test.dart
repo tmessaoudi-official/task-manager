@@ -35,6 +35,18 @@ void main() {
     return minute == null ? null : '${two(minute ~/ 60)}:${two(minute % 60)}';
   }
 
+  test('CAP-010: a title that is empty, or longer than 500 characters, cannot be saved', () {
+    expect(parse('tomorrow 15:00').titleProblem, TitleProblem.empty);
+    expect(parse('').titleProblem, TitleProblem.empty);
+    expect(parse('milk tomorrow').titleProblem, isNull);
+    // As SQLite counts: an emoji is one character, though two units of a Dart string.
+    for (final letter in ['a', '😀']) {
+      expect(parse(letter * 500).titleProblem, isNull);
+      expect(parse(letter * 501).titleProblem, TitleProblem.tooLong);
+    }
+    expect(parse('${'a' * 500} tomorrow').titleProblem, isNull);
+  });
+
   test('CAP-014: a line that would be left without a title is a plain task with its own words', () {
     Draft line(String text) => parsePastedLine(
       text,
