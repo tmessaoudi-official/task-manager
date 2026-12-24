@@ -115,9 +115,9 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 | 10 | Repository skeleton with the static checks of QLT-006 | M | done | 59d50f0 | app/**, packages/**, tools/check-code.py, .github/workflows/ci.yml |
 | 11 | Audit of 6f8bd9d against published practice, five lenses, findings refuted; everything outside the frozen files settled | L | done | 468b2c7; 63 findings and a refuter each: 61 stand, 2 fell; 12 more of the critic were read against the text only | docs/spec/**, tools/**, .github/workflows/ci.yml |
 | 12 | Project instructions, expertise file and lenses | M | done | expertise-verify --strict: 0 findings | CLAUDE.md, .claude/rules/expertise-core.md |
-| 13 | M1 pure rules before the phone report: quick-add, reminder chain, zones and days | L | doing | 238f3f7, fc6e776 (sort keys) | app/lib/domain/**, app/test/domain/** |
-| 14 | Lab rebuilt so that no test passes without its condition; new package and guide handed over | L | doing | lab tests 35 of 35, Kotlin tests pass; emulators pending | spikes/lab/**, spikes/toolchain.sh, .github/workflows/lab.yml, docs/spikes/phone-guide.md |
-| 15 | The rulings on ignored repeating tasks and early reminders, and three quick-add wordings, in spec, corpora and code | M | doing | - | docs/spec/**, tools/**, app/lib/domain/** |
+| 13 | M1 pure rules before the phone report: quick-add, reminder chain, runs, zones and days, sort keys, lists by day, settings, sub-tasks | L | doing | 238f3f7, fc6e776, c137162, 2d2d72b, 4a6822c, 31b7c1d; every planted error of `tools/test_domain.py` caught | app/lib/domain/**, app/test/domain/** |
+| 14 | Lab rebuilt so that no test passes without its condition; new package and guide handed over | L | doing | lab tests 40 of 40, Kotlin tests pass; run 51400838863: taps, sleep and limits as far as they ran, but the swipe and the three days failed in the driver, fixed since | spikes/lab/**, spikes/toolchain.sh, .github/workflows/lab.yml, docs/spikes/phone-guide.md |
+| 15 | The rulings on ignored repeating tasks and early reminders, and three quick-add wordings, in spec, corpora and code | M | done | 4718439, 89699ee, e48f404, 1ae67ec; the rings themselves (REC-010) are code of M2 | docs/spec/**, tools/**, app/lib/domain/** |
 <!-- /progress-block -->
 ### Blocked
 ### Needs input
