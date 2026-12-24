@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lab_native/lab_native.dart';
 import 'package:nagdone_lab/store.dart';
+import 'package:sqlite3/sqlite3.dart' show SqliteException, sqlite3;
 
 class ListInbox implements Inbox {
   ListInbox(this.pending);
@@ -49,6 +50,50 @@ void main() {
     for (final db in both) {
       await db.close();
     }
+  });
+
+  group('a write that finds the database busy', () {
+    Future<int> run(List<Object?> outcomes, {Duration patience = const Duration(seconds: 5)}) async {
+      var calls = 0;
+      await whenFree(() async {
+        final outcome = outcomes[calls < outcomes.length ? calls : outcomes.length - 1];
+        calls++;
+        if (outcome != null) throw outcome;
+      }, patience: patience);
+      return calls;
+    }
+
+    SqliteException error(int code) => SqliteException(extendedResultCode: code, message: 'test');
+
+    test('waits for a real lock that SQLite reports at once', () async {
+      final db = open();
+      await db.addTask('a', 'before');
+      await db.customStatement('PRAGMA busy_timeout = 0');
+      final other = sqlite3.open('${dir.path}/app.db')..execute('BEGIN IMMEDIATE');
+      await expectLater(db.transaction(() => db.addTask('a', 'lost')), throwsA(anything), reason: 'the control');
+      Future<void>.delayed(const Duration(milliseconds: 200), () => other.execute('COMMIT'));
+      await whenFree(() => db.transaction(() => db.addTask('a', 'after')));
+      expect(await db.count("title = 'after'"), 1);
+      other.close();
+      await db.close();
+    });
+    test('is repeated until it goes through', () async {
+      expect(await run([error(5), error(5), null]), 3);
+      expect(await run([error(517), null]), 2, reason: 'SQLITE_BUSY_SNAPSHOT is one of its kinds');
+    });
+    test('is given up after its patience', () async {
+      await expectLater(run([error(5)], patience: const Duration(milliseconds: 60)), throwsA(isA<SqliteException>()));
+    });
+    test('is not repeated for another error', () async {
+      var calls = 0;
+      Future<void> broken() async {
+        calls++;
+        throw error(19);
+      }
+
+      await expectLater(whenFree(broken), throwsA(isA<SqliteException>()));
+      expect(calls, 1);
+    });
   });
 
   test('a drain killed before its confirmation applies nothing twice', () async {

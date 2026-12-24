@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:lab_native/lab_native.dart';
 import 'package:sqlite3/sqlite3.dart' show Database, SqliteException;
@@ -45,7 +46,9 @@ class AppDb extends GeneratedDatabase {
       (await customSelect('SELECT count(*) AS n FROM items WHERE $where').getSingle()).read<int>('n');
 
   /// Applies one action exactly once (REM-011): the action's id and its effect are written in one transaction.
-  Future<bool> apply(InboxAction action) => transaction(() async {
+  Future<bool> apply(InboxAction action) => whenFree(() => transaction(() => _apply(action)));
+
+  Future<bool> _apply(InboxAction action) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final isNew = await customUpdate(
       'INSERT OR IGNORE INTO applied_actions (id, action, applied_at) VALUES (?, ?, ?)',
@@ -60,11 +63,27 @@ class AppDb extends GeneratedDatabase {
       );
     }
     return true;
-  });
+  }
 
   Future<String> integrity() async {
     final rows = await customSelect('PRAGMA integrity_check').get();
     return rows.map((r) => r.data.values.first).join('; ');
+  }
+}
+
+/// Repeats a write, or a whole transaction, that found the database busy. The busy timeout is not enough: with two engines
+/// writing, BEGIN IMMEDIATE now and then returns SQLITE_BUSY at once (measured: about once in 1,300 with nothing between
+/// the writes), and SQLite promises no more: https://www.sqlite.org/c3ref/busy_handler.html. What failed was rolled back.
+Future<T> whenFree<T>(Future<T> Function() write, {Duration patience = const Duration(seconds: 5)}) async {
+  final waited = Stopwatch()..start();
+  while (true) {
+    try {
+      return await write();
+    } on Exception catch (e) {
+      final cause = e is DriftRemoteException ? e.remoteCause : e;
+      if (cause is! SqliteException || cause.resultCode != 5 || waited.elapsed > patience) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   }
 }
 
@@ -123,15 +142,17 @@ Future<Map<String, int>> editMany(AppDb db, int count, Edit kind) async {
         db.customUpdate('UPDATE items SET title = ? WHERE id = ?', variables: [Variable(title), Variable(id)]);
     try {
       if (kind == Edit.single) {
-        await write('Edited $i');
+        await whenFree(() => write('Edited $i'));
         continue;
       }
-      await db.transaction(() async {
-        final row = await db
-            .customSelect('SELECT title FROM items WHERE id = ?', variables: [Variable(id)])
-            .getSingle();
-        await write('${row.read<String>('title').split(' +').first} +$i');
-      });
+      await whenFree(
+        () => db.transaction(() async {
+          final row = await db
+              .customSelect('SELECT title FROM items WHERE id = ?', variables: [Variable(id)])
+              .getSingle();
+          await write('${row.read<String>('title').split(' +').first} +$i');
+        }),
+      );
     } catch (e) {
       final text = RegExp(r'database is locked|SqliteException\(\d+\)').firstMatch('$e')?.group(0) ?? '$e';
       errors[text] = (errors[text] ?? 0) + 1;
