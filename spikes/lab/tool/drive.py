@@ -466,6 +466,37 @@ def restart():
     log("files: " + sh("ls /sdcard/Documents"))
 
 
+def frozen():
+    """SPK-007: the app that owns the folder is frozen when the backup calls it, as Android does with idle apps. One run
+    may try only once and has to fail; the next one, with a second try, has to write its file."""
+    if int(sh("getprop ro.build.version.sdk")) < 36:
+        return log("this Android has no command to freeze an app: nothing to see here")
+    owner = "com.android.externalstorage"
+    choose_folder()
+
+    def backup(**how):
+        before = report()
+        count = {kind: len(events(kind, before)) for kind in ("backup", "backup_refused")}
+        send("backup", period="frozen", **how)
+        result = wait_for("a backup", lambda: events("backup")[count["backup"]:], 60, 2)[0]["data"]
+        return result["ok"], len(events("backup_refused")) - count["backup_refused"], result["error"]
+
+    try:
+        for how, wanted in (({"tries": 1}, False), ({}, True)):
+            # A backup first: only a running app can be frozen.
+            backup()
+            if "Freezing" not in (said := sh(f"am freeze --sticky {owner}")):
+                raise RuntimeError(f"the app of the folder was not frozen: {said}")
+            time.sleep(3)
+            ok, refused, error = backup(**how)
+            kind = "with a second try" if wanted else "with one try"
+            log(f"{kind}: written {ok}, {refused} refused, {error}")
+            if ok != wanted or not refused:
+                raise RuntimeError(f"{kind}: written {ok}, {refused} refused, {error}")
+    finally:
+        sh(f"am unfreeze {owner}", check=False)
+
+
 def restart_locked():
     """REM-007 behind a PIN: until the first unlock the phone tells the app nothing, and afterwards it must catch up."""
     open_app()
@@ -542,7 +573,9 @@ def days():
     late = [f["fired_at"] - f["planned_at"] for f in rang]
     pages = [e["data"]["first"] for e in events("widget_turn", data)]
     files = [e for e in events("backup", data) if e["data"]["period"] == "24h" and e["data"]["ok"] and e["data"]["opened_since_boot"] is False]
+    refused = [e["data"]["importance"] for e in events("backup_refused", data)]
     log(f"reminders {late} ms late, pages {pages}, {len(files)} daily files, closing notification {shown}")
+    log(f"{len(refused)} calls refused by the frozen app of the folder, at importance {refused}")
     log("files: " + sh("ls /sdcard/Documents"))
     sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
     sh("cmd statusbar expand-notifications")
@@ -609,15 +642,17 @@ def bluetooth():
 
 
 STEPS = [
-    packages, stress, burst, real_done, save, widget, doze, cold, restart, swiped, withdrawn, force_stop, restricted,
+    packages, stress, burst, real_done, save, widget, doze, cold, restart, swiped, withdrawn, force_stop, frozen, restricted,
     restart_restricted, bucket, bluetooth, widget_restart,
     restart_locked, days,
 ]
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[2:]
+    if unknown := set(wanted) - {step.__name__ for step in STEPS}:
+        sys.exit(f"no such step: {', '.join(sorted(unknown))}")
+    OUT.mkdir(parents=True, exist_ok=True)
     failed = []
     wait_boot()
     for step in STEPS:
@@ -631,7 +666,7 @@ def main():
             failed.append(step.__name__)
             shot(f"failed-{step.__name__}")
         (OUT / "report.json").write_text(json.dumps(report(), indent=1, ensure_ascii=False))
-    (OUT / "logcat.txt").write_text(sh("logcat -d -v time | grep -E 'nagdone|flutter|AndroidRuntime|AppWidget|Launcher' | tail -3000", check=False))
+    (OUT / "logcat.txt").write_text(sh("logcat -d -v time | grep -E 'nagdone|flutter|externalstorage|WM-|AndroidRuntime|AppWidget|Launcher' | tail -3000", check=False))
     log(f"failed steps: {failed or 'none'}")
     sys.exit(1 if failed else 0)
 

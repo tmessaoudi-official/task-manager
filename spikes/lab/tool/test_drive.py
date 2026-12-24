@@ -22,10 +22,11 @@ class Phone:
     """Answers adb. Its clock is also the one of the driver: sleeping moves it on. Its home screen saves a new widget when it
     is next shown, and forgets one that it has not saved when the phone restarts (seen on API 31 and 36, run 51410402667)."""
 
-    def __init__(self, gestures=99, removable=True, restarts=True, placed=False, shown=True, saved=True, jobs=True, silent=None, space=None):
+    def __init__(self, gestures=99, removable=True, restarts=True, placed=False, shown=True, saved=True, jobs=True, silent=None, space=None, sdk=36, freezes=True, tries_again=True):
         self.now, self.boot, self.going_down = 1_800_000_000.0, 1, 0
         self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, placed, jobs
-        self.space = space
+        self.space, self.sdk, self.freezes, self.tries_again = space, sdk, freezes, tries_again
+        self.frozen, self.backups = False, []
         self.silent = silent   # the reminder that never comes
         self.shown, self.saves, self.saved_widget, self.on_home = shown, saved, placed, False
         self.recent, self.awake, self.charging, self.offset, self.pin = True, True, True, 0, False
@@ -66,6 +67,13 @@ class Phone:
             self.widget = self.saved_widget
         elif command == "getprop sys.boot_completed":
             return "1"
+        elif command == "getprop ro.build.version.sdk":
+            return str(self.sdk)
+        elif command == "am freeze --sticky com.android.externalstorage":
+            self.frozen = self.freezes
+            return "Freezing process com.android.externalstorage (77) sticky=true"
+        elif command == "am unfreeze com.android.externalstorage":
+            self.frozen = False
         elif command == "wm size":
             return "Physical size: 1080x2400"
         elif command.startswith("input swipe"):
@@ -113,6 +121,11 @@ class Phone:
                 self.widget = True
             elif "--es test widget_restart" in command:
                 self.turns = [self.wall() + 630_000]
+            elif "--es period frozen" in command:
+                # The refusal ends the frozen app; a new one answers the second call.
+                again = self.tries_again and "--ei tries 1" not in command
+                self.backups += [("backup_refused", None)] * self.frozen + [("backup", again or not self.frozen)]
+                self.frozen = False
             elif "--es cmd backup" in command:
                 self.files += 1
             return "Broadcast completed: result=-1"
@@ -138,6 +151,7 @@ class Phone:
             {"kind": "backup_started", "at": self.began, "data": {}},
         ]
         events += [{"kind": "backup", "data": {"period": "24h", "ok": True, "opened_since_boot": False}}] * self.files
+        events += [{"kind": kind, "data": {"period": "frozen", "ok": ok, "error": "x"}} for kind, ok in self.backups]
         events += [{"kind": "widget_turn", "at": at, "data": {"first": "w-day1", "doze": True, "late_ms": 1}} for at in self.pages]
         return {
             "condition": {"widget_count": int(self.widget)}, "deliveries": [], "events": events,
@@ -157,6 +171,14 @@ class Steps(unittest.TestCase):
                 return phone, out.getvalue(), None
             except (RuntimeError, TimeoutError) as error:
                 return phone, out.getvalue(), str(error)
+
+    def test_an_unknown_step_is_an_error(self):
+        drive.sys.argv, keep = ["drive.py", "out", "taps", "days"], drive.sys.argv
+        try:
+            with self.assertRaisesRegex(SystemExit, "no such step: taps"):
+                drive.main()
+        finally:
+            drive.sys.argv = keep
 
     def test_a_restart_ends_only_with_another_boot(self):
         phone, _, error = self.play(drive.power_cycle)
@@ -182,6 +204,19 @@ class Steps(unittest.TestCase):
 
     def test_swiped_refuses_an_app_that_is_still_there(self):
         self.assertIn("still among the recent", self.play(drive.swiped, removable=False)[2])
+
+    def test_a_frozen_folder_costs_a_backup_only_without_a_second_try(self):
+        phone, out, error = self.play(drive.frozen)
+        self.assertIsNone(error, out)
+        self.assertEqual([ok for kind, ok in phone.backups if kind == "backup"], [True, False, True, True])
+        self.assertEqual(phone.commands.count("am unfreeze com.android.externalstorage"), 1)
+        self.assertIn("nothing to see here", self.play(drive.frozen, sdk=31)[1])
+
+    def test_a_frozen_folder_that_was_not_frozen_proves_nothing(self):
+        phone, _, error = self.play(drive.frozen, freezes=False)
+        self.assertIn("0 refused", error)
+        self.assertIn("am unfreeze com.android.externalstorage", phone.commands)
+        self.assertIn("with a second try", self.play(drive.frozen, tries_again=False)[2])
 
     def test_the_three_days_with_a_daily_file_each(self):
         for space in (None, "androidx.work.systemjobscheduler"):

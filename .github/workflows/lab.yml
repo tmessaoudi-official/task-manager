@@ -94,7 +94,7 @@ jobs:
             steps: doze cold restart swiped
             pass: native_store chain:doze chain:restart chain:swiped cold:cold_short
           - part: rights
-            steps: withdrawn force_stop
+            steps: withdrawn force_stop frozen
             pass: native_store chain:withdrawn chain:force_stop
           - part: limits
             steps: restricted restart_restricted bucket

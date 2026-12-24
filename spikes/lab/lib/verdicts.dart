@@ -390,7 +390,10 @@ Verdict bluetooth(Json report) {
 Verdict backup(Json report) {
   final start = _start(report, 'backup_started');
   if (start == null) return _notStarted;
-  final runs = _events(report, 'backup').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
+  // The emulator freezes the app of the folder on purpose, with a control run that has to fail: no answer about the phone.
+  bool counts(Json e) => _int(e, 'at') >= _int(start, 'at') && _data(e)['period'] != 'frozen';
+  final runs = _events(report, 'backup').where(counts).toList();
+  final refused = _events(report, 'backup_refused').where(counts).length;
   if (runs.isEmpty) return const Verdict(null, 'started, nothing written yet');
   final failures = runs.where((e) => _data(e)['ok'] != true).toList();
   List<int> files(String period) => [
@@ -406,6 +409,7 @@ Verdict backup(Json report) {
     '${daily.length} files of the daily job without opening the app',
     if (helpedCount > 0) '$helpedCount of them within an hour of an alarm',
     '${files('6h').length} of the six-hour job',
+    if (refused > 0) '$refused calls refused by the frozen app of the folder',
     if (failures.isNotEmpty) '${failures.length} failures (${_data(failures.last)['error']})',
   ].join(', ');
   // The job comes at least 24 hours after its last run, and later when the phone sleeps.

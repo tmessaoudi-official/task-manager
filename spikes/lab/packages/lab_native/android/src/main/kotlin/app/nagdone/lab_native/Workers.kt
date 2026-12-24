@@ -1,5 +1,7 @@
 package app.nagdone.lab_native
 
+import android.app.ActivityManager
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -23,10 +25,14 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -114,11 +120,21 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val store = LabStore.get(applicationContext)
         val period = inputData.getString("period") ?: "now"
-        val data = snapshot(applicationContext).put("period", period)
+        val data = snapshot(applicationContext).put("period", period).put("importance", importance())
             .put("opened_since_boot", store.meta("ui_boot") == store.boot().toString())
         LabRuntime.busy.incrementAndGet()
-        val error = runCatching { write(store.meta("folder"), period) }.exceptionOrNull()
-        LabRuntime.busy.decrementAndGet()
+        val error = try {
+            turn.withLock { write(store, period) }
+            null
+        } catch (stop: CancellationException) {
+            // The system took the run back: neither a file nor a failure.
+            store.event("backup_stopped", JSONObject().put("period", period).put("reason", if (isStopped) stopReason else JSONObject.NULL))
+            throw stop
+        } catch (failure: Exception) {
+            failure
+        } finally {
+            LabRuntime.busy.decrementAndGet()
+        }
         // Our own checks have fixed texts; a system message could name the folder, so only its type is kept.
         val text = error?.let { if (it is IllegalStateException) it.message else it.javaClass.simpleName }
         store.event("backup", data.put("ok", error == null).put("error", text ?: JSONObject.NULL))
@@ -126,21 +142,53 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         Result.success()
     }
 
-    private fun write(folder: String?, period: String) {
-        val tree = Uri.parse(checkNotNull(folder) { "no folder" })
+    private suspend fun write(store: LabStore, period: String) {
+        val tree = Uri.parse(checkNotNull(store.meta("folder")) { "no folder" })
         val resolver = applicationContext.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss"))
-        val file = checkNotNull(
-            DocumentsContract.createDocument(resolver, parent, "text/plain", "nagdone-lab-$stamp-$period.txt"),
-        ) { "not created" }
+        val file = checkNotNull(create(store, parent, "nagdone-lab-$stamp-$period.txt", period)) { "not created" }
         val text = "Nagdone lab test file, written at $stamp. You can delete it."
         checkNotNull(resolver.openOutputStream(file)) { "not writable" }.use { it.write(text.toByteArray()) }
         val back = checkNotNull(resolver.openInputStream(file)).use { it.readBytes().decodeToString() }
         check(back == text) { "read back differs" }
     }
 
+    /**
+     * The folder belongs to another app, and Android may have frozen it. It is woken for a caller that does visible or job
+     * work, not for one that counts as cached, and WorkManager also starts due work outside its own job. The first call is
+     * then refused, which the platform turns into a NullPointerException. With an unstable client the refusal ends the
+     * frozen app, so that the next try meets a new one; a stable client could end this process with it.
+     */
+    private suspend fun create(store: LabStore, parent: Uri, name: String, period: String): Uri? {
+        val tries = inputData.getInt("tries", TRIES)
+        for (attempt in 1..tries) {
+            val before = importance()
+            try {
+                return applicationContext.contentResolver.acquireUnstableContentProviderClient(parent)?.use {
+                    DocumentsContract.createDocument(ContentResolver.wrap(it), parent, "text/plain", name)
+                }
+            } catch (_: NullPointerException) {
+                store.event(
+                    "backup_refused",
+                    JSONObject().put("period", period).put("attempt", attempt).put("importance", before),
+                )
+            }
+            if (attempt < tries) delay(attempt * 2_000L)
+        }
+        return null
+    }
+
+    /** 400 is a cached process, for which Android wakes no other app. */
+    private fun importance(): Int =
+        ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance
+
     companion object {
+        private const val TRIES = 3
+
+        /** One backup at a time: two of them would share the connection to the app of the folder. */
+        private val turn = Mutex()
+
         fun start(context: Context) {
             check(LabStore.get(context).meta("folder") != null) { "Choose a folder first." }
             LabStore.get(context).event("backup_started", snapshot(context))
@@ -155,8 +203,9 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
 
         /** For the emulators: WorkManager refuses to run a periodic job before its time, even when the system forces it. */
-        fun once(context: Context) =
-            WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<BackupWorker>().build()).let { }
+        fun once(context: Context, period: String, tries: Int) = WorkManager.getInstance(context).enqueue(
+            OneTimeWorkRequestBuilder<BackupWorker>().setInputData(workDataOf("period" to period, "tries" to tries)).build(),
+        ).let { }
 
         fun stop(context: Context) =
             listOf(24, 6).forEach { WorkManager.getInstance(context).cancelUniqueWork("backup-$it") }

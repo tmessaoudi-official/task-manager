@@ -26,6 +26,7 @@ commit and the files; it reads and runs them itself, reports only what it can sh
 - A force stop cancels pending intents and disables widgets until the user opens the app. [Source: https://developer.android.com/about/versions/15/behavior-changes-all]
 - Jobs do not run in Doze outside maintenance windows. [Source: https://developer.android.com/training/monitoring-device-state/doze-standby]
 - A channel's behaviour is fixed at creation: version its id, one channel for each kind of notification. [Source: https://developer.android.com/develop/ui/views/notifications/channels]
+- An idle app is frozen, and a call to its provider can be refused while our own process counts as cached. `ContentResolver.call` then returns `null`, `deleteDocument` returns `true`: check for `null`, try again, list again. [Source: AOSP android-16.0.0_r1, `ContentResolver.java` `call()`, `DocumentsContract.java` `deleteDocument()`; lab run 51425643329]
 - A notification button never opens a screen through a receiver. [Source: https://developer.android.com/about/versions/12/behavior-changes-12]
 
 **Ask**: Which state does this test claim, which API or command proves it, and does the verdict read that signal? Which control had to
