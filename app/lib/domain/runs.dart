@@ -37,6 +37,11 @@ class TimedReminder {
   final NagLevel? level;
   final bool enabled;
   final DateTime updatedAt;
+
+  TimedReminder stamped(DateTime now) => switch (offsetMin) {
+    final offset? => TimedReminder.relative(id, offset, updatedAt: now, level: level, enabled: enabled),
+    null => TimedReminder.absolute(id, wall!, updatedAt: now, zone: zone, level: level, enabled: enabled),
+  };
 }
 
 /// What the rules below need to know of a task.

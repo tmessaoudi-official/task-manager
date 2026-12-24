@@ -14,7 +14,7 @@ The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audit
 - **Skeleton**: `app/`, `packages/nagdone_native/`, `tools/check-code.py`, workflow `ci.yml`. Before the phone results are read,
   only the pure rules in `app/lib/domain/` are written (ruling 2026-12-23): quick-add, the reminder chain, what a pass does to
   the runs and how they end, presses made while the app was closed, zones and days, sort keys, Today and Upcoming with the days
-  of Reschedule, sub-tasks, undo, and the settings.
+  of Reschedule, sub-tasks, what an edit or an undo does to reminders, and the settings.
 - **Lab, version 0.2.0**: rebuilt on 2026-12-23 so that no test passes without its condition (ruling "Rebuild first"). What it still
   cannot show is listed under "Known issues" of the plan.
 
