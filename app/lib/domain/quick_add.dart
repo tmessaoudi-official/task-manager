@@ -468,7 +468,11 @@ class _Parser {
         return _When(date: _plusDays(today, days), today: days == 0);
       }),
       _read(at, spoken == Language.en ? _weekdayEn : _weekdayFr, (match) => _weekdayOf(at, match, spoken, own)),
-      _read(at, spoken == Language.en ? _nextWeekEn : _nextWeekFr, (_) => _When(date: _plusDays(_weekOf(today), 7))),
+      _read(
+        at,
+        spoken == Language.en ? _nextWeekEn : _nextWeekFr,
+        (_) => _When(date: _plusDays(weekOf(today, settings.weekStart), 7)),
+      ),
       _read(at, spoken == Language.en ? _inDaysEn : _inDaysFr, (match) {
         final count = int.parse(match[1]!);
         final unit = match[2]!;
@@ -512,7 +516,10 @@ class _Parser {
     final names = spoken == Language.en ? _weekdaysEn : _weekdaysFr;
     final weekday = names.indexWhere((name) => name.startsWith(word)) + 1;
     if (match.namedGroup('next') != null) {
-      return _When(date: _plusDays(_weekOf(today), 7 + (weekday - settings.weekStart) % 7), named: true);
+      return _When(
+        date: _plusDays(weekOf(today, settings.weekStart), 7 + (weekday - settings.weekStart) % 7),
+        named: true,
+      );
     }
     return _When(date: _plusDays(today, (weekday - today.weekday - 1) % 7 + 1), named: true);
   }
@@ -529,8 +536,6 @@ class _Parser {
     }
     return null;
   }
-
-  DateTime _weekOf(DateTime day) => _plusDays(day, -((day.weekday - settings.weekStart) % 7));
 }
 
 int _max(int a, int b) => a > b ? a : b;

@@ -23,6 +23,9 @@ Duration _offsetAt(DateTime instant, Location zone) => zone.timeZone(instant.mil
 /// Midnight of the calendar day of [wall].
 DateTime dateOf(DateTime wall) => DateTime.utc(wall.year, wall.month, wall.day);
 
+/// The first day of the week that contains [day], for weeks that begin on the weekday [weekStart].
+DateTime weekOf(DateTime day, int weekStart) => day.subtract(Duration(days: (day.weekday - weekStart) % 7));
+
 int minuteOfDay(DateTime wall) => wall.hour * 60 + wall.minute;
 
 /// The logical day that contains [instant] (DAT-008); [dayStart] is in minutes after midnight.
