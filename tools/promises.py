@@ -6,7 +6,7 @@ docs/spec/05-tasks-notes.md (REC-001, REC-003, REC-006, REC-010). A row of docs/
 its reminders and what the user did; the result is every alert heard, how each run ended, and whether the Decide card
 asks about the task. tools/check-spec.py compares the two, and the Dart implementation must agree with every row.
 
-A pass runs whenever something changes, unless the row says `nopass`. Settings are the defaults: the day starts at 04:00,
+A pass runs whenever something changes, unless the row says `nopass`. Settings are the defaults, except that the day starts at 04:00:
 all-day reminders come at 09:00, quiet hours are 22:00 to 07:00. Times are wall-clock times of one zone without a clock
 change; those are the subject of recurrence.tsv.
 

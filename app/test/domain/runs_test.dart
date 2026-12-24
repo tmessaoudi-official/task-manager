@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/domain/nag_plan.dart';
 import 'package:nagdone/domain/runs.dart';
+import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/domain/zone.dart';
 import 'package:timezone/data/latest_all.dart';
 import 'package:timezone/timezone.dart';
@@ -19,7 +20,8 @@ String short(DateTime wall) => wall.toIso8601String().substring(5, 16).replaceFi
 
 /// One task on a phone: it posts what is due, and Dart runs a pass after every change and at the start of the day.
 class Phone {
-  Phone(this.task, this.start, this.zone, {this.settings = const RunSettings()}) : now = toInstant(wall(start), zone) {
+  Phone(this.task, this.start, this.zone, {this.settings = const RunSettings(dayStart: 4 * 60)})
+    : now = toInstant(wall(start), zone) {
     task = task.copyWith(updatedAt: now); // it is saved now
     pass();
   }
@@ -102,6 +104,26 @@ void main() {
   final paris = getLocation('Europe/Paris');
 
   final rows = readCorpus('outcomes').where((row) => row['since'] == 'M1').toList();
+  test('DAT-008: the day starts at midnight unless the caller says otherwise, as the setting does', () {
+    expect(const RunSettings().dayStart, Setting.dayStart.read(null));
+  });
+
+  test('DAT-008: with a day that starts at midnight, done at half past midnight is the next day', () {
+    String outcome(int dayStart) {
+      final phone = Phone(
+        taskOf('2026-12-02', '0'),
+        '2026-12-02 08:00',
+        paris,
+        settings: RunSettings(dayStart: dayStart),
+      );
+      phone.until('2026-12-03 01:00', {'2026-12-03 00:30': () => phone.end(RunEnd.done)});
+      return phone.outcomes;
+    }
+
+    expect(outcome(const RunSettings().dayStart), '12-02 09:00 late');
+    expect(outcome(4 * 60), '12-02 09:00 kept');
+  });
+
   test('QLT-003: the corpus has rows of M1', () => expect(rows, isNotEmpty));
   for (final row in rows) {
     test('NAG-013, NAG-018: ${row['id']} ${row['note']}', () {
@@ -254,7 +276,7 @@ void main() {
     test('the setting for all-day reminders moves a waiting run, and leaves one that rang alone', () {
       final phone = due9('2026-12-03 10:00', due: '2026-12-04');
       void set(int hour) => phone
-        ..settings = RunSettings(allDayReminder: hour * 60, allDayReminderChanged: phone.now)
+        ..settings = RunSettings(dayStart: 4 * 60, allDayReminder: hour * 60, allDayReminderChanged: phone.now)
         ..pass();
       set(8);
       expectOneLive(phone, '2026-12-04 08:00');
@@ -324,7 +346,7 @@ void main() {
     test('a new all-day time that is already past today: a waiting run stays, and none is made', () {
       final phone = due9('2026-12-03 10:00', due: '2026-12-04')..now = DateTime.utc(2026, 12, 4, 7, 30);
       phone
-        ..settings = RunSettings(allDayReminder: 8 * 60, allDayReminderChanged: phone.now)
+        ..settings = RunSettings(dayStart: 4 * 60, allDayReminder: 8 * 60, allDayReminderChanged: phone.now)
         ..pass();
       expectOneLive(phone, '2026-12-04 09:00');
       expect(phone.rules.pass([]), isEmpty);
@@ -336,7 +358,7 @@ void main() {
       phone.end(RunEnd.done, becomes: open.copyWith(open: false));
       phone
         ..task = open.copyWith(updatedAt: phone.now)
-        ..settings = RunSettings(allDayReminder: 20 * 60, allDayReminderChanged: phone.now)
+        ..settings = RunSettings(dayStart: 4 * 60, allDayReminder: 20 * 60, allDayReminderChanged: phone.now)
         ..pass();
       expectOneLive(phone, '2026-12-04 20:00');
       expect(phone.runs, hasLength(2));

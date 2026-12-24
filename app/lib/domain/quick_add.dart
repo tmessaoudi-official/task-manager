@@ -8,7 +8,7 @@ enum Language { en, fr }
 /// The settings that the parser reads (section 2.3 of the spec); clock times are minutes after midnight.
 class QuickAddSettings {
   const QuickAddSettings({
-    this.dayStart = 4 * 60,
+    this.dayStart = 0,
     this.weekStart = DateTime.monday,
     this.morning = 9 * 60,
     this.afternoon = 14 * 60,
@@ -52,6 +52,7 @@ class Draft {
     this.estimate,
     this.dueDate,
     this.dueMinute,
+    this.weekdayDiffers = false,
   });
 
   final String title;
@@ -83,6 +84,9 @@ class Draft {
   /// Midnight UTC of the calendar date; [dueMinute] is null when the task is due all day.
   final DateTime? dueDate;
   final int? dueMinute;
+
+  /// The weekday written before the date is not the one it falls on (CAP-004).
+  final bool weekdayDiffers;
 }
 
 /// Reads one line of quick-add text (CAP-002 to CAP-010). Pure: the same input gives the same draft.
@@ -155,6 +159,7 @@ class _When {
     this.today = false,
     this.midnight = false,
     this.nightAfter = false,
+    this.weekdayDiffers = false,
   });
 
   final DateTime? date;
@@ -169,6 +174,9 @@ class _When {
 
   /// Said with "evening" or "tonight" but after midnight, so one day later (CAP-005).
   final bool nightAfter;
+
+  /// Written after a weekday on which the date does not fall.
+  final bool weekdayDiffers;
 }
 
 /// A clock time as written.
@@ -277,6 +285,7 @@ class _Parser {
       estimate: estimate?.value as int?,
       dueDate: dueDate,
       dueMinute: dueMinute,
+      weekdayDiffers: (date?.value as _When?)?.weekdayDiffers ?? false,
       reminders: {
         if (dueMinute != null && settings.autoReminderTimed) 0,
         for (final token in taken)
@@ -512,28 +521,57 @@ class _Parser {
         if (unit.startsWith('m')) return _When(date: _plusMonths(today, count));
         return _When(date: _plusDays(today, unit.startsWith('d') || unit.startsWith('j') ? count : count * 7));
       }),
-      _read(at, _numeric, (match) => _dated(match[1]!, int.parse(match[2]!), match[3])),
-      _read(at, _iso, (match) => _dated(match[3]!, int.parse(match[2]!), match[1])),
-      for (final pattern in spoken == Language.en ? [_dayMonthEn, _monthDayEn, _monthDayYearEn] : [_dayMonthFr])
-        _read(at, pattern, (match) {
-          final month = match.namedGroup('month')!, day = match.namedGroup('day')!, year = match.namedGroup('year');
-          if (!own && month.length <= 3 && !_wholeMonths.contains(month)) return null;
-          if (!_isOrdinal(day, match.namedGroup('nth'))) return null;
-          // "dec 15, 2000 steps": after a comma, a year that is over is a number of something else.
-          if (pattern == _monthDayYearEn && int.parse(year!) < today.year) return null;
-          return _dated(day, _monthOf(month, spoken), year);
-        }),
-      if (spoken == Language.fr)
-        _read(at, _theDay, (match) {
-          final day = int.parse(match[1]!);
-          for (var month = 0; month < 12; month++) {
-            final date = DateTime.utc(today.year, today.month + month, day);
-            if (date.day == day && day > 0 && !date.isBefore(today)) return _When(date: date);
-          }
-          return null;
-        }),
-    ].nonNulls.toList();
-    return matches.isEmpty ? null : matches.reduce((a, b) => b.end > a.end ? b : a);
+      _calendarDateAt(at, spoken, own),
+      _weekdayAndDateAt(at, spoken, own),
+    ];
+    return _longest(matches);
+  }
+
+  _Match? _longest(List<_Match?> matches) =>
+      matches.nonNulls.fold(null, (best, match) => best == null || match.end > best.end ? match : best);
+
+  /// A date by its number: with a month, a year, or "le" before it.
+  _Match? _calendarDateAt(int at, Language spoken, bool own) => _longest([
+    _read(at, _numeric, (match) => _dated(match[1]!, int.parse(match[2]!), match[3])),
+    _read(at, _iso, (match) => _dated(match[3]!, int.parse(match[2]!), match[1])),
+    for (final pattern in spoken == Language.en ? [_dayMonthEn, _monthDayEn, _monthDayYearEn] : [_dayMonthFr])
+      _read(at, pattern, (match) {
+        final month = match.namedGroup('month')!, day = match.namedGroup('day')!, year = match.namedGroup('year');
+        if (!own && month.length <= 3 && !_wholeMonths.contains(month)) return null;
+        if (!_isOrdinal(day, match.namedGroup('nth'))) return null;
+        // "dec 15, 2000 steps": after a comma, a year that is over is a number of something else.
+        if (pattern == _monthDayYearEn && int.parse(year!) < today.year) return null;
+        return _dated(day, _monthOf(month, spoken), year);
+      }),
+    if (spoken == Language.fr)
+      _read(at, _theDay, (match) {
+        final day = int.parse(match[1]!);
+        for (var month = 0; month < 12; month++) {
+          final date = DateTime.utc(today.year, today.month + month, day);
+          if (date.day == day && day > 0 && !date.isBefore(today)) return _When(date: date);
+        }
+        return null;
+      }),
+  ]);
+
+  /// "vendredi 15 décembre", "friday, dec 15th": one date, which counts also when it falls on another weekday.
+  _Match? _weekdayAndDateAt(int at, Language spoken, bool own) {
+    final day = _read(
+      at,
+      spoken == Language.en ? _weekdayEn : _weekdayFr,
+      (match) => _weekdayOf(at, match, spoken, own),
+    );
+    if (day == null) return null;
+    final gap = _beforeDate.matchAsPrefix(text, day.end);
+    if (gap == null) return null;
+    // "vendredi le 15": there "le" belongs to the date itself.
+    final date = _calendarDateAt(gap.end, spoken, own) ?? _calendarDateAt(gap.start + gap[1]!.length, spoken, own);
+    if (date == null) return null;
+    final written = (date.value as _When).date!;
+    return (
+      end: date.end,
+      value: _When(date: written, named: true, weekdayDiffers: written.weekday != (day.value as _When).date!.weekday),
+    );
   }
 
   _When? _weekdayOf(int at, RegExpMatch match, Language spoken, bool own) {
@@ -660,3 +698,6 @@ final _dayMonthFr = _token('(?<day>\\d{1,2})(?<nth>er)?\\s+${_month(_monthsFr)}(
 final _monthDayEn = _token('${_month(_monthsEn)}\\s+$_dayEn(?:\\s+(?<year>\\d{4}))?');
 final _monthDayYearEn = _token('${_month(_monthsEn)}\\s+$_dayEn,\\s*(?<year>\\d{4})');
 final _theDay = _token(r'le\s+(\d{1,2})');
+
+/// Between a weekday and its date.
+final _beforeDate = RegExp(r'([.,]?\s+)(?:le\s+)?');

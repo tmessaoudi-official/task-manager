@@ -21,7 +21,7 @@ class Setting<T> {
 
   static final language = Setting._('language', 'system', _orNull(_oneOf(Language.values), 'system'));
   static final weekStart = Setting._('week_start', 'MO', _weekday);
-  static final dayStart = Setting._('day_start', '04:00', _clock);
+  static final dayStart = Setting._('day_start', '00:00', _clock);
   static final quietStart = Setting._('quiet_start', '22:00', _clock);
   static final quietEnd = Setting._('quiet_end', '07:00', _clock);
   static final defaultLevel = Setting._('default_nag_level', 'nudge', _oneOf(NagLevel.values));

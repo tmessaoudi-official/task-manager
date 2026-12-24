@@ -82,7 +82,7 @@ class RemindedTask {
 
 /// The settings that the rules read (section 2.3 of the spec), in minutes after midnight.
 class RunSettings {
-  const RunSettings({this.dayStart = 4 * 60, this.allDayReminder = 9 * 60, this.allDayReminderChanged});
+  const RunSettings({this.dayStart = 0, this.allDayReminder = 9 * 60, this.allDayReminderChanged});
 
   final int dayStart, allDayReminder;
   final DateTime? allDayReminderChanged;

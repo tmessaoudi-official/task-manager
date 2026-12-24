@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/domain/day_lists.dart';
+import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/domain/zone.dart';
 import 'package:timezone/data/latest_all.dart';
 import 'package:timezone/timezone.dart';
@@ -66,6 +67,27 @@ void main() {
     expect(words('2026-12-03 03:59'), seen);
     expect(words('2026-12-03 04:00'), [null, null, DayWord.yesterday, DayWord.today, DayWord.tomorrow]);
     expect(at('2027-03-28 12:00').wordOf(wall('2027-03-29')), DayWord.tomorrow);
+  });
+
+  test('DAT-008: the day starts at midnight unless the caller says otherwise, as the setting does', () {
+    expect(DayLists(now: DateTime.utc(2026), zone: UTC).dayStart, Setting.dayStart.read(null));
+  });
+
+  test('DAT-008: with a day that starts at midnight, half past midnight is the new day', () {
+    final lists = DayLists(now: toInstant(wall('2026-12-03 00:30'), paris), zone: paris);
+    final tasks = [
+      task('a', due: '2026-12-02'),
+      task('b', due: '2026-12-03'),
+      task('c', due: '2026-12-02 23:00'),
+      task('d', done: '2026-12-02 23:50'),
+      task('e', done: '2026-12-03 00:10'),
+      task('f', due: '2026-12-04 00:10'),
+    ];
+    expect(
+      {for (final MapEntry(:key, :value) in lists.today(tasks).entries) key: ids(value)},
+      {TodayGroup.overdue: 'c a', TodayGroup.allDay: 'b', TodayGroup.done: 'e'},
+    );
+    expect(upcoming(lists, tasks).first, '2026-12-04..2026-12-04: f');
   });
 
   group('TSK-008', () {
@@ -171,14 +193,21 @@ void main() {
       expect(lists.hasBell(task('c')), isFalse);
     });
 
-    test('TSK-005: open tasks of an archived project are in no list', () {
+    test('TSK-005: open tasks of an archived project are in no list, except while a reminder waits for an answer', () {
       final tasks = [
         task('a', due: '2026-12-01', archived: true),
         task('b', due: '2026-12-05', archived: true),
-        task('c', live: '2026-12-02 09:00', archived: true),
+        task('c', live: '2026-12-02 11:00', archived: true),
         task('d', done: '2026-12-02 09:00', archived: true),
+        task('e', live: '2026-12-02 09:00', archived: true),
+        task('f', due: '2026-12-01', live: '2026-12-01 09:00', archived: true),
+        task('g', due: '2026-12-05', live: '2026-12-02 09:30', archived: true),
       ];
-      expect(today('2026-12-02 10:00', tasks), {TodayGroup.done: 'd'});
+      expect(today('2026-12-02 10:00', tasks), {
+        TodayGroup.overdue: 'f',
+        TodayGroup.unanswered: 'e g',
+        TodayGroup.done: 'd',
+      });
       expect(upcoming(at('2026-12-02 10:00'), tasks), isEmpty);
     });
   });

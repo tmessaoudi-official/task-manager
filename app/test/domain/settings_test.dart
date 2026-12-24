@@ -29,7 +29,7 @@ void main() {
     for (final setting in Setting.all) {
       expect(setting.write(setting.read(null)), setting.defaultText, reason: setting.key);
     }
-    expect(Setting.dayStart.read(null), 4 * 60);
+    expect(Setting.dayStart.read(null), 0);
     expect(Setting.weekStart.read(null), DateTime.monday);
     expect(Setting.defaultLevel.read(null), NagLevel.nudge);
     expect(Setting.workDays.read(null), {1, 2, 3, 4, 5});

@@ -50,7 +50,7 @@ typedef UpcomingGroup = ({DateTime first, DateTime last, List<ListedTask> tasks}
 
 /// The lists that go by the logical day (DAT-008) at the instant [now], seen from the [zone] of the phone.
 class DayLists {
-  DayLists({required this.now, required this.zone, this.dayStart = 4 * 60, this.weekStart = DateTime.monday});
+  DayLists({required this.now, required this.zone, this.dayStart = 0, this.weekStart = DateTime.monday});
 
   final DateTime now;
   final Location zone;
@@ -119,11 +119,12 @@ class DayLists {
 
   TodayGroup? _groupOf(_Entry entry) {
     final (:task, :day, :at) = entry;
+    final rings = hasBell(task);
     if (task.completedAt != null) return _dayOf(task.completedAt!) == _today ? TodayGroup.done : null;
-    if (!_isListedOpen(task)) return null;
+    if (!_isListedOpen(task) && !rings) return null; // what rings can be found (TSK-005)
     if (day != null && day.isBefore(_today)) return TodayGroup.overdue;
     if (day == _today) return at == null ? TodayGroup.allDay : TodayGroup.timed;
-    return hasBell(task) ? TodayGroup.unanswered : null;
+    return rings ? TodayGroup.unanswered : null;
   }
 
   bool _isListedOpen(ListedTask task) => task.completedAt == null && !task.inArchivedProject;

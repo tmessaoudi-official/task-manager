@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/domain/nag_plan.dart';
 import 'package:nagdone/domain/quick_add.dart';
+import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/domain/zone.dart';
 import 'package:timezone/data/latest_all.dart';
 import 'package:timezone/timezone.dart';
@@ -19,7 +20,7 @@ void main() {
     String text, {
     String language = 'en',
     DateTime? now,
-    QuickAddSettings settings = const QuickAddSettings(),
+    QuickAddSettings settings = const QuickAddSettings(dayStart: 4 * 60),
   }) => parseQuickAdd(
     text,
     now: toInstant(now ?? reference, paris),
@@ -92,6 +93,50 @@ void main() {
     });
   }
 
+  test('DAT-008: the day starts at midnight unless the caller says otherwise, as the setting does', () {
+    expect(const QuickAddSettings().dayStart, Setting.dayStart.read(null));
+  });
+
+  test('DAT-008: with a day that starts at midnight, a line typed at half past midnight counts from the new day', () {
+    for (final (input, due) in [
+      ('call today', '2026-12-03'),
+      ('call tomorrow', '2026-12-04'),
+      ('call today 9:00', '2026-12-03 09:00'),
+      ('call tomorrow 0:15', '2026-12-04 00:15'),
+      ('call thursday', '2026-12-10'),
+      ('call friday', '2026-12-04'),
+      ('call tonight', '2026-12-03 20:00'),
+      ('call in 3 days', '2026-12-06'),
+      ('call 0:15', '2026-12-04 00:15'),
+      ('call at midnight', '2026-12-04 00:00'),
+    ]) {
+      final draft = parse(input, now: DateTime.utc(2026, 12, 3, 0, 30), settings: const QuickAddSettings());
+      expect([date(draft), time(draft)].nonNulls.join(' '), due, reason: input);
+    }
+  });
+
+  test('CAP-004: a weekday before a date that falls on another day is told, and the date counts', () {
+    for (final (language, input, differs) in [
+      ('fr', 'dentiste vendredi 15 décembre', true),
+      ('fr', 'dentiste mardi 15 décembre', false),
+      ('fr', 'dentiste vendredi le 15', true),
+      ('fr', 'dentiste 15 décembre', false),
+      ('fr', 'vendredi appeler Ali 15 décembre', false),
+      ('en', 'dentist fri 15/12', true),
+      ('en', 'dentist tuesday, december 15th', false),
+      ('en', 'dentist friday 9:00', false),
+      ('en', 'dentist next friday 15 dec', true),
+      ('fr', 'dentiste mardi prochain 15/12', false),
+      ('en', 'dentist friday 15 people', false),
+      ('en', 'dentist friday 15 dec then 16 dec', false),
+    ]) {
+      expect(parse(input, language: language).weekdayDiffers, differs, reason: input);
+    }
+    final draft = parse('dentiste vendredi 15 décembre 14h', language: 'fr');
+    expect([for (final token in draft.tokens) (token.start, token.end)], [(9, 29), (30, 33)]);
+    expect(parse(r'dentiste \vendredi 15 décembre', language: 'fr').title, 'dentiste vendredi 15 décembre');
+  });
+
   // Rules of chapter 4 that no corpus row covers.
   void check(String rule, String input, String title, {String language = 'en', String? due, DateTime? now}) =>
       test('$rule: $input', () {
@@ -112,6 +157,9 @@ void main() {
   check('CAP-004', 'loyer le 31', 'loyer', language: 'fr', due: '2027-01-31', now: DateTime.utc(2027, 1, 31, 10));
   check('CAP-004', 'visite le 31', 'visite', language: 'fr', due: '2027-03-31', now: DateTime.utc(2027, 2, 10, 10));
   check('CAP-004', 'dentist wednesday', 'dentist', due: '2026-12-09');
+  check('CAP-004', 'dentiste vendredi le 4 décembre', 'dentiste', language: 'fr', due: '2026-12-04');
+  check('CAP-004', 'dentist next tuesday 15 december', 'dentist', due: '2026-12-15');
+  check('CAP-004', 'dentist on friday, 4 december', 'dentist', due: '2026-12-04');
   check('CAP-005', 'call at 12am', 'call', due: '2026-12-03 00:00');
   check('CAP-005', 'call 12pm', 'call', due: '2026-12-02 12:00');
   check('CAP-005', 'shift 24h', 'shift 24h');

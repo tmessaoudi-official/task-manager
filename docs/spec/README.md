@@ -67,7 +67,7 @@ The checker verifies that every requirement has the form above, that every ID re
 | Native store | `native.db`, scheduler state and pending actions, opened by native code only. |
 | Moment | A real-world cue the phone can observe; in Phase 1, a Bluetooth device connecting or disconnecting. |
 | Ledger | The record of runs and their outcomes: kept, late, broken, moved, released. |
-| Logical day | A day that starts at the `day_start` setting instead of midnight. |
+| Logical day | A day that starts at the `day_start` setting, which is midnight until the user says otherwise. |
 | Adaptive rule | A fixed rule that adjusts what the app shows or proposes, computed on the phone from the user's own history (chapter 16). |
 | Reference phone | The author's daily Android phone, fixed in Phase 0 (QLT-001). |
 
