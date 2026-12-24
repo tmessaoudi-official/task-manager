@@ -11,13 +11,15 @@ The spec (`docs/spec/`, 249 requirements) is written and reviewed, and was audit
 - **Waiting for a real phone**: SPK-001, 002, 003, 007 and 008. The app `spikes/lab` measures them and
   [`phone-guide.md`](../spikes/phone-guide.md) says how. Emulators only show that the lab works. They answer none of the five.
 - **Skeleton**: `app/`, `packages/nagdone_native/`, `tools/check-code.py`, workflow `ci.yml`. Before the phone results are read,
-  only the pure rules in `app/lib/domain/` are written (ruling 2026-12-23): quick-add, the reminder chain, zones and days so far.
+  only the pure rules in `app/lib/domain/` are written (ruling 2026-12-23): quick-add, the reminder chain, zones and days,
+  sort keys so far.
 - **Known limits of the lab**: the audit found tests that can pass without their condition. They are listed under "Known issues" of
   the plan; the lab is frozen until the user decides.
 
 Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 docs/resume/sabotage.py .`;
 `python3 docs/resume/reminder_model.py spec`; `python3 docs/resume/run_lifecycle.py .`; `python3 tools/check-code.py` and
-`python3 tools/test_check_code.py` (after `flutter pub get` in `app/`); in `app/`, `flutter analyze` and `flutter test`.
+`python3 tools/test_check_code.py` (after `flutter pub get` in `app/`); in `app/`, `flutter analyze` and `flutter test`;
+`python3 tools/test_domain.py`.
 
 ## Next
 0. The lab package to test is the artifact `lab` of workflow run 50948079544 (all six emulator jobs green, kept until

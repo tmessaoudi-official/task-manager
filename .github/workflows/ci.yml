@@ -92,6 +92,10 @@ jobs:
         run: |
           . var/toolchain/env.sh
           cd app && flutter test
+      - name: The domain tests catch planted errors
+        run: |
+          . var/toolchain/env.sh
+          python3 tools/test_domain.py
       - name: Release build
         run: |
           . var/toolchain/env.sh
