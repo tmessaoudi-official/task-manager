@@ -96,6 +96,7 @@ class Run {
     this.outcome,
     this.endedAt,
     this.posted,
+    this.snoozeCount = 0,
   });
 
   /// Null for a run that is not stored yet.
@@ -119,21 +120,30 @@ class Run {
 
   /// Whether native code has posted the current chain; null when it has no row for this run.
   final bool? posted;
+  final int snoozeCount;
 
   bool get isLive => outcome == null;
   DateTime get start => chainStart ?? scheduledAt;
 
-  Run copyWith({DateTime? chainStart, RunOutcome? outcome, DateTime? endedAt, bool? posted}) => Run(
+  Run copyWith({
+    DateTime? scheduledAt,
+    DateTime? chainStart,
+    RunOutcome? outcome,
+    DateTime? endedAt,
+    bool? posted,
+    int? snoozeCount,
+  }) => Run(
     id: id,
     reminder: reminder,
     key: key,
-    scheduledAt: scheduledAt,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
     level: level,
     promise: promise,
     chainStart: chainStart ?? this.chainStart,
     outcome: outcome ?? this.outcome,
     endedAt: endedAt ?? this.endedAt,
     posted: posted ?? this.posted,
+    snoozeCount: snoozeCount ?? this.snoozeCount,
   );
 }
 
