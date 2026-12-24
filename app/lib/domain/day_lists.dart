@@ -39,6 +39,9 @@ class ListedTask {
 /// The groups of Today in the order of the screen (TSK-008).
 enum TodayGroup { overdue, timed, allDay, unanswered, done }
 
+/// The one-tap choices of Reschedule (TSK-010) in the order of the menu.
+enum DayChoice { today, tomorrow, weekend, nextWeek }
+
 /// One day of Upcoming, or one week after the seven single days (TSK-009).
 typedef UpcomingGroup = ({DateTime first, DateTime last, List<ListedTask> tasks});
 
@@ -90,6 +93,27 @@ class DayLists {
   /// Whether a reminder of [task] has rung and waits for an answer.
   bool hasBell(ListedTask task) => task.liveRunAt != null && !task.liveRunAt!.isAfter(now);
 
+  /// What Reschedule offers, with the logical day that each choice names. On Saturday and Sunday the weekend is here.
+  Map<DayChoice, DateTime> get choices => {
+    DayChoice.today: _today,
+    DayChoice.tomorrow: _today.add(const Duration(days: 1)),
+    if (_today.weekday < DateTime.saturday)
+      DayChoice.weekend: _today.add(Duration(days: DateTime.saturday - _today.weekday)),
+    DayChoice.nextWeek: weekOf(_today, weekStart).add(const Duration(days: 7)),
+  };
+
+  /// The due date that puts [task] under the logical day [day] when its time of day stays (TSK-010): the first date on
+  /// which that time comes at or after the start of the day.
+  DateTime dueDateOn(DateTime day, ListedTask task) {
+    if (task.dueMinute == null) return day;
+    final start = toInstant(day.add(Duration(minutes: dayStart)), zone);
+    var date = day.subtract(const Duration(days: 1));
+    while (_dueOn(date, task).isBefore(start)) {
+      date = date.add(const Duration(days: 1));
+    }
+    return date;
+  }
+
   TodayGroup? _groupOf(_Entry entry) {
     final (:task, :day, :at) = entry;
     if (task.completedAt != null) return _dayOf(task.completedAt!) == _today ? TodayGroup.done : null;
@@ -115,10 +139,13 @@ class DayLists {
 
   DateTime _dayOf(DateTime instant) => logicalDay(instant, zone, dayStart: dayStart);
 
+  DateTime _dueOn(DateTime date, ListedTask task) =>
+      toInstant(date.add(Duration(minutes: task.dueMinute!)), task.dueZone ?? zone);
+
   _Entry _entryOf(ListedTask task) {
-    final date = task.dueDate, minute = task.dueMinute;
-    if (date == null || minute == null) return (task: task, day: date, at: null);
-    final at = toInstant(date.add(Duration(minutes: minute)), task.dueZone ?? zone);
+    final date = task.dueDate;
+    if (date == null || task.dueMinute == null) return (task: task, day: date, at: null);
+    final at = _dueOn(date, task);
     return (task: task, day: _dayOf(at), at: at);
   }
 }

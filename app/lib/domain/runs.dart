@@ -181,6 +181,15 @@ class RunRules {
           : run,
   ];
 
+  /// "This time has passed: no reminder will come" (UIX-006, TSK-010): the task as saved now has reminders, all past.
+  bool get timeHasPassed {
+    final times = [
+      for (final reminder in task.reminders)
+        if (reminder.enabled) ?_step0(reminder)?.at,
+    ];
+    return times.isNotEmpty && !times.any((at) => at.isAfter(now));
+  }
+
   RunOutcome _outcome(Run run, RunEnd end) {
     if (end == RunEnd.done) return _isEarly(run) || !now.isAfter(_keptUntil(run)) ? RunOutcome.kept : RunOutcome.late;
     if (run.scheduledAt.isAfter(now)) return RunOutcome.cancelled;

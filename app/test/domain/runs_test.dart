@@ -163,6 +163,26 @@ void main() {
       expect(at('2026-12-04 09:00').pass(ended).single.outcome, RunOutcome.kept);
     });
 
+    test('UIX-006, TSK-010: the time has passed when no enabled reminder lies ahead, and only when there is one', () {
+      for (final (due, reminders, passed) in [
+        ('2026-12-04 09:00', '0', true), // exactly now
+        ('2026-12-04 09:01', '0', false),
+        ('2026-12-04 09:01', '-60', true),
+        ('2026-12-04 08:00', '0,2026-12-04 10:00', false),
+        ('2026-12-04', '0', true), // all day, reminded at 09:00
+        ('2026-12-04 08:00', '-', false),
+        ('-', '0', false),
+      ]) {
+        final rules = RunRules(taskOf(due, reminders), zone: paris, now: toInstant(wall('2026-12-04 09:00'), paris));
+        expect(rules.timeHasPassed, passed, reason: '$due $reminders');
+      }
+      final disabled = taskOf(
+        '2026-12-04 08:00',
+        '0',
+      ).copyWith(reminders: [TimedReminder.relative('r0', 0, enabled: false, updatedAt: _saved)]);
+      expect(RunRules(disabled, zone: paris, now: toInstant(wall('2026-12-04 09:00'), paris)).timeHasPassed, isFalse);
+    });
+
     test('"1 day before" added two hours before the due creates no run', () {
       final phone = due9('2026-12-04 07:00');
       phone.task = taskOf('2026-12-04 09:00', '0,-1440').copyWith(updatedAt: phone.now);

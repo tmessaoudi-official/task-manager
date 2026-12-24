@@ -219,6 +219,86 @@ void main() {
     });
   });
 
+  group('TSK-010', () {
+    String on(DateTime date) => '$date'.substring(5, 10);
+    List<String> choices(DayLists lists) => [
+      for (final MapEntry(:key, :value) in lists.choices.entries) '${key.name} ${on(value)}',
+    ];
+
+    test('today, tomorrow, the coming Saturday and the first day of next week', () {
+      // Wednesday, Friday, Saturday, Sunday; the week begins on Monday
+      expect(choices(at('2026-12-02 10:00')), ['today 12-02', 'tomorrow 12-03', 'weekend 12-05', 'nextWeek 12-07']);
+      expect(choices(at('2026-12-04 10:00')), ['today 12-04', 'tomorrow 12-05', 'weekend 12-05', 'nextWeek 12-07']);
+      expect(choices(at('2026-12-05 10:00')), ['today 12-05', 'tomorrow 12-06', 'nextWeek 12-07']);
+      expect(choices(at('2026-12-06 10:00')), ['today 12-06', 'tomorrow 12-07', 'nextWeek 12-07']);
+      expect(choices(at('2026-12-06 10:00', weekStart: DateTime.sunday)).last, 'nextWeek 12-13');
+      expect(choices(at('2026-12-05 03:59')).first, 'today 12-04'); // the night after Friday
+    });
+
+    test('the time of day stays; before the start of the day it is the night that ends the day', () {
+      for (final (now, time, today, tomorrow) in [
+        ('2026-12-02 22:00', '00:30', '12-03', '12-04'),
+        ('2026-12-02 22:00', '15:00', '12-02', '12-03'),
+        ('2026-12-03 01:00', '00:30', '12-03', '12-04'),
+        ('2026-12-03 01:00', '15:00', '12-02', '12-03'),
+        ('2026-12-03 01:00', '04:00', '12-02', '12-03'),
+      ]) {
+        final lists = at(now), moved = task('a', due: '2026-11-01 $time');
+        expect(on(lists.dueDateOn(lists.choices[DayChoice.today]!, moved)), today, reason: '$now $time');
+        expect(on(lists.dueDateOn(lists.choices[DayChoice.tomorrow]!, moved)), tomorrow, reason: '$now $time');
+      }
+    });
+
+    test('all day: the day itself', () {
+      expect(on(at('2026-12-03 01:00').dueDateOn(wall('2026-12-02'), task('a', due: '2026-11-01'))), '12-02');
+    });
+
+    test('a task with its own zone keeps its time there and stands under the day of the phone', () {
+      for (final (zone, time, date) in [
+        ('Asia/Tokyo', '09:00', '12-03'), // 01:00 in Paris
+        ('Asia/Tokyo', '13:00', '12-02'), // 05:00
+        ('Pacific/Auckland', '01:00', '12-03'), // 13:00 of the day before
+        ('America/Los_Angeles', '20:00', '12-01'), // 05:00 of the next day
+      ]) {
+        final moved = task('a', due: '2026-11-01 $time', zone: getLocation(zone));
+        expect(on(at('2026-12-02 10:00').dueDateOn(wall('2026-12-02'), moved)), date, reason: '$zone $time');
+      }
+    });
+
+    test('the task stands under the day that was chosen, in every zone and when the clocks change', () {
+      final random = Random(2);
+      final zones = [
+        for (final name in ['Europe/Paris', 'America/New_York', 'Australia/Lord_Howe', 'Europe/Amsterdam'])
+          getLocation(name),
+      ];
+      // The days before the clock changes of 2027 in these zones, for half of the rounds.
+      final near = [
+        for (final day in ['03-13', '03-27', '04-03', '10-02', '10-30', '11-06']) wall('2027-$day'),
+      ];
+      var nextDay = 0;
+      for (var round = 0; round < 20000; round++) {
+        final zone = zones[random.nextInt(4)], own = random.nextBool() ? null : zones[random.nextInt(4)];
+        final day = random.nextBool() ? near[random.nextInt(6)] : DateTime.utc(2027, 1, 1 + random.nextInt(365));
+        final now = day.add(Duration(minutes: random.nextInt(2 * 1440)));
+        final lists = DayLists(now: now, zone: zone, dayStart: random.nextInt(7) * 60);
+        final minute = random.nextInt(1440);
+        final moved = ListedTask(id: 'a', sortKey: 'a0', dueDate: DateTime.utc(2026), dueMinute: minute, dueZone: own);
+        for (final chosen in lists.choices.values) {
+          DateTime on(DateTime date) => toInstant(date.add(Duration(minutes: minute)), own ?? zone);
+          DateTime landsOn(DateTime date) => logicalDay(on(date), zone, dayStart: lists.dayStart);
+          final date = lists.dueDateOn(chosen, moved);
+          if (landsOn(date) == chosen) continue;
+          // A clock change here or there can leave a day without the time of another zone: the next day then.
+          nextDay++;
+          expect(own, isNot(anyOf(isNull, zone)));
+          expect(landsOn(date), chosen.add(const Duration(days: 1)));
+          expect(landsOn(date.subtract(const Duration(days: 1))).isBefore(chosen), isTrue);
+        }
+      }
+      expect(nextDay, greaterThan(0));
+    });
+  });
+
   test(
     'TSK-008, TSK-009: no open task with a due or a waiting reminder is lost, in any zone, also when clocks change',
     () {
