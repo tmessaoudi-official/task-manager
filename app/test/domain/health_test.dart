@@ -48,6 +48,8 @@ void main() {
 
   test('REM-016: a test that is still running raises no banner', () {
     expect(banner(phone(), result: SelfTest.running), isNull);
+    expect(banner(phone(build: 'b3'), result: SelfTest.running), isNull);
+    expect(banner(phone(exact: false), result: SelfTest.running), FixIt.noExactAlarms);
   });
 
   test('REM-015: the test passes at 5,000 ms or less, and fails without a row after a minute', () {

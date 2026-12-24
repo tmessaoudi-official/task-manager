@@ -33,6 +33,7 @@ FixIt? fixIt(SchedulerHealth health, {required String? testedBuild, required Sel
   if (health.batteryRestricted || health.restrictedBucket) return FixIt.heldBack;
   return switch (lastTest) {
     SelfTest.late || SelfTest.missing || SelfTest.notPermitted => FixIt.testFailed,
+    SelfTest.running => null,
     _ => testedBuild == health.build ? null : FixIt.notTested,
   };
 }

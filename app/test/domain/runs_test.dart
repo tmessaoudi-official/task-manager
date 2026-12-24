@@ -428,16 +428,19 @@ void main() {
   group('NAG-013:', () {
     Phone rang() => Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:00', paris)..until('2026-12-04 09:01');
 
-    test('changed or deleted after step 0 is moved, dropped is released, one minute before step 0 is cancelled', () {
-      expect((rang()..end(RunEnd.changed)).runs.first.outcome, RunOutcome.moved);
-      expect((rang()..end(RunEnd.drop)).runs.first.outcome, RunOutcome.released);
-      for (final end in [RunEnd.changed, RunEnd.drop]) {
+    test(
+      'TSK-003: changed or deleted after step 0 is moved, dropped is released, one minute before step 0 is cancelled',
+      () {
+        expect((rang()..end(RunEnd.changed)).runs.first.outcome, RunOutcome.moved);
+        expect((rang()..end(RunEnd.drop)).runs.first.outcome, RunOutcome.released);
+        for (final end in [RunEnd.changed, RunEnd.drop]) {
+          final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:59', paris);
+          expect(phone.rules.end(phone.runs, end).single.outcome, RunOutcome.cancelled);
+        }
         final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:59', paris);
-        expect(phone.rules.end(phone.runs, end).single.outcome, RunOutcome.cancelled);
-      }
-      final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:59', paris);
-      expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, RunOutcome.kept);
-    });
+        expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, RunOutcome.kept);
+      },
+    );
 
     test('kept up to 60 minutes, late one second later', () {
       Run doneAt(DateTime now) {
