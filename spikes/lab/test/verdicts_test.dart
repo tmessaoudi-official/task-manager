@@ -10,12 +10,13 @@ Json _report({
   List<Json> presses = const [],
   List<Json> events = const [],
   int now = _t0 + 60 * _minute,
+  int widgets = 1,
 }) => {
   'fires': fires,
   'deliveries': deliveries,
   'presses': presses,
   'events': events,
-  'condition': <String, Object?>{'now': now},
+  'condition': <String, Object?>{'now': now, 'widget_count': widgets},
 };
 
 Json _event(String kind, Json data, {int at = _t0, int pid = 1, int boot = 1}) => {
@@ -469,6 +470,13 @@ void main() {
       expect(judge([turn(1), drawn(0, 200), turn(2), drawn(2, 200)]).ok, isFalse);
       expect(judge([turn(2), drawn(2, 200)]).ok, isNull, reason: 'the first of two turns is missing');
       expect(judge([]).ok, isFalse, reason: 'four days and no alarm');
+    });
+    test('a widget that has left the home screen proves nothing about the page', () {
+      final events = [start, turn(1)], now = lastTurn([turn(1)]) + 10 * _minute;
+      expect(widgetDays(_report(events: events, now: now)).ok, isFalse);
+      final gone = widgetDays(_report(events: events, now: now, widgets: 0));
+      expect(gone.ok, isNull);
+      expect(gone.text, contains('no longer on the home screen'));
     });
     test('does not disturb the test of the same day, nor the other way round', () {
       final short = _event('widget_started', {

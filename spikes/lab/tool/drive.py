@@ -144,6 +144,16 @@ def root():
     adb("wait-for-device")
 
 
+def restart():
+    """Restarts as a person does. `adb reboot` skips the orderly end, and what the system or the home screen saved in the
+    last minute is lost: a widget placed just before it was gone afterwards."""
+    before = sh("cat /proc/sys/kernel/random/boot_id")
+    sh("sync; svc power reboot", check=False)
+    # Without a phone the answer is empty; only another id proves that this is not the old boot, still going down.
+    wait_for("a new boot", lambda: sh("cat /proc/sys/kernel/random/boot_id", check=False) not in ("", before), 400, 3)
+    wait_for("boot", lambda: sh("getprop sys.boot_completed", check=False) == "1", 400, 3)
+
+
 def wait_boot():
     adb("wait-for-device", timeout=300)
     wait_for("boot", lambda: sh("getprop sys.boot_completed", check=False) == "1", 400, 3)
@@ -324,8 +334,7 @@ def restart_restricted():
     start = time.time()
     send("chain", test="restart_restricted", n=3, first=300, gap=30)
     time.sleep(5)
-    adb("reboot")
-    time.sleep(15)
+    restart()
     wait_boot()
     # Asking for a report would start the app and so release what the phone holds back.
     time.sleep(max(0, start + 400 - time.time()))
@@ -382,8 +391,7 @@ def widget_restart():
     start = time.time()
     send("ui", test="widget_restart")
     wait_for("widget rows", lambda: [e for e in events("widget_started") if e["data"]["first"] == "w-day0-1"], 30, 2)
-    adb("reboot")
-    time.sleep(15)
+    restart()
     wait_boot()
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     log(sh("dumpsys deviceidle force-idle deep", check=False))
@@ -417,8 +425,7 @@ def restart():
     send("ui", test="backup")
     send("chain", test="restart", n=4, first=300, gap=30)
     time.sleep(5)
-    adb("reboot")
-    time.sleep(15)
+    restart()
     wait_boot()
     fires("restart", 4, 480)
     send("backup")
@@ -434,10 +441,7 @@ def restart_locked():
         start = time.time()
         send("chain", test="restart_locked", n=3, first=240, gap=60)
         time.sleep(5)
-        adb("reboot")
-        time.sleep(15)
-        adb("wait-for-device", timeout=300)
-        wait_for("boot", lambda: sh("getprop sys.boot_completed", check=False) == "1", 400, 3)
+        restart()
         time.sleep(max(0, start + 330 - time.time()))
         if sh("getprop sys.user.0.ce_available") == "true":
             raise RuntimeError("the phone was not locked")
@@ -468,10 +472,12 @@ def days():
     plan = wait_for("the start", lambda: [e for e in events("chain_started") if e["data"]["test"] == "three_days"], 30, 2)[-1]["data"]["plan"]
     turn = wait_for("the widget", lambda: [e for e in events("widget_started") if e["data"]["first"].startswith("w-day")], 30, 2)[-1]["data"]["turn_at"]
     began = events("backup_started")[-1]["at"]
-    adb("reboot")
-    time.sleep(15)
+    restart()
     wait_boot()
     root()
+    time.sleep(20)   # the home screen checks its widgets while it loads
+    if not report()["condition"]["widget_count"]:
+        raise RuntimeError("the widget did not survive the restart")
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     day = 86_400_000
     jobs = [began + n * day + n * 300_000 for n in (1, 2, 3)]   # each more than a day after the one before it
@@ -484,10 +490,13 @@ def days():
             log(sh("dumpsys deviceidle force-idle deep", check=False))
         time.sleep(22)
         if at in jobs:
-            sh("dumpsys deviceidle unforce")
+            # Once a day the phone is picked up and charged: until then Android keeps the job waiting, also when forced.
+            sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
+            time.sleep(3)
             for job in sorted(set(re.findall(rf"JOB #u0a\d+/(\d+): \w+ {re.escape(APP)}/", sh("dumpsys jobscheduler")))):
                 log(sh(f"cmd jobscheduler run -f {APP} {job}", check=False))
             time.sleep(15)
+            sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     done = "Lab: the three days are done"
     shown = done in sh("dumpsys notification --noredact")
     data = report()
@@ -572,7 +581,7 @@ def main():
             failed.append(step.__name__)
             shot(f"failed-{step.__name__}")
         (OUT / "report.json").write_text(json.dumps(report(), indent=1, ensure_ascii=False))
-    (OUT / "logcat.txt").write_text(sh("logcat -d -v time | grep -E 'nagdone|flutter|AndroidRuntime' | tail -3000", check=False))
+    (OUT / "logcat.txt").write_text(sh("logcat -d -v time | grep -E 'nagdone|flutter|AndroidRuntime|AppWidget|Launcher' | tail -3000", check=False))
     log(f"failed steps: {failed or 'none'}")
     sys.exit(1 if failed else 0)
 

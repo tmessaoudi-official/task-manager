@@ -468,7 +468,12 @@ Verdict widgetDays(Json report) {
     if (delays.isNotEmpty) 'slowest shown ${seconds(delays.reduce(max))} after the start of the day',
     if (delays.length < turns.length) '${turns.length - delays.length} never shown',
   ].join(', ');
-  if (delays.length < turns.length) return Verdict(false, text);
+  if (delays.length < turns.length) {
+    final gone = (report['condition'] as Json?)?['widget_count'] == 0;
+    return gone
+        ? Verdict(null, '$text. The widget is no longer on the home screen: please repeat')
+        : Verdict(false, text);
+  }
   final proven =
       turns.length >= due &&
       asleep > 0 &&
