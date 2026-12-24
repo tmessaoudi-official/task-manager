@@ -10,9 +10,11 @@ The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audit
   database). Reports are in [`docs/spikes/`](../spikes); what they change is already in the chapters.
 - **Waiting for a real phone**: SPK-001, 002, 003, 007 and 008. The app `spikes/lab` measures them and
   [`phone-guide.md`](../spikes/phone-guide.md) says how. Emulators only show that the lab works. They answer none of the five.
+  `python3 spikes/lab/tool/test_drive.py` plays the emulator driver on a pretended phone: run it before a push that touches the driver.
 - **Skeleton**: `app/`, `packages/nagdone_native/`, `tools/check-code.py`, workflow `ci.yml`. Before the phone results are read,
   only the pure rules in `app/lib/domain/` are written (ruling 2026-12-23): quick-add, the reminder chain, what a pass does to
-  the runs and how they end, zones and days, sort keys, Today and Upcoming with the days of Reschedule, and the settings.
+  the runs and how they end, presses made while the app was closed, zones and days, sort keys, Today and Upcoming with the days
+  of Reschedule, sub-tasks, and the settings.
 - **Lab, version 0.2.0**: rebuilt on 2026-12-23 so that no test passes without its condition (ruling "Rebuild first"). What it still
   cannot show is listed under "Known issues" of the plan.
 
