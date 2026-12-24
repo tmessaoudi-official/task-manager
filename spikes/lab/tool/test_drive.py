@@ -22,9 +22,10 @@ class Phone:
     """Answers adb. Its clock is also the one of the driver: sleeping moves it on. Its home screen saves a new widget when it
     is next shown, and forgets one that it has not saved when the phone restarts (seen on API 31 and 36, run 51410402667)."""
 
-    def __init__(self, gestures=99, removable=True, restarts=True, placed=False, shown=True, saved=True, jobs=True, silent=None):
+    def __init__(self, gestures=99, removable=True, restarts=True, placed=False, shown=True, saved=True, jobs=True, silent=None, space=None):
         self.now, self.boot, self.going_down = 1_800_000_000.0, 1, 0
         self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, placed, jobs
+        self.space = space
         self.silent = silent   # the reminder that never comes
         self.shown, self.saves, self.saved_widget, self.on_home = shown, saved, placed, False
         self.recent, self.awake, self.charging, self.offset, self.pin = True, True, True, 0, False
@@ -96,8 +97,10 @@ class Phone:
         elif command.startswith("date @"):
             self.offset = int(command[6:]) - self.now
         elif command == "dumpsys jobscheduler":
-            return "JOB #u0a216/7: abc123 app.nagdone.lab/androidx.work.impl.background.systemjob.SystemJobService"
-        elif command.startswith("cmd jobscheduler run"):
+            # As Android 12 and Android 16 write it: since 14, the jobs of WorkManager live in a namespace.
+            name = "app.nagdone.lab/androidx.work.impl.background.systemjob.SystemJobService"
+            return f"JOB {self.space}:u0a216/7: abc123 @{self.space}@{name}" if self.space else f"JOB #u0a216/7: abc123 {name}"
+        elif command == f"cmd jobscheduler run -f {'-n ' + self.space + ' ' if self.space else ''}app.nagdone.lab 7":
             self.files += self.jobs and self.awake and self.charging
         elif command.startswith("dumpsys notification"):
             return "Lab: the three days are done" if self.plan and len(self.fired) == len(self.plan) else ""
@@ -181,9 +184,10 @@ class Steps(unittest.TestCase):
         self.assertIn("still among the recent", self.play(drive.swiped, removable=False)[2])
 
     def test_the_three_days_with_a_daily_file_each(self):
-        phone, out, error = self.play(drive.days)
-        self.assertIsNone(error, out)
-        self.assertEqual((phone.files, len(phone.fired), phone.boot), (3, 4, 2))
+        for space in (None, "androidx.work.systemjobscheduler"):
+            phone, out, error = self.play(drive.days, space=space)
+            self.assertIsNone(error, out)
+            self.assertEqual((phone.files, len(phone.fired), phone.boot), (3, 4, 2))
 
     def test_the_three_days_refuse_a_lost_widget_or_missing_files(self):
         self.assertIn("on the home screen", self.play(drive.days, shown=False)[2])

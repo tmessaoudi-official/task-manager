@@ -292,6 +292,23 @@ void main() {
       });
     });
 
+    test('a restart behind a lock counts only when the unlock came after the first reminder', () {
+      String text(List<Json> events) => judge(
+        'restart_locked',
+        [_fire('restart_locked', 2, 20, boot: 2)],
+        deliveries: [_missed('restart_locked', 0, 1, at: _t0 + 2 * _minute + 5000)],
+        events: events,
+      ).text;
+      final unlocked = _t0 + 2 * _minute + 5000;
+      expect(
+        text([_restarted(at: unlocked)]),
+        allOf(startsWith('recorded: 1 of 3'), contains('2 due while the phone was starting')),
+      );
+      expect(text([_restarted(at: _t0 + _minute - 1000)]), contains('was not locked long enough'));
+      expect(text([]), contains('was not locked long enough'));
+      expect(text([_restarted(at: unlocked, why: 'app_open')]), contains('was not locked long enough'));
+    });
+
     test('a withdrawn permission says who announced the missed steps, and how late', () {
       String text(String why) => judge(
         'withdrawn',

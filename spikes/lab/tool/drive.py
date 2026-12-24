@@ -527,8 +527,12 @@ def days():
             # Once a day the phone is picked up and charged: until then Android keeps the job waiting, also when forced.
             sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
             time.sleep(3)
-            for job in sorted(set(re.findall(rf"JOB #u0a\d+/(\d+): \w+ {re.escape(APP)}/", sh("dumpsys jobscheduler")))):
-                log(sh(f"cmd jobscheduler run -f {APP} {job}", check=False))
+            # "JOB #u0a145/7: …" or, since Android 14, "JOB <namespace>:u0a216/7: …" (JobStatus.printUniqueId).
+            jobs_now = sorted(set(re.findall(rf"JOB (?:#|(\S+):)u0a\d+/(\d+): .*\b{re.escape(APP)}/", sh("dumpsys jobscheduler"))))
+            if not jobs_now:
+                log("no job of the lab is waiting")
+            for space, job in jobs_now:
+                log(sh(f"cmd jobscheduler run -f {f'-n {space} ' if space else ''}{APP} {job}", check=False))
             time.sleep(15)
             sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     done = "Lab: the three days are done"
