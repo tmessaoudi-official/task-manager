@@ -41,12 +41,12 @@ class World {
     promise: run.promise,
   );
 
-  /// An action of the user and the pass after it; what Undo needs is noted before that pass.
+  /// An action of the user and the pass after it.
   TaskUndo act(RemindedTask becomes, RunEnd end, {Set<String>? of}) {
     final before = task, runsBefore = runs;
     runs = _rules.end(runs, end, reminders: of);
     task = becomes.copyWith(updatedAt: now);
-    final undo = TaskUndo(before: before, after: task, runsBefore: runsBefore, runsAfter: runs);
+    final undo = TaskUndo(before: before, after: task, runs: runsBefore);
     pass();
     return undo;
   }
@@ -56,6 +56,18 @@ class World {
     runs = _rules.end(runs, RunEnd.done);
     task = task.copyWith(open: false, updatedAt: now);
   }
+
+  Set<String> get ringing => {
+    for (final run in runs)
+      if (run.isLive && !run.start.isAfter(now)) run.id!,
+  };
+
+  void snooze(Set<String> ids) => runs = [
+    for (final run in runs)
+      ids.contains(run.id)
+          ? run.copyWith(chainStart: now.add(const Duration(minutes: 10)), snoozeCount: run.snoozeCount + 1)
+          : run,
+  ];
 
   void undo(TaskUndo undo) {
     final (oldTask, oldRuns) = undo.apply(task, runs, now: now);
@@ -135,9 +147,13 @@ void main() {
     final undo = world.act(move(world.task, day(3), 15 * 60, level: NagLevel.nag), RunEnd.changed, of: {});
     expect((world.runs.single.promise, world.runs.single.level), (false, NagLevel.nag), reason: 'it is early now');
     world.pass(at(2, 20, 5));
+    final done = world.copy()..done();
     world.undo(undo);
     final run = world.runs.single;
     expect((run.outcome, run.promise, run.level), (null, true, NagLevel.nudge));
+    done.undo(undo);
+    final kept = done.runs.single;
+    expect((kept.outcome, kept.promise, kept.level), (RunOutcome.kept, true, NagLevel.nudge));
   });
 
   test('UIX-010: a waiting reminder that a pass has cancelled since waits again, with its snooze', () {
@@ -177,9 +193,9 @@ void main() {
   test('UIX-010: any action, undone, leaves what would be there without it', () {
     final random = Random(5);
     int hour() => 60 * random.nextInt(24);
-    var undoneAfterAFire = 0;
+    var undoneAfterAFire = 0, snoozed = 0;
     for (var round = 0; round < 20000; round++) {
-      final task = RemindedTask(
+      var task = RemindedTask(
         dueDate: random.nextInt(6) == 0 ? null : day(2 + random.nextInt(2)),
         dueMinute: random.nextInt(4) == 0 ? null : hour(),
         updatedAt: at(1 + random.nextInt(2), random.nextInt(12)),
@@ -199,21 +215,21 @@ void main() {
                   ),
         ],
       );
-      final world = World(task, at(2, 0))..pass();
-      world.pass(at(2, random.nextInt(24), random.nextInt(60)));
-      if (random.nextInt(4) == 0) {
-        world.runs = [
-          for (final run in world.runs)
-            run.isLive && !run.scheduledAt.isAfter(world.now)
-                ? run.copyWith(chainStart: world.now.add(const Duration(minutes: 10)), snoozeCount: 1)
-                : run,
-        ];
-      }
-      final other = world.copy();
       final relative = {
         for (final reminder in task.reminders)
           if (reminder.offsetMin != null) reminder.id,
       };
+      final world = World(task, at(2, 0))..pass();
+      world.pass(at(2, random.nextInt(24), random.nextInt(60)));
+      if (random.nextInt(4) == 0) {
+        world.snooze(world.ringing);
+      }
+      if (random.nextInt(3) == 0) {
+        world.act(task.copyWith(open: false), RunEnd.done);
+        world.act(move(task, day(2 + random.nextInt(2)), hour()), RunEnd.changed, of: relative);
+        task = world.task;
+      }
+      final other = world.copy();
       final (what, undo) = switch (random.nextInt(6)) {
         0 => ('done', world.act(task.copyWith(open: false), RunEnd.done)),
         1 => ('dropped', world.act(task.copyWith(open: false), RunEnd.drop)),
@@ -226,6 +242,12 @@ void main() {
         final next = world.now.add(Duration(minutes: random.nextInt(90)));
         world.pass(next);
         other.pass(next);
+        if (random.nextInt(3) == 0) {
+          final both = world.ringing.intersection(other.ringing);
+          world.snooze(both);
+          other.snooze(both);
+          snoozed += both.length;
+        }
       }
       world.undo(undo);
       other.pass();
@@ -235,5 +257,6 @@ void main() {
       expect((world.task.open, world.task.dueDate, world.task.dueMinute), (true, task.dueDate, task.dueMinute));
     }
     expect(undoneAfterAFire, greaterThan(200));
+    expect(snoozed, greaterThan(200));
   });
 }
