@@ -404,6 +404,7 @@ def swiped():
         if left():
             raise RuntimeError("the app is still among the recent ones")
         log("removed by the call behind the gesture")
+    log("process afterwards: " + (sh(f"pidof {APP}", check=False) or "gone"))
     if time.time() - start > 140:
         raise RuntimeError("the first reminder may have come before the app was gone")
     sh("input keyevent KEYCODE_HOME")
