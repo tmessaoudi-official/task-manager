@@ -144,6 +144,25 @@ void main() {
       expectOneLive(phone, '2026-12-04 09:00');
     });
 
+    test('an early reminder that no pass has seen is made up for until the due comes, and not after it', () {
+      for (final early in ['-60', '2026-12-04 08:00']) {
+        final task = taskOf('2026-12-04 09:00', '$early,0');
+        List<String> keys(String now) => [
+          for (final run in RunRules(task, zone: paris, now: toInstant(wall(now), paris)).pass([])) run.key,
+        ];
+        expect(keys('2026-12-04 08:59'), ['2026-12-04T08:00', '2026-12-04T09:00'], reason: early);
+        expect(keys('2026-12-04 09:00'), ['2026-12-04T09:00'], reason: early);
+      }
+    });
+
+    test('an early run ended before its time comes back until the due, and not after it', () {
+      final task = taskOf('2026-12-04 09:00', '-60');
+      RunRules at(String now) => RunRules(task, zone: paris, now: toInstant(wall(now), paris));
+      final before = at('2026-12-03 10:00'), ended = before.end(before.pass([]), RunEnd.done);
+      expect(at('2026-12-04 08:59').pass(ended).single.outcome, isNull);
+      expect(at('2026-12-04 09:00').pass(ended).single.outcome, RunOutcome.kept);
+    });
+
     test('"1 day before" added two hours before the due creates no run', () {
       final phone = due9('2026-12-04 07:00');
       phone.task = taskOf('2026-12-04 09:00', '0,-1440').copyWith(updatedAt: phone.now);

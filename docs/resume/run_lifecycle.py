@@ -9,8 +9,8 @@ class App:
         s.db=sqlite3.connect(':memory:',isolation_level=None); s.db.executescript(SCHEMA); s.db.execute('PRAGMA foreign_keys=ON')
         s.now='2026-12-02T08:00'; s.allday='09:00'; s.posted=set(); s.revive_any=revive_any; s.old=old; s.setting_at=''; s.edited=''
         s.db.execute("INSERT INTO items(id,kind,title,status,due_kind,due_date,due_time,sort_key,created_at,updated_at) VALUES('t','task','x','open','datetime','2026-12-02','15:00','a',0,0)")
-    def rem(s,kind='relative',date=None,time=None):
-        i=f'r{next(seq)}'; s.db.execute("INSERT INTO reminders(id,item_id,kind,at_date,at_time,offset_min,created_at,updated_at) VALUES(?,?,?,?,?,?,0,0)",(i,'t',kind,date,time,0 if kind=='relative' else None)); return i
+    def rem(s,kind='relative',date=None,time=None,offset=0):
+        i=f'r{next(seq)}'; s.db.execute("INSERT INTO reminders(id,item_id,kind,at_date,at_time,offset_min,created_at,updated_at) VALUES(?,?,?,?,?,?,0,0)",(i,'t',kind,date,time,offset if kind=='relative' else None)); return i
     def key(s,r):
         k,d,t,o=s.db.execute('SELECT kind,at_date,at_time,offset_min FROM reminders WHERE id=?',(r,)).fetchone()
         if k=='relative':
@@ -19,6 +19,9 @@ class App:
             t=t if dk=='datetime' else s.allday
             return (D.fromisoformat(d+'T'+t)+T(minutes=o)).isoformat(timespec='minutes')
         return d+'T'+t
+    def over(s,r):   # an early reminder whose due has come has nothing more to tell (REM-003, NAG-018)
+        dk,d,t=s.db.execute("SELECT due_kind,due_date,due_time FROM items").fetchone()
+        return dk!='none' and s.key(r)<d+'T'+(t if dk=='datetime' else s.allday)<=s.now
     def live(s,id,k): s.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL,chain_start_at=NULL,snooze_count=0,slip_reason=NULL,scheduled_at=? WHERE id=?",(ms(k),id))
     def end(s,id,o): s.db.execute("UPDATE reminder_runs SET outcome=?,ended_at=1 WHERE id=?",(o,id))
     def run_pass(s):
@@ -36,6 +39,7 @@ class App:
             if not ahead:
                 allday=s.db.execute("SELECT due_kind FROM items").fetchone()[0]=='date'
                 late=k>s.edited and (s.old or not allday or k>s.setting_at)
+                late=late and (s.old or not s.over(r))
                 row=s.db.execute('SELECT id,outcome FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone()
                 if late and s.edited and row and not s.old and row[0] not in s.posted and row[1] in ('kept','cancelled'): s.live(row[0],k)   # ended before its time, and no pass ran until after it
                 if late and not row and s.edited: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,ms(k)))
@@ -156,5 +160,19 @@ def ring_then(what, pass_at):     # REC-010: Monday ignored, its run closed, Tue
     return f
 for n,f in [('Done before the ring',ring_then('kept','2026-12-08T08:01')),('Skip before the ring',ring_then('cancelled','2026-12-08T08:01')),
  ('Done before the ring, pass after it',ring_then('kept','2026-12-08T09:30')),('Skip before the ring, pass after it',ring_then('cancelled','2026-12-08T09:30'))]: t(n,f)
+def early_never_made(o,now,want,absolute=False):   # a reminder an hour before a due at 15:00, and no pass until now
+    def f():
+        a=App(old=o); a.edited='2026-12-01T00:00'; a.rem('absolute','2026-12-02','14:00') if absolute else a.rem(offset=-60); a.rem(); a.now=now; a.run_pass(); return a.rows()==[(f'2026-12-02T{k}','live') for k in want],a.rows()
+    return f
+t('early reminder never made, due ahead',early_never_made(False,'2026-12-02T14:30',['14:00','15:00']))
+t('early reminder never made, due has come',early_never_made(False,'2026-12-02T15:00',['15:00']))
+t('early reminder with a date of its own never made, due has come',early_never_made(False,'2026-12-02T15:00',['15:00'],True))
+def early_ended(now,out):   # completed before the early reminder, reopened at once, and no pass until now
+    def f():
+        a=App(); a.edited='2026-12-01T00:00'; a.rem(offset=-60); a.run_pass(); a.end_all('kept'); a.now=now; a.run_pass(); return a.rows()==[('2026-12-02T14:00',out)],a.rows()
+    return f
+t('early run ended before its time, due ahead',early_ended('2026-12-02T14:30','live'))
+t('early run ended before its time, due has come',early_ended('2026-12-02T15:00','kept'))
+good,rows=early_never_made(True,'2026-12-02T15:00',['15:00'])(); res.append(not good); print('OLD RULE','fails as reported' if not good else 'UNEXPECTEDLY PASSES','early reminder never made, due has come',rows)
 ok,rows=recurring(True)(); print('CONTROL reviving any outcome wrongly rings:', not ok, rows)
 sys.exit(not all(res) or ok)
