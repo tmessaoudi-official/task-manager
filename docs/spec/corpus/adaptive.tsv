@@ -60,6 +60,7 @@ AD62	day_fit	M6	task=30;days=354/480	1|fits	exactly 80% of capacity fits
 AD63	day_fit	M6	task=30;days=355/480	none|tight	one minute above 80% is tight
 AD64	day_fit	M6	task=30;days=450/480,451/480	none|tight,over	exactly 100% is tight; one minute more is over
 AD65	day_fit	M6	task=30;days=0/0,0/0	none|-,-	only days off
+AD66	day_fit	M6	task=200;days=0/240	none|tight	the only task of a day, moved to that day: the caller leaves its own minutes out of the load
 AD70	inbox_sort	M6	ages=9,8,8,10,12,3;later=-	show:5	five items older than 7 days
 AD71	inbox_sort	M6	ages=8,8,8,8,7;later=-	none	an item exactly 7 days old does not count
 AD72	inbox_sort	M6	ages=8,8,8,8,8;later=6	none	Later was chosen 6 days ago

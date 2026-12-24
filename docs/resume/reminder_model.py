@@ -1,9 +1,10 @@
 """Random interleavings of the rules in REM-003, 005, 007, 008, 010, 011, 018 for one-step plans (M1).
 Invariants: (a) an open task's reminder is announced at least once when its time has passed and the app/pass ran or alarm could fire;
-(b) never announced twice for the same chain start; (c) nothing is announced after Done was pressed; (d) a snooze fires at its time.
+(b) never announced twice for the same chain start; (c) nothing is announced after Done was pressed; (d) an armed reminder, first or snoozed, is
+announced at its time while notifications are on.
 
-Usage: python3 docs/resume/reminder_model.py [spec|old_done|insert_anyway|no_ahead_rule]
-"spec" must report 0 violations; the three others each drop one rule and must report some.
+Usage: python3 docs/resume/reminder_model.py [spec|old_done|insert_anyway|no_ahead_rule|late_alarm]
+"spec" must report 0 violations; the four others each break one rule and must report some.
 Not modelled: zones, chains of more than one step, several reminders on one task, two engines at once, recurrence.
 """
 import random, sys
@@ -13,7 +14,7 @@ class W:
         s.r = rnd; s.t = 0; s.n = 0
         s.items = {}; s.runs = {}               # Dart: id -> dict(open), run -> dict(key,start,out)
         s.st = {}; s.deliv = []; s.inbox = []   # native
-        s.applied = set(); s.openpass = None; s.notif_ok = True; s.shown = []; s.done_at = {}
+        s.applied = set(); s.openpass = None; s.notif_ok = True; s.shown = []; s.late = []; s.done_at = {}
     def id(s): s.n += 1; return s.n
     # -- Dart
     def save(s): i = s.id(); s.items[i] = dict(open=True, due=s.t + s.r.randint(2, 12)); s.passreq()
@@ -69,7 +70,7 @@ class W:
     # -- native
     def arm(s):
         for k, row in list(s.st.items()):
-            if row['dec'] or row['next'] > 0 or row['fire'] > s.t: continue
+            if row['dec'] or row['next'] > 0 or row['fire'] > s.t - (3 if VARIANT == 'late_alarm' else 0): continue
             if row.pop('new', False) and s.t - row['fire'] > 1000: row['next'] = 1; continue
             if not s.notif_ok: continue
             row['next'] = 1; s.deliv.append(dict(run=k, at=s.t)); s.shown.append((k, row['item'], row['fire'], s.t))
@@ -88,7 +89,9 @@ def go(seed):
     for _ in range(80):
         a = w.r.choice(['tick'] * 5 + ['save', 'begin', 'begin', 'sync', 'sync', 'done', 'snooze', 'snooze', 'drain', 'move', 'off', 'on', 'lost'])
         log.append((w.t, a))
-        if a == 'tick': w.t += 1; w.arm()
+        if a == 'tick':
+            w.t += 1; w.arm()
+            if w.notif_ok: w.late += [(k, r['fire'], w.t) for k, r in w.st.items() if r['fire'] == w.t and r['next'] == 0 and not r['dec']]
         elif a == 'save': w.save()
         elif a == 'begin': w.begin()
         elif a == 'sync': w.sync()
@@ -105,6 +108,7 @@ def go(seed):
                     if u['item'] == i and u['out'] == 'live': u['out'] = 'moved' if u['at'] <= w.t else 'cancelled'
                 w.items[i]['due'] = w.t + w.r.randint(1, 8); w.need = True
     w.notif_ok = True; w.sync(); w.begin(); w.sync(); w.t += 20; w.arm(); w.begin(); w.sync()
+    if w.late: return seed, 'late', w.late[0], log
     seen = set()
     for k, i, fire, at in w.shown:
         if (k, fire) in seen: return seed, 'announced twice', (k, i, fire, at), log

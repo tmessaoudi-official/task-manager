@@ -30,8 +30,8 @@ Why this exists: a reminder tied to a concrete situation is acted on far more of
 **MOM-008** · M4 · both — A task or note can combine a Moment reminder with a due date. The Moment reminder then fires only on firings that occur on or after the due date's logical day; before that day it stays silent. From M6, a Moment reminder added by the "At a Moment" snooze (ADP-012) follows the same rule and is removed when that occurrence of the task ends.
 - Accept: "return parcel friday &car" does not notify on Thursday's drive and notifies on Friday's.
 
-**MOM-009** · M4 · both — Settings → Moments lists each Moment with its device, kind, last firing time and the number of items waiting on it, and offers "Test now", which simulates a firing.
-- Accept: "Test now" on "car" produces the same notifications as a real connection and is labelled as a test in the delivery log.
+**MOM-009** · M4 · both — Settings → Moments lists each Moment with its device, kind, last firing time and the number of items waiting on it, and offers "Test now", which posts what a firing would post, each notification marked as a test. A test creates no run and leaves `moments.last_fired_at` alone, so it makes no promise and does not start the cooldown.
+- Accept: "Test now" on "car" shows the same titles as a real connection, labelled as a test there and in the delivery log; the ledger is unchanged, and a real connection one minute later still fires.
 
 **MOM-010** · M4 · android — If the SPK-003 spike shows that the manifest receiver is not delivered to a stopped app on the reference phone, Moments fall back to a companion-device association: the user links the device once through the system dialog, and the system wakes the app when it appears or disappears.
 - Accept: the chosen path, with the spike's evidence, is recorded in [chapter 13](13-milestones.md) before M4 starts; MOM-003's acceptance test passes on that path.

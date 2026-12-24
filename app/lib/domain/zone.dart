@@ -26,5 +26,15 @@ DateTime dateOf(DateTime wall) => DateTime.utc(wall.year, wall.month, wall.day);
 int minuteOfDay(DateTime wall) => wall.hour * 60 + wall.minute;
 
 /// The logical day that contains [instant] (DAT-008); [dayStart] is in minutes after midnight.
-DateTime logicalDay(DateTime instant, Location zone, {required int dayStart}) =>
-    dateOf(toWall(instant, zone).subtract(Duration(minutes: dayStart)));
+DateTime logicalDay(DateTime instant, Location zone, {required int dayStart}) {
+  final date = dateOf(toWall(instant, zone));
+  final start = toInstant(date.add(Duration(minutes: dayStart)), zone);
+  return instant.isBefore(start) ? date.subtract(const Duration(days: 1)) : date;
+}
+
+/// The instant [offsetMin] minutes from the wall-clock time [due] (REM-002): whole days move the date and keep the time
+/// of day, the remaining minutes are elapsed time.
+DateTime relativeInstant(DateTime due, int offsetMin, Location zone) =>
+    toInstant(due.add(Duration(days: offsetMin ~/ _day)), zone).add(Duration(minutes: offsetMin.remainder(_day)));
+
+const _day = 24 * 60;

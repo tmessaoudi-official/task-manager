@@ -25,7 +25,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 | `flutter_riverpod` / `riverpod_annotation` / `riverpod_generator` | 3.5.0 / 4.0.8 / 4.0.10 | State | [Verified: pub.dev pages; 3.5.0 was published on 2026-11-06] |
 | `go_router` | 18.2.1 | Navigation | [Verified: https://pub.dev/packages/go_router; "considered feature-complete", fixes continue] |
 | `pigeon` | 31.1.0 | Generated Dart–Kotlin–Swift contract | [Verified: https://pub.dev/packages/pigeon] |
-| `timezone` | 0.11.2 | Zone rules for REM-002, whose own conversion replaces `TZDateTime(zone, …)`; holds no clock changes after 2037 | [Verified: pub.dev page] |
+| `timezone` | 0.11.2 | Zone rules for REM-002, from `latest_all.dart`, whose own conversion replaces `TZDateTime(zone, …)`; holds no clock changes after 2037 | [Verified: pub.dev page] |
 | `uuid` | 4.7.0 | Version 7 ids | [Verified: pub.dev page] |
 | `intl` | 0.20.3 | Dates, numbers, translations | [Verified: pub.dev page] |
 | `sodium` | 4.1.5+3 | Backup encryption | [Verified: https://pub.dev/packages/sodium] |

@@ -9,7 +9,7 @@
 - [2026-11-01 22:20] AGREED: Desktop strategy — cross-platform native desktop app, Ubuntu (GNOME/Wayland) first; Windows/macOS later from the same code.
 - [2026-11-01 22:25] AGREED: Framework — user leans Flutter, but research decides neutrally among Flutter / KMP+Compose / RN-Expo / Tauri 2 and presents the decision with reasons for the user to validate or change.
 - [2026-11-01 22:25] AGREED: Certification tier — advisor() at 3C/6C gates.
-- [2026-11-01 22:25] AGREED: This directory is its own git repo (master), local identity Takieddine MESSAOUDI <takieddine.messaoudi.official@gmail.com>, signing key 0C537690706EB7F5, commit+tag gpgsign on.
+- [2026-11-01 22:25] AGREED: This directory is its own git repo (master), commits signed with the author's own key.
 - [2026-11-01 22:25] AGREED: Remote is a PUBLIC GitHub repo tmessaoudi-official/task-manager (free unlimited CI), SSH, plain push of master.
 - [2026-11-01 23:17] AGREED: D1 framework validated by user: Flutter 3.47.9 + in-repo Kotlin Android module (KMP runner-up not pursued).
 - [2026-11-01 23:17] AGREED: D11 licence validated by user: AGPL-3.0 for the repository.
@@ -145,11 +145,9 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 - User: move the three scripts of `docs/resume/` to `tools/` and delete the rest of that folder, or keep it.
 - User: register nagdone.app + GitHub org; formal EUIPO/INPI trademark check.
 - User, before iPhone work starts (Phase 2): a Mac or rented macOS build time, a test iPhone, Apple Developer Program membership.
-- User: the one-time certification-schedule question for this project is still owed (only matters in autonomous mode; no `certification-schedule` file exists).
 ### Needs research
 - LTR-011: whether any phone offers a suitable on-phone model at no cost (Phase 3 spec, not before).
 ### Fragile
-- `6223fe3` on `origin/master` holds the spec as it was before the cold read; do not build from it. The reviewed spec is on `claude/lucid-thompson-p19frw` until the developer lands it.
 - Chapters 6, 7, 10, 14 and 16 had no cold read of their own; only what they share with the M1 chapters was checked. M2 to M6 rules were checked where M1 changes touch them.
 ### Known issues
 - The reminder rules are checked by models and readers, not by running code: the models leave out zones, chains of several steps and two engines at once. The facts about Android that nobody could verify here are tied to SPK-001 to SPK-008.

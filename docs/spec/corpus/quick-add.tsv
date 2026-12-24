@@ -3,6 +3,7 @@
 # now replaces the reference clock for one row (local time in the same zone); "-" keeps it.
 # lang is the app language for the row. "-" means none. reminders lists offsets in minutes relative to the due time.
 # since is the milestone from which the row must pass.
+# QA72 and QF53 hold the typographic apostrophe (U+2019); QF55 and QF56 hold no-break spaces (U+00A0, U+202F). Editors show them like plain ones.
 # Fixtures: Moments labelled "car" and "voiture" exist. No project and no tag exists beforehand.
 # For a note, level is "-" because a note carries no nag level in the draft.
 id	since	lang	input	title	kind	due_date	due_time	rrule	mode	project	tags	priority	level	est_min	reminders	moment	now
@@ -129,3 +130,8 @@ QA70	M2	en	standup every! monday	standup	task	2026-12-07	-	FREQ=WEEKLY;BYDAY=MO	
 QF51	M2	fr	réunion chaque! lundi	réunion	task	2026-12-07	-	FREQ=WEEKLY;BYDAY=MO	fixed	-	-	4	nudge	-	-	-	-
 QA71	M2	en	eye drops every 3 days 8:00	eye drops	task	2026-12-03	08:00	FREQ=DAILY;INTERVAL=3	fixed	-	-	4	nudge	-	0	-	-
 QF52	M2	fr	sauvegarde tous les mois 9h	sauvegarde	task	2026-12-03	09:00	FREQ=MONTHLY	fixed	-	-	4	nudge	-	0	-	-
+QA72	M1	en	don’t forget milk tomorrow	don’t forget milk	task	2026-12-03	-	-	-	-	-	4	nudge	-	-	-	-
+QF53	M1	fr	appeler Paul aujourd’hui 18h	appeler Paul	task	2026-12-02	18:00	-	-	-	-	4	nudge	-	0	-	-
+QF54	M1	fr	appeler Paul aujourd'hui 18h	appeler Paul	task	2026-12-02	18:00	-	-	-	-	4	nudge	-	0	-	-
+QF55	M1	fr	réunion demain 9h	réunion	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
+QF56	M1	fr	payer le loyer !2	payer le loyer	task	-	-	-	-	-	-	2	nudge	-	-	-	-

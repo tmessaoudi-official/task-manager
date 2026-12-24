@@ -389,6 +389,37 @@ def smoke(db):
             fail("docs/spec/schema.sql", "smoke test: %s was rejected: %s" % (label, error))
 
 
+# The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.
+CORPUS_ROWS = {"quick-add.tsv": 128, "commitments.tsv": 36, "nag-plan.tsv": 13, "adaptive.tsv": 77, "recurrence.tsv": 142}
+
+
+def is_date(text):
+    try:
+        return len(text) == 10 and bool(datetime.strptime(text, "%Y-%m-%d"))
+    except ValueError:
+        return False
+
+
+def is_one_of(*values):
+    return lambda text: text in values
+
+
+def matches(pattern):
+    return lambda text: re.fullmatch(pattern, text) is not None
+
+
+CLOCK = r"(?:[01]\d|2[0-3]):[0-5]\d"
+# What a cell of quick-add.tsv can hold; "-" is allowed besides, except where a value is always there.
+QUICK_ADD = {
+    "lang": is_one_of("en", "fr"), "kind": is_one_of("task", "note"), "due_date": is_date, "due_time": matches(CLOCK),
+    "rrule": lambda text: RULE.fullmatch(text) is not None, "mode": is_one_of("fixed", "after_completion"),
+    "priority": is_one_of("1", "2", "3", "4"), "level": is_one_of("whisper", "nudge", "nag", "alarm"),
+    "est_min": matches(r"[1-9]\d*"), "reminders": matches(r"(?:0|-[1-9]\d*)(?:,-[1-9]\d*)*"),
+    "now": lambda text: is_date(text[:10]) and re.fullmatch("[ T]" + CLOCK, text[10:]) is not None,
+}
+ALWAYS_THERE = {"lang", "kind"}
+
+
 def read_tsv(name):
     path = SPEC / "corpus" / name
     with path.open(encoding="utf-8", newline="") as handle:
@@ -399,6 +430,8 @@ def read_tsv(name):
             fail("docs/spec/corpus/%s row %d" % (name, number), "%d cells, header has %d" % (len(row), len(header)))
         elif any(not cell.strip() for cell in row):
             fail("docs/spec/corpus/%s row %d" % (name, number), "empty cell (write '-' for none)")
+    if len(body) < CORPUS_ROWS[name]:
+        fail("docs/spec/corpus/" + name, "has %d rows, needs at least %d" % (len(body), CORPUS_ROWS[name]))
     return header, [row for row in body if len(row) == len(header)]
 
 
@@ -415,8 +448,6 @@ def check_recurrence():
     """Form of the rows, and the instants. That the dates are right is checked in spikes/recurrence."""
     where = "docs/spec/corpus/recurrence.tsv"
     header, rows = read_tsv("recurrence.tsv")
-    if len(rows) < 60:
-        fail(where, "needs at least 60 rows, has %d" % len(rows))
     if len({row[0] for row in rows}) != len(rows):
         fail(where, "duplicate row id")
     for row in rows:
@@ -448,8 +479,6 @@ def check_corpus():
     header, rows = read_tsv("quick-add.tsv")
     counts["quick-add"] = len(rows)
     languages = {row[header.index("lang")] for row in rows} if "lang" in header else set()
-    if len(rows) < 50:
-        fail("docs/spec/corpus/quick-add.tsv", "needs at least 50 rows, has %d" % len(rows))
     if not {"en", "fr"} <= languages:
         fail("docs/spec/corpus/quick-add.tsv", "needs rows for both en and fr")
     ids = [row[0] for row in rows]
@@ -464,6 +493,9 @@ def check_corpus():
         if cell.get("since") not in BUILD_MILESTONES:
             fail(where, "unknown milestone '%s'" % cell.get("since"))
             continue
+        for column, allowed in QUICK_ADD.items():
+            if not allowed(cell[column]) and (cell[column] != "-" or column in ALWAYS_THERE):
+                fail(where, "%s '%s' cannot be" % (column, cell[column]))
         for column, expects, what, needs in ships:
             if expects(cell.get(column, "-")) and BUILD_MILESTONES.index(cell["since"]) < BUILD_MILESTONES.index(needs):
                 fail(where, "expects %s, which ships in %s, but says %s" % (what, needs, cell["since"]))
@@ -471,6 +503,9 @@ def check_corpus():
     header, rows = read_tsv("commitments.tsv")
     counts["commitments"] = len(rows)
     expected = [row[header.index("flag")] for row in rows] if "flag" in header else []
+    for row, flag in zip(rows, expected):
+        if flag not in ("yes", "no"):
+            fail("docs/spec/corpus/commitments.tsv (%s)" % row[0], "flag '%s' cannot be" % flag)
     if expected.count("no") < 10 or expected.count("yes") < 10:
         fail("docs/spec/corpus/commitments.tsv", "needs at least 10 'yes' rows and 10 'no' rows")
 

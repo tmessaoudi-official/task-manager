@@ -150,7 +150,7 @@ def repeat(text):
 
 def day_fit(text):
     """ADP-030. Input: the task's minutes (estimate times ratio) and, for each following day starting tomorrow,
-    'planned load/capacity' in minutes. Output: 'first day with room|label per day'."""
+    'planned load/capacity' in minutes, the load without this task. Output: 'first day with room|label per day'."""
     fields = pairs(text)
     task = int(fields["task"])
     labels = []

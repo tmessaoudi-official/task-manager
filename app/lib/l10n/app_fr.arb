@@ -1,7 +1,7 @@
 {
   "@@locale": "fr",
   "tabToday": "Aujourd'hui",
-  "tabInbox": "Boîte de réception",
+  "tabInbox": "Réception",
   "tabBrowse": "Parcourir",
   "tabMirror": "Miroir",
   "todayEmpty": "Rien de prévu aujourd'hui"

@@ -35,7 +35,7 @@ Android is the first platform. The app is one Flutter application plus a Kotlin 
 | Backup folder | `pickBackupFolder()`, `writeBackup(name, bytes)`, `listBackups()`, `readBackup(name)`, `deleteBackup(name)` | M4 |
 | Timer and calendar | `showTimer(itemId, title, startedAtMs)`, `hideTimer()`, `readCalendarBusy(fromMs, toMs)` | M5 |
 
-Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(route)`. When a tap starts the app, no Dart code is listening yet: the route is kept, and Dart collects it once with `takeLaunchRoute()` before it draws the first screen. `schedulerHealth()` returns whether notifications are on, which channels are blocked, whether exact alarms and full-screen intents are permitted, the standby bucket and the system's build fingerprint; it is what REM-016 reads. `resetStore()` cancels every alarm, removes every notification and empties every table of the native store except `diag_log`.
+Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(route)`. When a tap starts the app, no Dart code is listening yet: the route is kept, and Dart collects it once with `takeLaunchRoute()` before it draws the first screen. `schedulerHealth()` returns whether notifications are on, which channels are blocked, whether exact alarms and full-screen intents are permitted, whether the user has restricted the app's background use (`ActivityManager.isBackgroundRestricted()`), the standby bucket and the system's build fingerprint; it is what REM-016 reads. `resetStore()` cancels every alarm, removes every notification and empties every table of the native store except `diag_log`.
 - Accept: a contract test calls every method whose milestone has shipped against the fake and against the real implementation on an emulator; tapping a reminder with the app stopped opens its item; a search of the repository finds no `MethodChannel(` outside generated files.
 - iPhone: the same Pigeon definition generates the Swift side. [Verified: "Swift and Objective-C code for iOS and macOS", https://pub.dev/packages/pigeon, fetched 2026-11-29]
 
@@ -45,15 +45,17 @@ Calls from native code to a live engine: `onInboxChanged()` and `onOpenRoute(rou
 
 | Channel id | Used for | Importance | Sound | Vibration |
 |---|---|---|---|---|
-| `quiet_v1` | whisper level, note reminders, shutdown prompt, backup warnings | low | none | none |
+| `quiet_v1` | whisper level, note reminders | low | none | none |
 | `gentle_v1` | step 0 of nudge and nag | high | `nd_gentle` (soft double tone, 1 s) | one short pulse |
 | `firm_v1` | steps 1 and 2 | high | `nd_firm` (rising triple tone, 1.5 s) | two pulses |
 | `insistent_v1` | steps 3 and 4 of nag | high | `nd_insistent` (repeating tone, 3 s) | three long pulses |
 | `urgent_v1` | steps 5 and 6 of nag | high | `nd_urgent` (alarm-like tone, 5 s) | long pattern, 5 s |
 | `alarm_v1` | alarm level | high, alarm audio stream | `nd_alarm` (looping until acted on, 30 s cap) | continuous, 30 s cap |
 | `timer_v1` | running timer | low | none | none |
+| `review_v1` | shutdown prompt, from M5 (INS-015) | low | none | none |
+| `backup_v1` | backup warnings | low | none | none |
 
-The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgent`, `alarm`) maps to the id with the `_v1` suffix. The six sound files are original synthesised tones shipped in the app under its licence. All seven are created at first launch; M1 uses only `quiet_v1` (for the `whisper` level) and `gentle_v1` (for the three others), and `timer_v1` is first used in M5.
+The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgent`, `alarm`) maps to the id with the `_v1` suffix. The six sound files are original synthesised tones shipped in the app under its licence. The first six are the reminder channels, which REM-016 watches; the other three have their own, so that switching one of them off never silences a reminder. All nine are created at first launch; M1 uses only `quiet_v1` (for the `whisper` level) and `gentle_v1` (for the three others); `backup_v1` is first used in M4, `timer_v1` and `review_v1` in M5.
 - Accept: `dumpsys notification` lists exactly these channels after first launch; updating the app does not recreate or alter them.
 - iPhone: mechanism: no channels; each notification names its sound and interruption level (`passive` for quiet, `active` for gentle and firm, `timeSensitive` for insistent and urgent). The alarm level uses AlarmKit. [Verified: interruption levels, https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel, fetched 2026-11-29]
 
@@ -67,8 +69,8 @@ The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgen
 
 ## 9.3 Widget, tile, share
 
-**AND-009** · M3 · android — The home-screen widget is written in Kotlin with Glance. It shows the title "Today", up to five rows of `widget_rows` for the current logical day (computed natively from the `day_start` entry of `native_meta`) in `widget_rows.position` order, a checkbox per row and an add button. Ticking a checkbox sets `widget_rows.done`, inserts a `done` action for the item, redraws the widget with the row struck through, and requests a drain; a struck-through row cannot be unticked from the widget. The add button opens the app on quick-add; a tap on a row opens the task. Dart replaces the rows with `setWidgetRows()` after every write that changes Today, sending the rows for the current and the next logical day so that the widget turns the page at `day_start` by itself.
-- Accept: with the app stopped, ticking a task on the widget strikes it through within 1 second and the task is done when the app is next opened; at `day_start` the widget shows the next day's rows without the app having run.
+**AND-009** · M3 · android — The home-screen widget is written in Kotlin with Glance. It shows the title "Today", up to five rows of `widget_rows` for the current logical day (computed natively from the `day_start` entry of `native_meta`) in `widget_rows.position` order, a checkbox per row and an add button. Ticking a checkbox sets `widget_rows.done`, inserts a `done` action for the item, redraws the widget with the row struck through, and requests a drain; a struck-through row cannot be unticked from the widget. The add button opens the app on quick-add; a tap on a row opens the task. Dart replaces the rows with `setWidgetRows()` after every write that changes Today, sending the rows for the current and the next logical day so that the widget turns the page at `day_start` by itself. For this, native code holds one alarm of its own for the next `day_start`; it is set again after it fires, when `day_start` changes, and on every native trigger of REM-007, because a restart removes it.
+- Accept: with the app stopped, ticking a task on the widget strikes it through within 1 second and the task is done when the app is next opened; at `day_start` the widget shows the next day's rows without the app having run, also when the phone was restarted the evening before.
 - Basis: Glance creates the class behind a checkbox by its name, and its own shrinker rule keeps the class but not the constructor. A release build therefore needs a rule for the constructor; without it the box looks ticked and nothing is stored. The Accept line is checked on a release build. [Verified: lab app on API 31 and 36, `NoSuchMethodException` in the device log, 2026-12-22]
 - iPhone: see CAP-018. [Verified: exploration report §4.3]
 
@@ -79,7 +81,7 @@ The channel named in a plan step (`quiet`, `gentle`, `firm`, `insistent`, `urgen
 
 ## 9.4 Staying alive
 
-**AND-011** · M1 · android — The app asks to be exempt from battery optimisation only if the self-test fails or the app is found in the Restricted standby bucket, and explains why before opening the system's list of battery-optimised apps (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`), which needs no permission of its own. It runs no foreground service for reminders: alarm-clock alarms are delivered in Doze without one. [Verified: `setAlarmClock` behaviour, exploration report §4.1]
+**AND-011** · M1 · android — The app asks to be exempt from battery optimisation only if the self-test fails or the phone holds the app back in the background (the fourth condition of REM-016), and explains why before opening the system's list of battery-optimised apps (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`), which needs no permission of its own. It runs no foreground service for reminders: alarm-clock alarms are delivered in Doze without one. [Verified: `setAlarmClock` behaviour, exploration report §4.1]
 - Accept: on a clean reference phone the app holds no foreground service at any time; the Doze tests of SPK-001 pass without the exemption.
 - iPhone: not applicable; there is no user-facing battery exemption. [Inferred: no equivalent in the research]
 

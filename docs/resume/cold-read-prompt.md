@@ -7,7 +7,7 @@ Before reusing it, substitute these two paths, which exist only on the developer
 - `/stack/projects/personal/task-manager` → the repository root of the current session (`git rev-parse --show-toplevel`).
 - the report path `/tmp/claude-1000/...f84f518e.../scratchpad/cold-read-m1.md` → a file in the current session's scratchpad.
 
-The expertise excerpt it quotes is in `docs/resume/expertise/practices.md`. The first attempt (2026-11-29) read every chapter and
+The expertise excerpt it quotes was in `docs/resume/expertise/practices.md` (removed on 2026-12-23, see `.claude/rules/expertise-core.md`). The first attempt (2026-11-29) read every chapter and
 then died at the usage limit without returning a finding; nothing from it survives.
 
 ````text
