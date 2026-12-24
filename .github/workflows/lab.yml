@@ -83,7 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [31, 36]
-        part: [taps, sleep, rights, limits]
+        part: [taps, sleep, rights, limits, days]
         include:
           - part: taps
             steps: packages stress burst real_done save widget bluetooth widget_restart
@@ -97,6 +97,9 @@ jobs:
           - part: limits
             steps: restricted restart_restricted bucket
             pass: native_store chain:restricted chain:restart_restricted
+          - part: days
+            steps: restart_locked days
+            pass: native_store chain:restart_locked chain:three_days
           - part: limits
             api: 36
             also: chain:bucket

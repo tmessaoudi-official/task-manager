@@ -103,6 +103,22 @@ def tap(pattern, seconds=30, after=None):
     raise RuntimeError(f"no {pattern!r} on screen: {[n.get('text') or n.get('content-desc') for n in seen if n.get('text') or n.get('content-desc')]}")
 
 
+def tap_step(title):
+    """Presses the button of a step of the lab, scrolling down to it like a person."""
+    for _ in range(15):
+        for node in nodes():
+            if node.get("resource-id") == title:
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+                if y2 - y1 > 40:     # not cut off by the edge of the screen
+                    sh(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+                    log(f"pressed the button of {title!r}")
+                    return
+        sh("input swipe 540 1700 540 1000 400")
+        time.sleep(1)
+    shot("step-not-found")
+    raise RuntimeError(f"no button for {title!r}")
+
+
 def open_app():
     sh(f"am start -W -n {ACTIVITY}")
     time.sleep(3)
@@ -173,12 +189,24 @@ def on_screen(pattern):
     return any(re.fullmatch(pattern, n.get("text") or n.get("content-desc") or "", re.I) for n in nodes())
 
 
-def widget():
+def place_widget():
     open_app()
     send("ui", test="pin")
     tap("add automatically|add to home screen|add")
     wait_for("widget placed", lambda: report()["condition"]["widget_count"] > 0, 30)
     open_app()
+
+
+def choose_folder():
+    open_app()
+    send("ui", test="folder")
+    tap("use this folder")
+    tap("allow")
+    wait_for("folder", lambda: report()["condition"]["folder_chosen"], 30)
+
+
+def widget():
+    place_widget()
     send("ui", test="widget")
     wait_for("widget rows", lambda: events("widget_rows"), 60)
     close_app()
@@ -326,15 +354,22 @@ def bucket():
 
 
 def swiped():
-    """The gesture itself: the lab must see it, because pressing Home proves nothing."""
+    """The gesture itself: the lab must see it, because pressing Home proves nothing. Android may swallow the first one to
+    close a tip that it shows once."""
     open_app()
     send("chain", test="swiped", n=3, gap=60)
     width, height = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1])[:2])
     sh("input keyevent KEYCODE_APP_SWITCH")
     time.sleep(3)
     shot("recents")
-    sh(f"input swipe {width // 2} {height // 2} {width // 2} {height // 20} 200")
-    time.sleep(2)
+    for _ in range(4):
+        sh(f"input swipe {width // 2} {height // 2} {width // 2} {height // 20} 200")
+        time.sleep(3)
+        if APP not in sh("dumpsys activity recents"):
+            break
+    else:
+        shot("recents-after")
+        raise RuntimeError("the app is still among the recent ones")
     shot("recents-after")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(190)
@@ -378,11 +413,7 @@ def cold():
 
 def restart():
     """One restart answers two questions: the chain (SPK-001) and the backup with the app never opened (SPK-007)."""
-    open_app()
-    send("ui", test="folder")
-    tap("use this folder")
-    tap("allow")
-    wait_for("folder", lambda: report()["condition"]["folder_chosen"], 30)
+    choose_folder()
     send("ui", test="backup")
     send("chain", test="restart", n=4, first=300, gap=30)
     time.sleep(5)
@@ -393,6 +424,86 @@ def restart():
     send("backup")
     wait_for("backup after the restart", lambda: [e for e in events("backup") if e["data"]["opened_since_boot"] is False], 120)
     log("files: " + sh("ls /sdcard/Documents"))
+
+
+def restart_locked():
+    """REM-007 behind a PIN: until the first unlock the phone tells the app nothing, and afterwards it must catch up."""
+    open_app()
+    sh("locksettings set-pin 1234")
+    try:
+        start = time.time()
+        send("chain", test="restart_locked", n=3, first=240, gap=60)
+        time.sleep(5)
+        adb("reboot")
+        time.sleep(15)
+        adb("wait-for-device", timeout=300)
+        wait_for("boot", lambda: sh("getprop sys.boot_completed", check=False) == "1", 400, 3)
+        time.sleep(max(0, start + 330 - time.time()))
+        if sh("getprop sys.user.0.ce_available") == "true":
+            raise RuntimeError("the phone was not locked")
+        log("locked until now")
+        # The bouncer needs a moment, and swallows what is typed before it is there.
+        def unlocked():
+            sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
+            time.sleep(3)
+            sh("input text 1234; input keyevent KEYCODE_ENTER", check=False)
+            time.sleep(5)
+            return sh("getprop sys.user.0.ce_available") == "true"
+        wait_for("the unlock", unlocked, 90, 1)
+        fires("restart_locked", 2, 240)
+    finally:
+        sh("locksettings clear --old 1234", check=False)
+
+
+def days():
+    """The three days alone, by the button a person presses, on a phone whose clock jumps from one moment to the next.
+    It proves the way from the start to the closing notification. How a phone treats an idle app for days it cannot show."""
+    place_widget()
+    choose_folder()
+    sh("settings put global auto_time 0")
+    open_app()
+    tap_step("Three days alone")
+    time.sleep(3)
+    shot("days-start")
+    plan = wait_for("the start", lambda: [e for e in events("chain_started") if e["data"]["test"] == "three_days"], 30, 2)[-1]["data"]["plan"]
+    turn = wait_for("the widget", lambda: [e for e in events("widget_started") if e["data"]["first"].startswith("w-day")], 30, 2)[-1]["data"]["turn_at"]
+    began = events("backup_started")[-1]["at"]
+    adb("reboot")
+    time.sleep(15)
+    wait_boot()
+    root()
+    sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
+    day = 86_400_000
+    jobs = [began + n * day + n * 300_000 for n in (1, 2, 3)]   # each more than a day after the one before it
+    turns = [turn + n * day for n in range(4) if turn + n * day < plan[-1]]
+    for at in sorted(plan + turns + jobs):
+        sh(f"date @{at // 1000 - 12}")
+        moment = "the daily file" if at in jobs else "the page turn" if at in turns else "a reminder"
+        log(f"now {sh('date')}, 12 seconds before {moment}")
+        if at not in jobs:
+            log(sh("dumpsys deviceidle force-idle deep", check=False))
+        time.sleep(22)
+        if at in jobs:
+            sh("dumpsys deviceidle unforce")
+            for job in sorted(set(re.findall(rf"JOB #u0a\d+/(\d+): \w+ {re.escape(APP)}/", sh("dumpsys jobscheduler")))):
+                log(sh(f"cmd jobscheduler run -f {APP} {job}", check=False))
+            time.sleep(15)
+    done = "Lab: the three days are done"
+    shown = done in sh("dumpsys notification --noredact")
+    data = report()
+    rang = [f for f in data["fires"] if f["test"] == "three_days" and f["kind"] == "exact"]
+    late = [f["fired_at"] - f["planned_at"] for f in rang]
+    pages = [e["data"]["first"] for e in events("widget_turn", data)]
+    files = [e for e in events("backup", data) if e["data"]["period"] == "24h" and e["data"]["ok"] and e["data"]["opened_since_boot"] is False]
+    log(f"reminders {late} ms late, pages {pages}, {len(files)} daily files, closing notification {shown}")
+    log("files: " + sh("ls /sdcard/Documents"))
+    sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(3)
+    shot("days-done")
+    sh("cmd statusbar collapse")
+    if len(rang) != 4 or max(late) > 5000 or len(pages) < len(turns) or len(files) < 3 or not shown:
+        raise RuntimeError("the three days are not complete")
 
 
 def withdrawn():
@@ -441,6 +552,7 @@ def bluetooth():
 STEPS = [
     packages, stress, burst, real_done, save, widget, doze, cold, restart, swiped, withdrawn, force_stop, restricted,
     restart_restricted, bucket, bluetooth, widget_restart,
+    restart_locked, days,
 ]
 
 

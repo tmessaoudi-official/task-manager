@@ -738,7 +738,15 @@ class _Step extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(title),
       subtitle: hint == null && verdict == null ? null : Text([?hint, if (verdict != null) verdict!.text].join('\n')),
-      trailing: action == null ? null : FilledButton.tonal(onPressed: onPressed, child: Text(action!)),
+      // The name lets the driver of the emulators press the very button that a person presses.
+      trailing: action == null
+          ? null
+          : MergeSemantics(
+              child: Semantics(
+                identifier: title,
+                child: FilledButton.tonal(onPressed: onPressed, child: Text(action!)),
+              ),
+            ),
     );
   }
 }
