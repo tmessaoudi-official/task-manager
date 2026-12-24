@@ -375,8 +375,10 @@ def swiped():
         return [line.strip() for line in sh("dumpsys activity recents").splitlines() if APP in line]
 
     open_app()
-    send("chain", test="swiped", n=3, gap=60)
+    start = time.time()
+    send("chain", test="swiped", n=3, first=150, gap=60)
     width, height = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1])[:2])
+    log("recent: " + " | ".join(left()[:5]))
     # Fast and slow, from the app and from the home screen, where the card is a picture and no longer the running app.
     for number, (first_home, duration) in enumerate(((False, 250), (False, 700), (True, 250), (True, 1000)), 1):
         if first_home:
@@ -394,15 +396,18 @@ def swiped():
     else:
         shot("recents-after")
         log("no gesture worked: " + " | ".join(left()[:5]))
-        task = re.search(rf"Task\{{\w+ #(\d+)[^\n]*{re.escape(APP)}", sh("dumpsys activity recents"))
+        recents = "\n".join(left())
+        task = re.search(r"\bTask\{\w+ #(\d+)|\b(?:taskId|mTaskId|id)=(\d+)", recents)
         if task:
-            log(sh(f"am stack remove {task.group(1)}", check=False))
+            log("am stack remove: " + sh(f"am stack remove {task.group(1) or task.group(2)}", check=False))
             time.sleep(3)
         if left():
             raise RuntimeError("the app is still among the recent ones")
         log("removed by the call behind the gesture")
+    if time.time() - start > 140:
+        raise RuntimeError("the first reminder may have come before the app was gone")
     sh("input keyevent KEYCODE_HOME")
-    time.sleep(190)
+    time.sleep(max(0, start + 280 - time.time()))
     fires("swiped", 3, 60)
 
 
@@ -496,7 +501,8 @@ def days():
     power_cycle()
     wait_boot()
     root()
-    time.sleep(20)   # the home screen checks its widgets while it loads
+    # The home screen checks its widgets while it loads. The app runs by then: the restart itself started it.
+    time.sleep(20)
     if not report()["condition"]["widget_count"]:
         raise RuntimeError("the widget did not survive the restart")
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
