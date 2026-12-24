@@ -84,7 +84,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 36]
+        # Quoted, because YAML reads 37.0 as the number 37. Android 17 is two: as most phones get it, and the newest one.
+        api: ["31", "36", "37.0", "37.2"]
         part: [taps, sleep, rights, limits, days]
         include:
           - part: taps
@@ -103,7 +104,13 @@ jobs:
             steps: restart_locked days
             pass: native_store chain:restart_locked chain:three_days
           - part: limits
-            api: 36
+            api: "36"
+            also: chain:bucket
+          - part: limits
+            api: "37.0"
+            also: chain:bucket
+          - part: limits
+            api: "37.2"
             also: chain:bucket
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64

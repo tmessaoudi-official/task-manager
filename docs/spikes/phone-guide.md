@@ -16,6 +16,7 @@ You need about three and a half hours on one day, most of it waiting, then one n
   - during the Bluetooth test, when a device connected or disconnected. Devices appear as numbers, never by name.
 
   Over the three days this shows roughly when you used the phone. It says nothing about your other apps.
+- **Do not update Android** between the first test and the end of the three days: an update restarts the phone and changes what is being tested.
 - Run one test at a time. The app warns you before it ends a running one.
 - "Close the app" always means: open the recent apps and **swipe Nagdone Lab away**. Pressing Home is not enough.
 - While a test runs, do not open the app to look. The result is there afterwards.

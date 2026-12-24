@@ -10,7 +10,7 @@ This is the only place in the spec where versions are written. They were first r
 | Dart | 3.14.4 (bundled with Flutter 3.50.4) | [Verified: SPK-004] |
 | Android Gradle Plugin / Gradle / Kotlin Gradle Plugin | 9.3.1 / 9.5.0 / 2.4.20 | [Verified: Flutter 3.50 defaults, SPK-004] |
 | Java | 17 | [Verified: SPK-004, in CI; the same build also passes with 21] |
-| compileSdk / targetSdk | 37 / 36 | [Verified: SPK-004; `permission_handler` and `receive_sharing_intent` do not build against 36. The store requires target 36, exploration report §4.1] |
+| compileSdk / targetSdk | 37 / 37, Android 17 | [Verified: SPK-004 for compileSdk; `permission_handler` and `receive_sharing_intent` do not build against 36.] Target 37 since 2026-12-23, on the user's word: the reference phone runs Android 17, and its tests count only for the target we ship. The store requires 36, exploration report §4.1. [Unverified: target 37 on the emulators, run of 2026-12-23; if Flutter or a package breaks there, back to 36] |
 | minSdk | 31 | [Speculative: this spec's choice, AND-001; Flutter's own minimum is 24] |
 | Material widgets | `material_ui` 1.14.0, not the in-SDK library | [Verified: the in-SDK Material and Cupertino libraries are deprecated in 3.50, "What's new in Flutter 3.50", https://flutter.dev/blog/whats-new-in-flutter-3-50; https://pub.dev/packages/material_ui] |
 

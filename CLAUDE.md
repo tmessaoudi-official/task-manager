@@ -13,8 +13,9 @@ The spec decides what the app does: [`docs/spec/`](docs/spec/README.md). Where t
 - **The repository is public.** Never commit a phone report, a device name, or anything about a person.
 - **Frozen from the hand-over of the rebuilt lab until its phone report is read** (the rebuild of 2026-12-23 is under way):
   `spikes/lab/`, `spikes/toolchain.sh`, `.github/workflows/lab.yml`, `docs/spec/schema.sql`, `docs/spec/schema-native.sql`.
-  A push that touches one rebuilds the package that is being tested, about 40 minutes on ten emulators.
-- **Before that report**, only the pure rules in `app/lib/domain/` may be written: no screens, alarms or database.
+  A push that touches one rebuilds the package that is being tested, about 40 minutes on twenty emulators.
+- **Before that report**, only the pure rules in `app/lib/domain/` and the example app may be written: screens that keep their data in
+  memory and never ring. No alarms, no database. [Ruled: user 2026-12-23]
 - A cloud session works on its `claude/…` branch, never on `master`. No force-push, no amended pushed commits, no `Co-Authored-By`.
 
 ## Checks

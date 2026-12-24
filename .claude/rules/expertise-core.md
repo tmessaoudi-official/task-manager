@@ -27,6 +27,8 @@ commit and the files; it reads and runs them itself, reports only what it can sh
 - Jobs do not run in Doze outside maintenance windows. [Source: https://developer.android.com/training/monitoring-device-state/doze-standby]
 - A channel's behaviour is fixed at creation: version its id, one channel for each kind of notification. [Source: https://developer.android.com/develop/ui/views/notifications/channels]
 - An idle app is frozen, and a call to its provider can be refused while our own process counts as cached. `ContentResolver.call` then returns `null`, `deleteDocument` returns `true`: check for `null`, try again, list again. [Source: AOSP android-16.0.0_r1, `ContentResolver.java` `call()`, `DocumentsContract.java` `deleteDocument()`; lab run 51425643329]
+- Android 17 silences sound, audio focus and volume calls from the background, without an error: reminder sound comes from the channel. Test with `adb shell cmd audio set-enable-hardening throw`. [Source: https://developer.android.com/about/versions/17/changes/bg-audio]
+- Android 17 ends an app that uses too much memory; the reason is in `ApplicationExitInfo`. At target 37 a widget over its picture budget throws. [Source: https://developer.android.com/about/versions/17/behavior-changes-all and https://developer.android.com/about/versions/17/behavior-changes-17]
 - A notification button never opens a screen through a receiver. [Source: https://developer.android.com/about/versions/12/behavior-changes-12]
 
 **Ask**: Which state does this test claim, which API or command proves it, and does the verdict read that signal? Which control had to

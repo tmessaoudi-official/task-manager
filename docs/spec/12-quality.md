@@ -4,8 +4,8 @@ A requirement is done when its acceptance line is demonstrated by a test that ru
 
 ## 12.1 Reference devices
 
-**QLT-001** · P0 · both — Three reference targets are fixed at the start of Phase 0 and written into the Phase 0 report: (a) the reference phone, which is the author's daily Android phone, recorded with its model, manufacturer, Android version and battery settings; (b) a CI emulator at API 31; (c) a CI emulator at the target API of chapter 15. Every figure in this spec that says "on the reference phone" is measured on (a); every automated device test runs on (b) and (c).
-- Accept: the Phase 0 report names the three targets, and the CI configuration starts both emulators.
+**QLT-001** · P0 · both — Three reference targets are fixed at the start of Phase 0 and written into the Phase 0 report: (a) the reference phone, which is the author's daily Android phone, recorded with its model, manufacturer, Android version and battery settings; (b) a CI emulator at API 31; (c) CI emulators at the target API of chapter 15, one with its first release and one with its newest, and one at the API before it. Every figure in this spec that says "on the reference phone" is measured on (a); every automated device test runs on (b) and (c).
+- Accept: the Phase 0 report names the three targets, and the CI configuration starts all these emulators.
 
 ## 12.2 Tests
 

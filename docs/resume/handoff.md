@@ -25,7 +25,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 `python3 tools/test_domain.py` and `python3 tools/test_promises.py`.
 
 ## Next
-0. The lab package to test is the artifact `lab` of the last run of the workflow "Phase 0 lab" whose ten emulator jobs are green.
+0. The lab package to test is the artifact `lab` of the last run of the workflow "Phase 0 lab" whose twenty emulator jobs are green.
    When it is handed over, its run and SHA-256 are written here and the files named in `CLAUDE.md` are frozen. The package of
    2026-12-22 (run 50948079544) is replaced: do not use it.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
@@ -38,7 +38,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 ## Context
 - Toolchain: `bash spikes/toolchain.sh`, then `. var/toolchain/env.sh`. In a cloud session Maven Central answers 429 at times, so a
   release build may fail there; CI builds it.
-- A push that touches `spikes/lab/**`, `spikes/toolchain.sh`, `lab.yml` or the schema files starts ten emulator jobs (about 40
+- A push that touches `spikes/lab/**`, `spikes/toolchain.sh`, `lab.yml` or the schema files starts twenty emulator jobs (about 40
   minutes) and cancels a run in progress.
 - Stance: maximum imagination and innovation, one unconventional option in every brainstorm; no paid or hosted AI in any phase
   (ruling 2026-11-29; the checker fails on such wording).
