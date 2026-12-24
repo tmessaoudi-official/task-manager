@@ -259,14 +259,110 @@ def doze():
         sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
 
 
+def battery(restricted):
+    """The user's battery setting. It is not the standby bucket: Android keeps the two apart."""
+    sh(f"cmd appops set {APP} RUN_ANY_IN_BACKGROUND {'ignore' if restricted else 'allow'}; cmd appops write-settings")
+
+
+def held_back(test):
+    """Raises unless the phone held back a control alarm of [test]: without one the state under test had no effect."""
+    data = report()
+    plan = [e for e in data["events"] if e["kind"] == "chain_started" and e["data"]["test"] == test][-1]["data"]["plan"]
+    late = {}
+    for f in data["fires"]:
+        if f["test"] == test and f["kind"] == "control":
+            late[f["planned_at"]] = f["fired_at"] - f["planned_at"]
+    log("controls: " + ", ".join(f"{late[at - 30000]} ms late" if at - 30000 in late else "never" for at in plan))
+    if all(late.get(at - 30000, 1e9) <= 10000 for at in plan):
+        raise RuntimeError("no control alarm was held back")
+
+
 def restricted():
-    send("chain", test="restricted", n=3, gap=60)
+    """More than a minute between two fires: until then Android counts the app as active and holds nothing back."""
+    battery(restricted=True)
+    sh("dumpsys battery unplug")
+    open_app()
+    send("chain", test="restricted", n=3, gap=150, control=30)
+    close_app()
+    time.sleep(3 * 150 + 15)
+    fires("restricted", 3, 60)
+    held_back("restricted")
+
+
+def restart_restricted():
+    """REM-007: with battery use restricted, does the app hear of a restart before somebody opens it?"""
+    battery(restricted=True)
+    open_app()
+    start = time.time()
+    send("chain", test="restart_restricted", n=3, first=300, gap=30)
+    time.sleep(5)
+    adb("reboot")
+    time.sleep(15)
+    wait_boot()
+    # Asking for a report would start the app and so release what the phone holds back.
+    time.sleep(max(0, start + 400 - time.time()))
+    open_app()
+    fires("restart_restricted", 1, 60)
+    log("told: " + ", ".join(f"{e['data']['why']} {e['elapsed']} ms after boot {e['boot']}" for e in events("rearm")))
+    battery(restricted=False)
+
+
+def bucket():
+    battery(restricted=False)
+    sh("dumpsys battery unplug")
+    open_app()
+    send("chain", test="bucket", n=4, first=180, gap=120, control=30)
     close_app()
     sh(f"am set-standby-bucket {APP} restricted")
-    log("bucket " + sh(f"am get-standby-bucket {APP}"))
-    time.sleep(3 * 60 + 20)
-    fires("restricted", 3, 700)
-    sh(f"am set-standby-bucket {APP} active")
+    now = sh(f"am get-standby-bucket {APP}")
+    log(f"bucket {now}")
+    if now != "45" and sh("getprop ro.build.version.sdk") == "31":
+        log("API 31 does not put an app there that was used a moment ago: nothing to see here")
+        return
+    time.sleep(180 + 3 * 120 + 15)
+    fires("bucket", 4, 60)
+    held_back("bucket")
+    sh(f"am set-standby-bucket {APP} active; dumpsys battery reset")
+
+
+def swiped():
+    """The gesture itself: the lab must see it, because pressing Home proves nothing."""
+    open_app()
+    send("chain", test="swiped", n=3, gap=60)
+    width, height = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1])[:2])
+    sh("input keyevent KEYCODE_APP_SWITCH")
+    time.sleep(3)
+    shot("recents")
+    sh(f"input swipe {width // 2} {height // 2} {width // 2} {height // 20} 200")
+    time.sleep(2)
+    shot("recents-after")
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(190)
+    fires("swiped", 3, 60)
+
+
+def widget_restart():
+    """AND-009: the page turns after a restart and in deep Doze, with the app never opened."""
+    open_app()
+    start = time.time()
+    send("ui", test="widget_restart")
+    wait_for("widget rows", lambda: [e for e in events("widget_started") if e["data"]["first"] == "w-day0-1"], 30, 2)
+    adb("reboot")
+    time.sleep(15)
+    wait_boot()
+    sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
+    log(sh("dumpsys deviceidle force-idle deep", check=False))
+    # The page turns ten to eleven minutes after the start; a report in between would wake the app.
+    time.sleep(max(0, start + 11 * 60 + 75 - time.time()))
+    data = report()
+    sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
+    turns = [e for e in events("widget_turn", data) if e["data"]["first"].startswith("w-day")]
+    log(json.dumps([{"at": e["at"], "doze": e["data"]["doze"], "late": e["data"]["late_ms"]} for e in turns]))
+    log(json.dumps([{"at": e["at"], **e["data"]} for e in events("widget_drawn", data)[-4:]]))
+    if not turns or not turns[0]["data"]["doze"]:
+        raise RuntimeError("the page did not turn, or the phone was not in deep Doze")
+    time.sleep(5)
+    shot("widget-after-restart")
 
 
 def cold():
@@ -288,12 +384,12 @@ def restart():
     tap("allow")
     wait_for("folder", lambda: report()["condition"]["folder_chosen"], 30)
     send("ui", test="backup")
-    send("chain", test="restart", n=4, first=240, gap=30)
+    send("chain", test="restart", n=4, first=300, gap=30)
     time.sleep(5)
     adb("reboot")
     time.sleep(15)
     wait_boot()
-    fires("restart", 4, 420)
+    fires("restart", 4, 480)
     send("backup")
     wait_for("backup after the restart", lambda: [e for e in events("backup") if e["data"]["opened_since_boot"] is False], 120)
     log("files: " + sh("ls /sdcard/Documents"))
@@ -342,7 +438,10 @@ def bluetooth():
         raise RuntimeError("an event was lost or found the process still running")
 
 
-STEPS = [packages, stress, burst, real_done, save, widget, doze, restricted, cold, restart, withdrawn, force_stop, bluetooth]
+STEPS = [
+    packages, stress, burst, real_done, save, widget, doze, cold, restart, swiped, withdrawn, force_stop, restricted,
+    restart_restricted, bucket, bluetooth, widget_restart,
+]
 
 
 def main():

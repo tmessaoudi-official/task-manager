@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** Every alarm of the lab ends here. None of this starts the Flutter engine (REM-008). */
+/** Every alarm of the lab ends here; a probe and a control are only recorded. None of this starts the Flutter engine (REM-008). */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val firedAt = System.currentTimeMillis()
@@ -47,7 +47,10 @@ class AlarmReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.Default).launch {
                     try {
-                        refreshWidget(context, "turn", JSONObject().put("late_ms", firedAt - plannedAt))
+                        refreshWidget(
+                            context, "turn",
+                            snapshot(context).put("late_ms", firedAt - plannedAt).put("first", store.widgetRows().firstOrNull()?.id ?: ""),
+                        )
                         armTurn(context, nextTurn(Instant.now(), ZoneId.systemDefault(), store.dayStart()).toEpochMilli())
                     } finally {
                         pending.finish()
@@ -174,6 +177,7 @@ class CommandReceiver : BroadcastReceiver() {
                 lab.startChain(
                     test, List(intent.getIntExtra("n", 7)) { first + gap * it }, true,
                     listOf(intent.getIntExtra("probe", 0).toLong()).filter { it > 0 },
+                    listOf(intent.getIntExtra("control", 0).toLong()).filter { it > 0 },
                     intent.getBooleanExtra("backstop", false),
                 )
             }

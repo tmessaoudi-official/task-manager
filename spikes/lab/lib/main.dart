@@ -48,15 +48,31 @@ class LabApp extends StatelessWidget {
 
 /// A chain of fires the user starts and then leaves alone.
 class ChainTest {
-  const ChainTest(this.id, this.title, this.steps, this.offsets, {this.probes = const [], this.backstop = false});
+  const ChainTest(
+    this.id,
+    this.title,
+    this.steps,
+    this.offsets, {
+    this.probes = const [],
+    this.controls = const [],
+    this.backstop = false,
+  });
   final String id, title, steps;
 
-  /// Seconds from the start; [probes]: seconds before each fire at which the phone's state is looked at.
-  final List<int> offsets, probes;
+  /// Seconds from the start; [probes]: seconds before each fire at which the phone's state is looked at; [controls]:
+  /// seconds before each fire of a plain alarm that the phone should hold back in the state under test.
+  final List<int> offsets, probes, controls;
   final bool backstop;
 }
 
 const _everyMinute = [60, 120, 180, 240, 300, 360, 420];
+
+/// Android counts an app as active for about a minute after each fire and does not hold it back meanwhile.
+const _everyThreeMinutes = [180, 360, 540, 720, 900, 1080, 1260];
+
+/// Five minutes to leave the app, set the bucket from a computer and unplug the cable.
+const _afterSettingTheBucket = [300, 480, 660, 840, 1020, 1200, 1380];
+const _halfAMinuteBefore = [30];
 
 /// Ten minutes for the restart, then one fire a minute.
 const _afterRestart = [600, 660, 720, 780, 840, 900, 960];
@@ -106,9 +122,23 @@ const chainTests = [
     'restricted',
     'Restricted battery use',
     'First set battery use of this app to "Restricted" in the phone\'s settings; on newer phones, switch off "Allow '
-        'background usage". Then start, swipe the app away from the recent apps and wait 8 minutes. Afterwards set '
-        'battery use back as it was.',
-    _everyMinute,
+        'background usage". Then start, swipe the app away from the recent apps and wait 22 minutes.',
+    _everyThreeMinutes,
+    controls: _halfAMinuteBefore,
+  ),
+  ChainTest(
+    'restart_restricted',
+    'Restart with restricted battery use',
+    'Leave battery use restricted. Start, restart the phone at once and unlock it. Wait 17 minutes, then open the app. '
+        'Afterwards set battery use back as it was.',
+    _afterRestart,
+  ),
+  ChainTest(
+    'bucket',
+    'Restricted bucket (only with a computer)',
+    'See the guide: the state is set from a computer, then the cable must be unplugged. Wait 24 minutes.',
+    _afterSettingTheBucket,
+    controls: _halfAMinuteBefore,
   ),
   ChainTest(
     'night',
@@ -116,37 +146,22 @@ const chainTests = [
     'Start at bedtime, unplugged, the phone lying still. It ends 6½ hours later and makes no sound.',
     _night,
     probes: _beforeEachGroup,
-  ),
-  ChainTest(
-    'three_days',
-    'Three days alone',
-    'Start together with the backup test. 20 silent fires, one every 4 hours. Do not open the app, and keep '
-        'the phone switched on and charged.',
-    [
-      14400,
-      28800,
-      43200,
-      57600,
-      72000,
-      86400,
-      100800,
-      115200,
-      129600,
-      144000,
-      158400,
-      172800,
-      187200,
-      201600,
-      216000,
-      230400,
-      244800,
-      259200,
-      273600,
-      288000,
-    ],
-    probes: _beforeEachGroup,
+    controls: [5000],
   ),
 ];
+
+/// One silent alarm a day, twelve hours away from the daily backup: more would keep waking the phone and so help the
+/// backup. The last one also ends the test.
+const threeDays = ChainTest(
+  'three_days',
+  'One reminder a day',
+  '',
+  [43200, 129600, 216000, 273600],
+  probes: [5700, 1500],
+);
+
+/// Tests that need battery use on "Restricted"; every other one is spoiled by it.
+const _restricted = {'restricted', 'restart_restricted'};
 
 class LabPage extends StatefulWidget {
   const LabPage({super.key});
@@ -178,8 +193,8 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     if (hasStarted(report, 'backup_started') && backup(report).ok == null && mounted) {
       setState(
         () => _message =
-            'You opened the lab during the backup test. If its three days are not over yet: restart the phone now, and '
-            'they count again from there.',
+            'You opened the lab during the three days alone. If they are not over yet, restart the phone now and leave '
+            'the lab closed. The notification still tells you when they are over.',
       );
     }
     // Once per installation, so that a release build shows without a tap that every package answers (SPK-004).
@@ -220,7 +235,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   /// From a computer, over ADB: the same work as the buttons.
   @override
   Future<void> onCommand(String name) async {
-    final test = chainTests.where((t) => t.id == name).firstOrNull;
+    final test = [...chainTests, threeDays].where((t) => t.id == name).firstOrNull;
     await _run(name, (db) async {
       if (test != null) return _startChain(test);
       switch (name) {
@@ -234,6 +249,9 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
           await stressTest(db);
         case 'widget':
           await _fillWidget(db);
+        case 'widget_restart':
+          // Long enough for a restart in between, and named like the days alone, which it stands for.
+          await _fillDays(db, 600);
         case 'widget_seen':
           await api.logEvent('widget_seen', jsonEncode({'tick': true, 'turn': true}));
         case 'bluetooth':
@@ -289,7 +307,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   }
 
   Future<String?> _startChain(ChainTest test) async {
-    await api.startChain(test.id, test.offsets, test.id != 'screen_off', test.probes, test.backstop);
+    await api.startChain(test.id, test.offsets, test.id != 'screen_off', test.probes, test.controls, test.backstop);
     return '${test.title} started.';
   }
 
@@ -302,11 +320,11 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
         ? 'Switch on "Alarms & reminders" first, under Prepare.'
         : id == 'bluetooth' && now['bluetooth_allowed'] != true
         ? 'Allow "Nearby devices" first, under Prepare.'
-        : id != 'restricted' && now['background_restricted'] == true
+        : !_restricted.contains(id) && now['background_restricted'] == true
         ? 'Battery use of this app is still restricted. Set it back as it was first.'
         : null;
     if (wrong != null) return setState(() => _message = wrong);
-    if (id == 'restricted' &&
+    if (_restricted.contains(id) &&
         now['background_restricted'] != true &&
         !await _ask(
           'Battery use is not restricted',
@@ -317,13 +335,13 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
     }
     if (id == 'backup' &&
         hasStarted(_report!, 'backup_started') &&
-        !await _ask('The backup test has already begun', 'Starting again counts its days from zero.', 'Start again')) {
+        !await _ask('The three days have already begun', 'Starting again counts them from zero.', 'Start again')) {
       return;
     }
     final running = (now['running']! as List).cast<String>();
-    if (running.isNotEmpty && id != 'backup') {
+    if (running.isNotEmpty) {
       final names = running
-          .map((r) => chainTests.where((t) => t.id == r).firstOrNull?.title ?? 'App closed')
+          .map((r) => [...chainTests, threeDays].where((t) => t.id == r).firstOrNull?.title ?? 'App closed')
           .join(', ');
       if (!await _ask('Still running: $names', 'Starting "$title" ends it, and its result is lost.', 'Start')) return;
       for (final other in running) {
@@ -416,6 +434,29 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
       for (var i = 1; i <= 5; i++) WidgetRow(id: 'w-next-$i', day: 1, position: i, title: 'Next day, row $i'),
     ], 180);
     return 'The widget changes to "Next day" in 3 to 4 minutes. Swipe the app away from the recent apps now.';
+  }
+
+  /// AND-009 over the days alone: the page turns at the real start of the day, also after a restart.
+  Future<void> _fillDays(AppDb db, int turnInSec) async {
+    final rows = <WidgetRow>[];
+    for (var day = 0; day <= 5; day++) {
+      for (var i = 1; i <= 2; i++) {
+        final row = WidgetRow(id: 'w-day$day-$i', day: day, position: i, title: 'Day ${day + 1}, row $i');
+        await db.addTask(row.id, row.title);
+        rows.add(row);
+      }
+    }
+    await api.setWidgetRows(rows, turnInSec);
+  }
+
+  Future<String?> _startAlone(AppDb db) async {
+    final now = DateTime.now();
+    var turn = DateTime(now.year, now.month, now.day, 4);
+    if (!turn.isAfter(now)) turn = DateTime(now.year, now.month, now.day + 1, 4);
+    await _fillDays(db, turn.difference(now).inSeconds);
+    await api.startBackup();
+    await _startChain(threeDays);
+    return 'Started. Now restart the phone, unlock it and leave the lab closed until its notification comes.';
   }
 
   /// SPK-004: the save dialog must write exactly the bytes it was given.
@@ -570,7 +611,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                             return 'Started. Swipe the app away.';
                           }),
                     hint:
-                        'Start and swipe the app away. Switch a paired device on and off again, ten times, and count. A '
+                        'Start and swipe the app away. Switch a paired device on and off again, twelve times, and count. A '
                         'silent notification appears each time. Then open the app and tap Stop.',
                   ),
                 ]),
@@ -601,7 +642,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     hint: 'Two questions, after the widget has shown the next day.',
                   ),
                 ]),
-                _Section('6. Backup', [
+                _Section('6. Three days alone', [
                   _Step(
                     'Folder',
                     Verdict(
@@ -615,24 +656,23 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
                     ),
                   ),
                   _Step(
-                    'A file every day',
-                    backup(report),
-                    'Start',
-                    condition['folder_chosen'] == true
-                        ? () => _begin('backup', 'Backup', (_) async {
-                            await api.startBackup();
-                            return 'Started. Now restart the phone and leave the app closed for three days.';
-                          })
-                        : null,
-                    hint: 'Start, restart the phone, do not open the app for three days.',
+                    'Three days alone',
+                    null,
+                    running.contains(threeDays.id) ? 'Running' : 'Start',
+                    condition['folder_chosen'] == true ? () => _begin('backup', 'Three days alone', _startAlone) : null,
+                    hint: 'Start, restart the phone, unlock it and do not open the lab until its notification comes.',
                   ),
+                  _Step('A file every day', backup(report), null, null),
+                  _Step(threeDays.title, chain(report, threeDays.id), null, null),
+                  _Step('The widget at the start of the day', widgetDays(report), null, null),
                 ]),
                 _Section('7. Report', [
                   const Text(
-                    'The report holds the phone\'s model, Android version and time zone; the times at which the lab was '
-                    'started and ended and at which its alarms and taps happened, each with the state of the phone: '
-                    'screen, lock, charging, sleep, power saving; and, during the Bluetooth test, when a device '
-                    'connected, by number. No names, no addresses, nothing about other apps.',
+                    'The report holds the phone\'s model, Android version and time zone; when the lab was started and '
+                    'ended, when its alarms and taps happened and when it wrote its test files; at most of those times, '
+                    'the state of the phone: screen, lock, charging, sleep, power saving, Bluetooth on, and how much '
+                    'Android limits the lab; and, during the Bluetooth test, when a device connected, by number. No '
+                    'names, no addresses, nothing about other apps.',
                   ),
                   _Step('Save as a file', saved(report), 'Save', () => _run('Save', (_) => _saveReport())),
                   _Step('Send it', null, 'Share', () => _run('Share', (_) => _shareReport())),
@@ -646,7 +686,7 @@ class _LabPageState extends State<LabPage> with WidgetsBindingObserver implement
   static String _onOff(Object? value) => value == true ? 'on' : 'off';
 
   static String _phone(Json c) =>
-      '${c['manufacturer']} ${c['model']}, Android ${c['android']} (API ${c['api']}), ${c['build']}, '
+      'Lab ${c['lab']}. ${c['manufacturer']} ${c['model']}, Android ${c['android']} (API ${c['api']}), ${c['build']}, '
       'standby bucket ${c['bucket']}, battery ${c['background_restricted'] == true
           ? 'restricted'
           : c['unrestricted_battery'] == true

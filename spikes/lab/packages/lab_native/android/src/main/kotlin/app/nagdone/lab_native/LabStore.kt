@@ -300,10 +300,10 @@ class LabStore private constructor(private val context: Context) {
     fun backupStartedAt(): Long? =
         tx { one("SELECT at FROM lab_event WHERE kind = 'backup_started' ORDER BY rowid DESC LIMIT 1") { getLong(0) } }
 
-    /** Days with a good backup and the app never opened, since the latest start of that test (SPK-007). */
-    fun backupDays(): Int = tx {
+    /** Good files of the daily job with the app never opened, since the latest start of that test (SPK-007). */
+    fun backupFiles(): Int = tx {
         one(
-            """SELECT count(DISTINCT date(at / 1000, 'unixepoch', 'localtime')) FROM lab_event WHERE kind = 'backup'
+            """SELECT count(*) FROM lab_event WHERE kind = 'backup' AND data LIKE '%"period":"24h"%'
                AND rowid > (SELECT max(rowid) FROM lab_event WHERE kind = 'backup_started')
                AND data LIKE '%"ok":true%' AND data LIKE '%"opened_since_boot":false%'""",
         ) { getInt(0) } ?: 0

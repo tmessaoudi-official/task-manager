@@ -37,12 +37,14 @@ abstract class LabApi {
 
   /// SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds alarms that
   /// long before each fire: they record the state of the phone, above all Doze, which the alarm clock of the fire ends
-  /// minutes before it rings. [backstop] keeps one inexact alarm three minutes behind the exact one.
+  /// minutes before it rings. [controlsBeforeSec] adds plain exact alarms that a phone in the state under test should
+  /// hold back. [backstop] keeps one inexact alarm three minutes behind the exact one.
   void startChain(
     String test,
     List<int> offsetsSec,
     bool silent,
     List<int> probesBeforeSec,
+    List<int> controlsBeforeSec,
     bool backstop,
   );
   void cancelChain(String test);

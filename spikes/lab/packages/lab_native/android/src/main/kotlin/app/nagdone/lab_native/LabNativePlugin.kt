@@ -62,6 +62,8 @@ class LabNativePlugin : FlutterPlugin, ActivityAware {
     }
 
     override fun onDetachedFromActivity() {
+        // Finishing: the user swiped the app away. Pressing Home keeps the screen, and turning the phone brings it back.
+        binding?.activity?.let { LabStore.get(it).event("ui_closed", JSONObject().put("finishing", it.isFinishing)) }
         binding?.removeActivityResultListener(host)
         binding = null
         host.activity = null
@@ -88,6 +90,7 @@ class LabHost(private val context: Context) :
             .put("android", Build.VERSION.RELEASE).put("api", Build.VERSION.SDK_INT)
             .put("build", Build.DISPLAY).put("patch", Build.VERSION.SECURITY_PATCH)
             .put("zone", ZoneId.systemDefault().id)
+            .put("lab", context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionName}+${it.longVersionCode}" })
             .put("now", System.currentTimeMillis()).put("elapsed", SystemClock.elapsedRealtime())
             .put("boot", store.boot()).put("pid", Process.myPid())
             .put("process", Application.getProcessName())
@@ -99,15 +102,23 @@ class LabHost(private val context: Context) :
             .toString()
     }
 
-    override fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, backstop: Boolean) {
+    override fun startChain(
+        test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, controlsBeforeSec: List<Long>,
+        backstop: Boolean,
+    ) {
         cancelChain(test)
         val now = System.currentTimeMillis()
         val plan = offsetsSec.map { now + it * 1000 }
         store.putRun(test, "item-$test", "Lab: $test", plan, silent)
         store.setMeta("backstop:$test", if (backstop) "1" else null)
         store.setMeta("probes:$test", probesBeforeSec.joinToString(","))
+        store.setMeta("controls:$test", controlsBeforeSec.joinToString(","))
         armRun(context, test)
-        store.event("chain_started", snapshot(context).put("test", test).put("plan", JSONArray(plan)).put("backstop", backstop))
+        store.event(
+            "chain_started",
+            snapshot(context).put("test", test).put("plan", JSONArray(plan)).put("controls", JSONArray(controlsBeforeSec))
+                .put("backstop", backstop),
+        )
     }
 
     override fun cancelChain(test: String) {
@@ -156,7 +167,10 @@ class LabHost(private val context: Context) :
         // The day start has minute precision; the turn is the first full minute at least that far away.
         val turn = Instant.now().plusSeconds(turnInSec + 59).truncatedTo(ChronoUnit.MINUTES)
         val dayStart = LocalTime.ofInstant(turn, zone)
-        store.event("widget_started", JSONObject().put("turn_at", turn.toEpochMilli()).put("widgets", widgets().size))
+        store.event(
+            "widget_started",
+            JSONObject().put("turn_at", turn.toEpochMilli()).put("widgets", widgets().size).put("first", rows.first().id),
+        )
         store.setWidget(rows, dayStart)
         store.setMeta("widget", "1")
         armTurn(context, turn.toEpochMilli())
@@ -226,7 +240,7 @@ class LabHost(private val context: Context) :
 
     override fun report(): String = JSONObject()
         .put("format", "nagdone-lab-report")
-        .put("version", 1)
+        .put("version", 2)
         .put("condition", JSONObject(condition()))
         .put("integrity", store.integrity())
         .put("fires", store.table("lab_fire"))

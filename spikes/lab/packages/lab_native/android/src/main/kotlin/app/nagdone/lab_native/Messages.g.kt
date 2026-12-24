@@ -348,9 +348,10 @@ interface LabApi {
   /**
    * SPK-001. Fires at the given seconds from now, one alarm armed at a time. [probesBeforeSec] adds alarms that
    * long before each fire: they record the state of the phone, above all Doze, which the alarm clock of the fire ends
-   * minutes before it rings. [backstop] keeps one inexact alarm three minutes behind the exact one.
+   * minutes before it rings. [controlsBeforeSec] adds plain exact alarms that a phone in the state under test should
+   * hold back. [backstop] keeps one inexact alarm three minutes behind the exact one.
    */
-  fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, backstop: Boolean)
+  fun startChain(test: String, offsetsSec: List<Long>, silent: Boolean, probesBeforeSec: List<Long>, controlsBeforeSec: List<Long>, backstop: Boolean)
   fun cancelChain(test: String)
   /** SPK-002. */
   fun readInbox(limit: Long): List<InboxAction>
@@ -418,9 +419,10 @@ interface LabApi {
             val offsetsSecArg = args[1] as List<Long>
             val silentArg = args[2] as Boolean
             val probesBeforeSecArg = args[3] as List<Long>
-            val backstopArg = args[4] as Boolean
+            val controlsBeforeSecArg = args[4] as List<Long>
+            val backstopArg = args[5] as Boolean
             val wrapped: List<Any?> = try {
-              api.startChain(testArg, offsetsSecArg, silentArg, probesBeforeSecArg, backstopArg)
+              api.startChain(testArg, offsetsSecArg, silentArg, probesBeforeSecArg, controlsBeforeSecArg, backstopArg)
               listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)

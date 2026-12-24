@@ -2,7 +2,9 @@
 
 Nagdone Lab is a small test app. It answers one question: does your phone let Nagdone ring on time? It is not Nagdone itself, and you delete it afterwards.
 
-You need about two and a half hours on one day, most of it waiting, then one night, then three days in which you leave the app alone.
+You need about three and a half hours on one day, most of it waiting, then one night, then three days in which you leave the app alone.
+
+**Did you install an earlier Nagdone Lab?** Uninstall it first. This guide belongs to version 0.2.0; the app shows its version at the very end, next to **Phone**.
 
 **Good to know**
 
@@ -20,7 +22,7 @@ You need about two and a half hours on one day, most of it waiting, then one nig
 - What the marks mean:
   - a **check mark**: passed. Some tests only record what your phone does; they show a check mark and the word "recorded".
   - **"please repeat"**: the test did not work out, and the text says why. Start it again; the last run counts.
-  - **an empty circle** after you have finished the test and answered: the result is open, and the report tells the rest. Go on, unless the text says "please repeat".
+  - **an empty circle** after you have finished the test and answered: the result is open, and the report tells the rest. Go on, unless the text says "please repeat". If it still says so after a second try, go on too.
   - **red**: a real result, not a mistake of yours. Go on with the next test.
 
 ## 1. Install (5 minutes)
@@ -30,6 +32,8 @@ You need about two and a half hours on one day, most of it waiting, then one nig
 3. Wait until **Packages** shows a check mark. It starts by itself.
 
 ## 2. Short tests (one day)
+
+**Unplug the phone** for all of them: while it charges, Android lifts the limits that some tests are about.
 
 The order below differs from the order in the app; the second column says in which section of the app you find the test.
 
@@ -44,11 +48,25 @@ The order below differs from the order in the app; the second column says in whi
 | 7 | 2 | Restart, left locked | Only if your phone asks for a PIN, pattern or password after a restart; otherwise skip this test. **Start**, restart the phone at once and leave it locked for **12 minutes**. Then unlock it. | 17 min |
 | 8 | 2 | Force stop | **Start**. Under **Prepare**, tap **Settings** next to **Battery use**: this opens the lab's page in the phone's settings. Tap **Force stop** there. Open the app after the wait. | 8 min |
 | 9 | 2 | Permission withdrawn | **Start**. Open the phone's settings yourself and search for **Alarms & reminders** (usually under Apps, Special app access). Switch it off for Nagdone Lab, then press **Home, not Back**. After the wait, open the app and switch it on again. | 14 min |
-| 10 | 2 | Restricted battery use | Under **Prepare**, tap **Settings** next to **Battery use**, then open the battery page there. Choose **Restricted**; on newer phones, switch off **Allow background usage**. Return to the lab, then **Start**, close the app. After the wait, **set battery use back as it was**. | 8 min |
-| 11 | 3 | App closed | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
-| 12 | 4 | Connect and disconnect | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again ten times**, about 20 seconds apart, and count. Watch the lab's silent notification: it is always the same one, and its text changes. Does it follow within about two seconds of the phone showing the device as connected or disconnected? Then open the app, tap **Stop** and answer. | 10 min |
-| 13 | 5 | Put the widget on the home screen | **Add**, then confirm. | |
-| 14 | 5 | Tick and page turn | **Start**, close the app, tick two rows on the widget and watch whether each is struck through within about a second. Wait until it shows "Next day". Open the app and tap **Answer** next to **What you saw**. | 5 min |
+| 10 | 2 | Restricted battery use | Under **Prepare**, tap **Settings** next to **Battery use**, then open the battery page there. Choose **Restricted**; on newer phones, switch off **Allow background usage**. Return to the lab, then **Start**, close the app. | 22 min |
+| 11 | 2 | Restart with restricted battery use | Leave battery use restricted. **Start**, restart the phone at once and unlock it. Leave the lab closed for 17 minutes, then open it. Now **set battery use back as it was**. | 17 min |
+| 12 | 3 | App closed | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
+| 13 | 4 | Connect and disconnect | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again twelve times**, about 20 seconds apart, and count. Watch the lab's silent notification: it is always the same one, and its text changes. Does it follow within about two seconds of the phone showing the device as connected or disconnected? Then open the app, tap **Stop** and answer. | 10 min |
+| 14 | 5 | Put the widget on the home screen | **Add**, then confirm. **Leave it there** until the end of the three days. | |
+| 15 | 5 | Tick and page turn | **Start**, close the app, tick two rows on the widget and watch whether each is struck through within about a second. Wait until it shows "Next day". Open the app and tap **Answer** next to **What you saw**. | 5 min |
+| 16 | 2 | Restricted bucket | **Only if you have a computer with `adb`**; otherwise skip it. See below. | 24 min |
+
+**Test 16, with a computer.** Android can also limit an app that is hardly used. Only a computer can switch that on for a test. Connect the phone with its cable, tap **Start**, close the app, and type within five minutes:
+
+```bash
+adb shell am set-standby-bucket app.nagdone.lab restricted
+```
+
+```bash
+adb shell am get-standby-bucket app.nagdone.lab
+```
+
+The second command must answer `45`. If it does not, your phone refuses this state: skip the test. Then **pull the cable out** and wait. Opening the lab afterwards ends the state by itself.
 
 If **Packages** or one of the tests 1 to 3 is red, send the report now instead of going on: then the lab itself is probably wrong.
 
@@ -58,10 +76,14 @@ At bedtime, with the battery above half: **unplug** the phone, tap **Start** nex
 
 ## 4. Three days alone
 
+The widget must be on the home screen (test 14).
+
 1. In section 6, tap **Choose** next to **Folder** and pick a folder, for example **Documents**.
-2. Tap **Start** next to **A file every day**, then **Start** next to **Three days alone** in section 2.
-3. **Restart the phone**, unlock it, and use it as you always do. Keep it switched on and charged, also at night.
-4. Do not open the lab. After three and a half days a silent notification tells you: **"Lab: the three days are done"**. If none has come four days after the start, open the lab anyway and go on.
+2. Tap **Start** next to **Three days alone**.
+3. **Restart the phone**, unlock it, and use it as you always do. Keep it switched on, also at night. Charge it when you need to, but leave it **unplugged for at least one of the nights**.
+4. Do not open the lab, and do not tick its widget. After a little more than three days a silent notification tells you: **"Lab: the three days are done"**. If none has come four days after the start, open the lab anyway and go on.
+
+The lab rings silently once a day, writes a small file every day and turns the page of its widget at 4 in the morning.
 
 If you open the lab by accident, restart the phone at once and carry on. The notification still tells you when it is over.
 

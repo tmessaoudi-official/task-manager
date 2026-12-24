@@ -50,7 +50,7 @@ def run(home, name, old, new):
     if text.count(old) != 1:
         return f"the text to change is there {text.count(old)} times"
     path.write_text(text.replace(old, new))
-    command = ["timeout", "120", "flutter", "test", "--no-pub", f"test/domain/{name}_test.dart"]
+    command = ["timeout", "120", "flutter", "test", "--no-pub", "--reporter", "compact", f"test/domain/{name}_test.dart"]
     done = subprocess.run(command, cwd=home / "app", capture_output=True, text=True)
     log = done.stdout + done.stderr
     if done.returncode == 124:

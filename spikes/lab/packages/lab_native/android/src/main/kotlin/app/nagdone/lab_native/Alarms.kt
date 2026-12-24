@@ -25,6 +25,7 @@ import org.json.JSONObject
 
 const val PROBE = "probe"
 const val EXACT = "exact"
+const val CONTROL = "control"
 const val BACKSTOP = "backstop"
 const val TURN = "turn"
 const val BACKSTOP_MS = 180_000L
@@ -93,7 +94,7 @@ fun armRun(context: Context, runId: String) {
             AlarmManager.RTC_WAKEUP, at + BACKSTOP_MS, alarmIntent(context, BACKSTOP, run.id, run.nextStep, at + BACKSTOP_MS),
         )
     }
-    probes(store, runId).forEachIndexed { slot, before ->
+    seconds(store, "probes:$runId").forEachIndexed { slot, before ->
         val probeAt = at - before * 1000
         if (probeAt > System.currentTimeMillis()) {
             // Exact, because an inexact one may be held until Doze is over; unlike an alarm clock it does not end Doze.
@@ -102,17 +103,30 @@ fun armRun(context: Context, runId: String) {
             else manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, probeAt, probe)
         }
     }
+    seconds(store, "controls:$runId").forEachIndexed { slot, before ->
+        val controlAt = at - before * 1000
+        if (controlAt > System.currentTimeMillis()) {
+            // A plain alarm, which a restricted app or a sleeping phone may not get in time: its lateness is the control.
+            val control = alarmIntent(context, CONTROL, run.id, run.nextStep, controlAt, slot = slot)
+            if (exact) manager.setExact(AlarmManager.RTC_WAKEUP, controlAt, control)
+            else manager.set(AlarmManager.RTC_WAKEUP, controlAt, control)
+        }
+    }
     store.setArmed(run.id, exact)
 }
 
-private fun probes(store: LabStore, runId: String): List<Long> =
-    store.meta("probes:$runId")?.split(",")?.filter { it.isNotEmpty() }?.map { it.toLong() } ?: emptyList()
+private fun seconds(store: LabStore, key: String): List<Long> =
+    store.meta(key)?.split(",")?.filter { it.isNotEmpty() }?.map { it.toLong() } ?: emptyList()
 
 fun cancelRun(context: Context, run: LabStore.Run) {
     val manager = alarms(context)
     manager.cancel(alarmIntent(context, EXACT, run.id, 0, 0))
     manager.cancel(alarmIntent(context, BACKSTOP, run.id, 0, 0))
-    probes(LabStore.get(context), run.id).indices.forEach { manager.cancel(alarmIntent(context, PROBE, run.id, 0, 0, slot = it)) }
+    for (kind in listOf(PROBE, CONTROL)) {
+        seconds(LabStore.get(context), "${kind}s:${run.id}").indices.forEach {
+            manager.cancel(alarmIntent(context, kind, run.id, 0, 0, slot = it))
+        }
+    }
     notifications(context).cancel(run.id, 1)
 }
 
@@ -196,7 +210,7 @@ fun noteAlone(context: Context, openedSinceBoot: Boolean) {
     val started = store.backupStartedAt() ?: return
     val firing = store.run("three_days")?.nextFireAt != null
     // A backup that never works must not keep the user waiting for ever.
-    val enough = store.backupDays() >= 3 || !firing && System.currentTimeMillis() - started > 3 * 86_400_000L
+    val enough = store.backupFiles() >= 3 || !firing && System.currentTimeMillis() - started > 3 * 86_400_000L
     if (enough && !firing) {
         note(context, "backup", "Lab: the three days are done", "You can open the app now.", true, null)
     } else if (!enough && openedSinceBoot && System.currentTimeMillis() - started > 3_600_000) {

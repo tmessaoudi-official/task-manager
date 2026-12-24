@@ -51,7 +51,9 @@ int percentile(List<int> values, double share) {
 String seconds(int ms) => '${(ms / 1000).toStringAsFixed(1)} s';
 
 /// Chains for which the spec asks what happens, not that it goes well.
-const recorded = {'restart_locked', 'restricted', 'force_stop', 'withdrawn'};
+const recorded = {'restart_locked', 'restart_restricted', 'restricted', 'bucket', 'force_stop', 'withdrawn'};
+
+/// Tests during which the phone may not have been up yet when a fire was due.
 const _restarts = {'restart', 'restart_locked'};
 const _asleep = {'night', 'doze'};
 
@@ -69,18 +71,55 @@ Verdict chain(Json report, String test) {
       .where((d) => !exact.any((f) => f['planned_at'] == d['planned_at']))
       .toList();
 
+  final rearms = _events(report, 'rearm').where((e) => _int(e, 'at') >= since).toList();
+  // Android 15 and later send the message about a restart also after a force stop: only a new boot is a restart.
+  final afterRestart = rearms.where((e) => e['boot'] != start['boot']).toList();
+  final ready = afterRestart.where((e) => _data(e)['why'] == 'BOOT_COMPLETED').firstOrNull;
   // The phone was not running before this moment, so what fell due earlier could not ring.
-  final ready = _restarts.contains(test)
-      ? _events(report, 'rearm').where((e) => _int(e, 'at') >= since && _data(e)['why'] == 'BOOT_COMPLETED').firstOrNull
-      : null;
-  final readyAt = ready == null ? 0 : _int(ready, 'at');
+  final readyAt = ready == null || !_restarts.contains(test) ? 0 : _int(ready, 'at');
   final fired = {for (final f in exact) f['planned_at']};
-  bool wasAnnounced(int at) =>
-      announced.any((d) => at >= _int(d, 'planned_at') && (at == d['planned_at'] || at <= plan[_int(d, 'step')]));
-  final others = plan.where((at) => !fired.contains(at) && wasAnnounced(at));
+  Json? announcement(int at) => announced
+      .where((d) => at >= _int(d, 'planned_at') && (at == d['planned_at'] || at <= plan[_int(d, 'step')]))
+      .firstOrNull;
+  final others = plan.where((at) => !fired.contains(at) && announcement(at) != null).toList();
   final off = test == 'three_days' ? _off(report, since) : (int _) => false;
   final starting = others.where((at) => at <= readyAt || off(at)).length;
   final missed = others.length - starting;
+
+  /// Who announced the missed steps: the lab logs why it looked at its reminders right after it posted.
+  String by() {
+    final late = <String, List<int>>{};
+    for (final at in others) {
+      final d = announcement(at)!;
+      final cause = rearms.where((e) => _int(e, 'at') >= _int(d, 'fired_at')).firstOrNull;
+      if (cause == null) continue;
+      // Opening the app also releases a message about a restart that the phone had held back.
+      final opened = rearms.any(
+        (e) => _data(e)['why'] == 'app_open' && (_int(e, 'at') - _int(cause, 'at')).abs() < 3000,
+      );
+      late.putIfAbsent(opened ? 'app_open' : '${_data(cause)['why']}', () => []).add(_int(d, 'fired_at') - at);
+    }
+    return [
+      for (final MapEntry(key: why, value: list) in late.entries)
+        switch (why) {
+          'backstop' => '${list.length} by the extra alarm, up to ${seconds(list.reduce(max))} late',
+          'app_open' => '${list.length} only when the app was opened',
+          _ => '${list.length} after $why',
+        },
+    ].join(', ');
+  }
+
+  // Alarms that a phone in this state should hold back. They show that the state was more than a word, and decide nothing.
+  final controls = [
+    for (final (i, at) in plan.indexed)
+      for (final before in (_data(start)['controls'] as List? ?? const []).cast<int>())
+        if (at - before * 1000 > (i == 0 ? since : plan[i - 1]) && at - before * 1000 < _now(report) - 10000)
+          at - before * 1000,
+  ];
+  final onTime = {
+    for (final f in fires)
+      if (f['kind'] == 'control' && lateness(f) <= 10000) f['planned_at'],
+  };
 
   if (exact.isEmpty && others.isEmpty) {
     final stopped = _start(report, 'chain_stopped', test);
@@ -90,21 +129,28 @@ Verdict chain(Json report, String test) {
   final late = exact.map(lateness).toList();
   final worst = late.isEmpty ? 0 : late.reduce(max);
   final asleep = probes.where((p) => _data(p)['doze'] == true && _data(p)['charging'] == false).length;
+  final inexact = exact.where((f) => _data(f)['armed_exact'] == false).length;
   final buckets = {for (final f in exact) _data(f)['bucket']}..remove(null);
   final accounted = exact.length + others.length;
   final text = [
     '${exact.length} of ${plan.length} fired',
     if (late.isNotEmpty) 'latest ${seconds(worst)} late',
+    if (test == 'withdrawn' && inexact > 0) '$inexact by an inexact alarm',
     if (starting > 0) '$starting due while the phone was ${test == 'three_days' ? 'off, it seems' : 'starting'}',
-    if (missed > 0) '$missed announced as missed',
+    if (missed > 0) '$missed announced as missed${recorded.contains(test) && by() != '' ? ' (${by()})' : ''}',
     if (probes.isNotEmpty) '$asleep of ${probes.length} checks in between found deep Doze',
-    if (test == 'restricted')
+    if (controls.isNotEmpty)
+      '${controls.where((at) => !onTime.contains(at)).length} of ${controls.length} control alarms held back',
+    if (test == 'restricted' || test == 'bucket')
       'battery ${exact.every((f) => _data(f)['background_restricted'] == true) ? 'restricted' : 'NOT restricted'}, '
           'standby bucket ${buckets.join(' and ')}',
+    if (test == 'restart_restricted' && afterRestart.isNotEmpty)
+      _toldBy(ready, afterRestart)
+          ? 'the phone told the app of the restart after ${seconds(_int(ready!, 'elapsed'))}'
+          : 'the app heard of the restart only when you opened the app',
   ].join(', ');
 
   Verdict repeat(String why) => Verdict(null, '$text. $why: please repeat');
-  final rearms = _events(report, 'rearm').where((e) => _int(e, 'at') >= since).toList();
   if (recorded.contains(test)) {
     if (accounted < plan.length && _now(report) < plan.last + 60000) return Verdict(null, 'running: $text');
     final done = switch (test) {
@@ -117,6 +163,9 @@ Verdict chain(Json report, String test) {
       ),
       'withdrawn' => [...exact, ...rearms].any((e) => _data(e)['exact_allowed'] == false),
       'restart_locked' => ready != null && readyAt > plan.first,
+      'restart_restricted' => afterRestart.isNotEmpty && _data(afterRestart.first)['background_restricted'] == true,
+      // The phone may move the app to another bucket meanwhile, and lifts the limits while it charges.
+      'bucket' => exact.where((f) => _data(f)['bucket'] == 45 && _data(f)['charging'] == false).length >= 3,
       _ => exact.every((f) => _data(f)['background_restricted'] == true),
     };
     return done
@@ -125,6 +174,8 @@ Verdict chain(Json report, String test) {
             'force_stop' => 'The report shows no force stop',
             'withdrawn' => '"Alarms & reminders" was never off',
             'restart_locked' => 'The phone was not locked long enough after a restart',
+            'restart_restricted' => 'The report shows no restart with battery use restricted',
+            'bucket' => 'Fewer than three fires found the lab in the restricted bucket with the phone unplugged',
             _ => 'Battery use was not restricted',
           });
   }
@@ -139,7 +190,7 @@ Verdict chain(Json report, String test) {
   if (wrong.$1 > 1) return repeat(wrong.$2);
   if (test == 'restart') {
     final last = exact.map((f) => _int(f, 'fired_at')).fold(0, max);
-    if (rearms.any((e) => _data(e)['why'] == 'app_open' && e['boot'] != start['boot'] && _int(e, 'at') <= last)) {
+    if (afterRestart.any((e) => _data(e)['why'] == 'app_open' && _int(e, 'at') <= last)) {
       return ready == null
           ? Verdict(false, '$text. The phone never told the app that it had restarted')
           : repeat('The app was opened');
@@ -149,11 +200,36 @@ Verdict chain(Json report, String test) {
   // Nothing the lab saw tells a phone that was off from one that kept the lab silent and then restarted.
   if (test == 'three_days' && starting > 0) return Verdict(null, '$text. The report tells more');
   if (exact.length + starting < plan.length) return Verdict(null, text);
-  if (exact.length < plan.length / 2) return repeat('The restart took too long');
+  if (test == 'restart' && ready == null) return repeat('The report does not show when the app heard of the restart');
+  if (test == 'restart' && (starting > 0 || _int(ready!, 'elapsed') > 180000)) {
+    return repeat(
+      'The app heard of the restart only ${seconds(_int(ready!, 'elapsed'))} after it. If you unlocked the phone at '
+      'once, the phone itself was late and the report tells; otherwise',
+    );
+  }
+  if (test == 'swiped' && !_swipedAway(report, since, plan.last)) {
+    return Verdict(null, '$text. The report shows no swipe from the recent apps. If you did swipe, go on');
+  }
   if (_asleep.contains(test) && asleep == 0) {
     return repeat('No check found the phone in deep sleep; it must lie still and unplugged');
   }
   return Verdict(true, text);
+}
+
+/// Whether the phone itself told the app of the restart. A message held back until the user opens the app arrives with it.
+bool _toldBy(Json? ready, List<Json> afterRestart) {
+  final opened = afterRestart.where((e) => _data(e)['why'] == 'app_open').firstOrNull;
+  return ready != null && (opened == null || _int(ready, 'at') < _int(opened, 'at') - 3000);
+}
+
+/// Swiping the app away closes its screen for good or ends its process; pressing Home does neither.
+bool _swipedAway(Json report, int since, int until) {
+  bool meanwhile(int at) => at >= since && at <= until;
+  return _events(report, 'ui_closed').any((e) => meanwhile(_int(e, 'at')) && _data(e)['finishing'] == true) ||
+      _events(
+        report,
+        'exit',
+      ).map(_data).any((d) => meanwhile(_int(d, 'ended_at')) && d['reason'] == 10 && d['text'] == 'remove task');
 }
 
 /// Whether a time lies between the last sign of life before a restart and the moment the app heard of that restart.
@@ -287,20 +363,20 @@ Verdict bluetooth(Json report) {
   int number(Map<String, List<Json>> d) => d.values.fold(0, (a, b) => a + b.length);
   final device = seen.values.reduce((a, b) => number(b) > number(a) ? b : a);
   final on = device['bt_connect'] ?? const <Json>[], off = device['bt_disconnect'] ?? const <Json>[];
-  bool closed(Json e) => _data(e)['ui_open'] == false && !_engineIn(events, e);
-  final onClosed = on.where(closed).length, offClosed = off.where(closed).length;
-  final fresh = [...on, ...off].where((e) => _int(_data(e), 'process_age_ms') < 5000).length;
+  // Only an event that started the process answers the question; a process that was still there would get it anyway.
+  bool started(Json e) => _data(e)['ui_open'] == false && _int(_data(e), 'process_age_ms') < 5000;
+  final onStarted = on.where(started).length, offStarted = off.where(started).length;
   final counted = events.where((e) => e['kind'] == 'bluetooth_counted').lastOrNull;
   final times = counted == null ? null : _data(counted)['times'] as int?;
   final text =
-      '${on.length} connects and ${off.length} disconnects seen, $onClosed and $offClosed with the app closed, '
-      '$fresh of them started it${times == null ? '' : '; you counted $times'}';
+      '${on.length} connects and ${off.length} disconnects seen, $onStarted and $offStarted of them started the app'
+      '${times == null ? '' : '; you counted $times'}';
   if (times == null) return Verdict(null, text);
   if (times < 10) return Verdict(null, '$text. Ten are needed: please repeat');
   final lost = times - min(on.length, off.length);
   if (lost > 2) return Verdict(false, text);
   if (lost > 0) return Verdict(null, '$text. A slip in counting, or $lost lost: please repeat');
-  if (onClosed < 10 || offClosed < 10) return Verdict(null, '$text. The app was open: please repeat');
+  if (onStarted < 10 || offStarted < 10) return Verdict(null, '$text. The app was still running: please repeat');
   if (_data(counted!)['prompt'] != true) {
     final late = _data(counted)['prompt'] == false ? 'Some seemed late' : 'You were not sure about the delay';
     return Verdict(null, '$text. $late: the report tells');
@@ -308,24 +384,36 @@ Verdict bluetooth(Json report) {
   return Verdict(true, text);
 }
 
-/// SPK-007: a file on three days in a row, written after a restart with the app never opened.
+/// SPK-007: the daily job wrote a file three times in a row, after a restart, with the app never opened. The six-hour job
+/// only shows what a more frequent one would add. A file written soon after an alarm of the lab stays open: the alarm may
+/// have woken the phone for it.
 Verdict backup(Json report) {
   final start = _start(report, 'backup_started');
   if (start == null) return _notStarted;
   final runs = _events(report, 'backup').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
   if (runs.isEmpty) return const Verdict(null, 'started, nothing written yet');
   final failures = runs.where((e) => _data(e)['ok'] != true).toList();
-  final days = {
+  List<int> files(String period) => [
     for (final e in runs)
-      if (_data(e)['ok'] == true && _data(e)['opened_since_boot'] == false)
-        DateTime.fromMillisecondsSinceEpoch(_int(e, 'at')).toIso8601String().substring(0, 10),
-  };
+      if (_data(e)['ok'] == true && _data(e)['opened_since_boot'] == false && _data(e)['period'] == period)
+        _int(e, 'at'),
+  ];
+  final daily = files('24h');
+  final alarms = _rows(report, 'fires').map((f) => _int(f, 'fired_at')).toList();
+  bool helped(int at) => alarms.any((fired) => fired <= at && at - fired <= 3600000);
+  final helpedCount = daily.where(helped).length;
   final text = [
-    '${runs.length - failures.length} files',
+    '${daily.length} files of the daily job without opening the app',
+    if (helpedCount > 0) '$helpedCount of them within an hour of an alarm',
+    '${files('6h').length} of the six-hour job',
     if (failures.isNotEmpty) '${failures.length} failures (${_data(failures.last)['error']})',
-    '${days.length} days without opening the app',
   ].join(', ');
-  if (_consecutive(days) >= 3) return Verdict(true, text);
+  // The job comes at least 24 hours after its last run, and later when the phone sleeps.
+  var row = <int>[];
+  for (final at in daily) {
+    row = row.isNotEmpty && at - row.last <= 36 * 3600000 ? [...row, at] : [at];
+    if (row.length >= 3 && !row.any(helped)) return Verdict(true, text);
+  }
   // One failed run is repaired by the next, six hours later; a whole day of failures is an answer.
   final byDay = <String, List<bool>>{};
   for (final e in runs) {
@@ -335,30 +423,69 @@ Verdict backup(Json report) {
   return Verdict(byDay.values.any((d) => d.length > 1 && !d.contains(true)) ? false : null, text);
 }
 
-int _consecutive(Set<String> days) {
-  var best = 0;
-  for (final day in days) {
-    var length = 1;
-    var next = DateTime.parse('${day}T12:00:00Z').add(const Duration(days: 1));
-    while (days.contains(next.toIso8601String().substring(0, 10))) {
-      length++;
-      next = next.add(const Duration(days: 1));
-    }
-    best = max(best, length);
+/// The latest start of the widget's short test, or of its days alone, and all that happened until the next start.
+(Json, List<Json>)? _widgetTest(Json report, {bool days = false}) {
+  bool alone(Json e) => '${_data(e)['first']}'.startsWith('w-day');
+  final starts = _events(report, 'widget_started').toList();
+  final start = starts.where((e) => alone(e) == days).lastOrNull;
+  if (start == null) return null;
+  final next = starts.skip(starts.indexOf(start) + 1).firstOrNull;
+  return (
+    start,
+    _rows(
+      report,
+      'events',
+    ).where((e) => _int(e, 'at') >= _int(start, 'at') && (next == null || _int(e, 'at') < _int(next, 'at'))).toList(),
+  );
+}
+
+/// SPK-008 at the hour that matters: the page turns at the real start of the day, on a phone that sleeps and was restarted
+/// the evening before (AND-009).
+Verdict widgetDays(Json report) {
+  final test = _widgetTest(report, days: true);
+  if (test == null) return _notStarted;
+  final (start, events) = test;
+  if (_data(start)['widgets'] == 0) return const Verdict(null, 'the widget was not on the home screen');
+  final first = _int(_data(start), 'turn_at');
+  final due = _now(report) < first + 300000 ? 0 : (_now(report) - 300000 - first) ~/ 86400000 + 1;
+  final turns = events.where((e) => e['kind'] == 'widget_turn').toList();
+  if (turns.isEmpty) {
+    return due == 0 ? const Verdict(null, 'waiting') : const Verdict(false, 'the alarm for the next day never came');
   }
-  return best;
+  final delays = [
+    for (final turn in turns)
+      if (events
+              .where((e) => e['kind'] == 'widget_drawn' && _int(e, 'at') >= _int(turn, 'at'))
+              .where((e) => _data(e)['first'] == _data(turn)['first'])
+              .firstOrNull
+          case final Json drawn)
+        _int(drawn, 'at') - _int(turn, 'at') + (_data(turn)['late_ms'] as int? ?? 0),
+  ];
+  final asleep = turns.where((e) => _data(e)['doze'] == true).length;
+  final text = [
+    '${turns.length} of ${max(due, turns.length)} turns',
+    '$asleep of ${turns.length} in deep sleep',
+    if (delays.isNotEmpty) 'slowest shown ${seconds(delays.reduce(max))} after the start of the day',
+    if (delays.length < turns.length) '${turns.length - delays.length} never shown',
+  ].join(', ');
+  if (delays.length < turns.length) return Verdict(false, text);
+  final proven =
+      turns.length >= due &&
+      asleep > 0 &&
+      turns.every((e) => e['boot'] != start['boot'] && !_engineIn(_rows(report, 'events'), e)) &&
+      delays.reduce(max) <= 60000;
+  return Verdict(proven ? true : null, text);
 }
 
 /// The rows ticked on the widget since its latest start, and whether the app has completed all their tasks since.
 (Set<String>, bool) widgetTicks(Json report) {
-  final start = _start(report, 'widget_started');
-  if (start == null) return (const {}, false);
-  final since = _int(start, 'at');
+  final test = _widgetTest(report);
+  if (test == null) return (const {}, false);
   final rows = {
-    for (final e in _events(report, 'widget_tick'))
-      if (_int(e, 'at') >= since) _data(e)['row']! as String,
+    for (final e in test.$2)
+      if (e['kind'] == 'widget_tick') _data(e)['row']! as String,
   };
-  final applied = _events(report, 'widget_applied').where((e) => _int(e, 'at') >= since).lastOrNull;
+  final applied = test.$2.where((e) => e['kind'] == 'widget_applied').lastOrNull;
   return (rows, applied != null && _data(applied)['done'] == rows.length);
 }
 
@@ -366,10 +493,10 @@ int _consecutive(Set<String> days) {
 /// for either, the ticked tasks done in the app afterwards, and the user saw both. Times end when the new rows were
 /// composed, the last step inside the app; they include the start of the process.
 Verdict widget(Json report) {
-  final start = _start(report, 'widget_started');
-  if (start == null) return _notStarted;
+  final test = _widgetTest(report);
+  if (test == null) return _notStarted;
+  final (start, events) = test;
   if (_data(start)['widgets'] == 0) return const Verdict(null, 'the widget was not on the home screen: add it, repeat');
-  final events = _rows(report, 'events').where((e) => _int(e, 'at') >= _int(start, 'at')).toList();
   // A row ticked in the last seconds of its day is replaced by the new day before it can be drawn as ticked.
   final ticks = events
       .where((e) => e['kind'] == 'widget_tick' && !_engineIn(_rows(report, 'events'), e))
@@ -469,6 +596,7 @@ Map<String, Verdict> allVerdicts(Json report) {
     'bluetooth': bluetooth(report),
     'backup': backup(report),
     'widget': widget(report),
+    'widget_days': widgetDays(report),
     'saved': saved(report),
     'native_store': Verdict(report['integrity'] == 'ok', 'integrity ${report['integrity']}'),
   };

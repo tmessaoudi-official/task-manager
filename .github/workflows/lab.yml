@@ -17,21 +17,22 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/cache@v5
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             var/toolchain
             !var/toolchain/dl
           key: toolchain-${{ hashFiles('spikes/toolchain.sh', 'spikes/lab/pubspec.lock', 'spikes/lab/**/*.gradle.kts') }}
-          # The first build downloads for 20 minutes; an older cache saves nearly all of it.
+          # The first build downloads for 20 minutes; an older cache saves nearly all of it, and the script replaces the
+          # Flutter in it when the version differs.
           restore-keys: toolchain-
       - name: Toolchain
         run: bash spikes/toolchain.sh
@@ -47,7 +48,8 @@ jobs:
         working-directory: spikes/lab
         run: |
           . ../../var/toolchain/env.sh
-          flutter build apk --release
+          flutter build apk --release --build-name="$(sed -n 's/^version: \(.*\)+.*/\1/p' pubspec.yaml)-${GITHUB_SHA::7}"
+          sha256sum build/app/outputs/flutter-apk/app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Kotlin unit tests
         working-directory: spikes/lab/android
         run: |
@@ -65,7 +67,7 @@ jobs:
           sed "s#package:nagdone_lab/#../lib/#" spikes/lab/tool/read_report.dart > var/reader/tool/read_report.dart
           . var/toolchain/env.sh
           dart compile exe var/reader/tool/read_report.dart -o var/reader/read_report
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: lab
           path: |
@@ -74,31 +76,37 @@ jobs:
 
   emulator:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     name: Android API ${{ matrix.api }}, ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
         api: [31, 36]
-        part: [taps, sleep, rights]
+        part: [taps, sleep, rights, limits]
         include:
           - part: taps
-            steps: packages stress burst real_done save widget bluetooth
+            steps: packages stress burst real_done save widget bluetooth widget_restart
             pass: packages native_store stress receiver:burst real_done one_process saved widget
           - part: sleep
-            steps: doze cold restart
-            pass: native_store chain:doze chain:restart cold:cold_short
+            steps: doze cold restart swiped
+            pass: native_store chain:doze chain:restart chain:swiped cold:cold_short
           - part: rights
-            steps: restricted withdrawn force_stop
-            pass: native_store
+            steps: withdrawn force_stop
+            pass: native_store chain:withdrawn chain:force_stop
+          - part: limits
+            steps: restricted restart_restricted bucket
+            pass: native_store chain:restricted chain:restart_restricted
+          - part: limits
+            api: 36
+            also: chain:bucket
     env:
       IMAGE: system-images;android-${{ matrix.api }};google_apis;x86_64
       # avdmanager and the emulator each have a default of their own, and on this runner they differ.
       ANDROID_AVD_HOME: ${{ github.workspace }}/avd
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: lab
           path: lab
@@ -125,8 +133,8 @@ jobs:
         if: always()
         run: |
           chmod +x lab/var/reader/read_report
-          lab/var/reader/read_report out/report.json ${{ matrix.pass }}
-      - uses: actions/upload-artifact@v6
+          lab/var/reader/read_report out/report.json ${{ matrix.pass }} ${{ matrix.also }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: emulator-${{ matrix.api }}-${{ matrix.part }}

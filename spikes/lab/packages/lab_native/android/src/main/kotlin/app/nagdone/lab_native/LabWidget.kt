@@ -1,6 +1,7 @@
 package app.nagdone.lab_native
 
 import android.content.Context
+import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,7 @@ class LabWidget : GlanceAppWidget() {
                 store.event(
                     "widget_drawn",
                     JSONObject().put("first", rows.firstOrNull()?.id ?: "")
+                        .put("doze", context.getSystemService(PowerManager::class.java).isDeviceIdleMode)
                         .put("done", JSONArray(rows.filter { it.done }.map { it.id })),
                 )
             }

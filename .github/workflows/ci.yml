@@ -59,7 +59,7 @@ jobs:
           path: |
             var/toolchain
             !var/toolchain/dl
-          # The script keeps a Flutter that is already there, so only a cache of the same script may be restored.
+          # Only a cache of the same script is restored; the script itself also replaces a Flutter of another version.
           key: app-${{ hashFiles('spikes/toolchain.sh') }}-${{ hashFiles('**/pubspec.lock', 'app/**/*.gradle.kts', 'packages/**/*.gradle.kts') }}
           restore-keys: app-${{ hashFiles('spikes/toolchain.sh') }}-
       - name: Toolchain

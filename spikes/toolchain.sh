@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the Phase 0 toolchain into one folder: Flutter and the Android SDK, each download checked against the
-# checksum published by its vendor on 2026-12-22. Nothing is written outside that folder.
+# checksum published by its vendor on 2026-12-22. An installed version other than the one named here is replaced.
+# Outside that folder only the switches that turn off the usage statistics of Flutter and Dart are written, in $HOME.
 # Usage: bash spikes/toolchain.sh [target-folder] (default: var/toolchain, which git ignores)
 # Running it accepts the Android SDK licences. Afterwards: . <target-folder>/env.sh
 set -euo pipefail
@@ -21,17 +22,24 @@ fetch() { # url file checksum-tool checksum
   echo "$4  $2" | "$3" -c -
 }
 
-if [ ! -x "$target/flutter/bin/flutter" ]; then
+# What is installed is noted by its checksum: a folder that only exists may hold another version.
+installed() { [ "$(cat "$target/$1.installed" 2> /dev/null)" = "$2" ]; }
+
+if ! installed flutter "$flutter_sha256"; then
+  rm -rf "$target/flutter"
   fetch "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$flutter_version-stable.tar.xz" \
-    "$target/dl/flutter.tar.xz" sha256sum "$flutter_sha256"
-  tar --no-same-owner -xf "$target/dl/flutter.tar.xz" -C "$target"
+    "$target/dl/flutter-$flutter_version.tar.xz" sha256sum "$flutter_sha256"
+  tar --no-same-owner -xf "$target/dl/flutter-$flutter_version.tar.xz" -C "$target"
+  echo "$flutter_sha256" > "$target/flutter.installed"
 fi
 
-if [ ! -d "$target/sdk/cmdline-tools/latest" ]; then
+if ! installed cmdline-tools "$tools_sha1"; then
+  rm -rf "$target/sdk/cmdline-tools/latest"
   fetch "https://dl.google.com/android/repository/commandlinetools-linux-${tools_build}_latest.zip" \
-    "$target/dl/cmdline.zip" sha1sum "$tools_sha1"
-  unzip -q "$target/dl/cmdline.zip" -d "$target/sdk/cmdline-tools"
+    "$target/dl/cmdline-$tools_build.zip" sha1sum "$tools_sha1"
+  unzip -q "$target/dl/cmdline-$tools_build.zip" -d "$target/sdk/cmdline-tools"
   mv "$target/sdk/cmdline-tools/cmdline-tools" "$target/sdk/cmdline-tools/latest"
+  echo "$tools_sha1" > "$target/cmdline-tools.installed"
 fi
 
 cat > "$target/env.sh" <<EOF
