@@ -8,6 +8,7 @@ on:
       - "tools/**"
       - "docs/**"
       - "spikes/toolchain.sh"
+      - "spikes/recurrence/tool/**"
       - ".github/workflows/ci.yml"
   pull_request:
 
@@ -21,44 +22,57 @@ concurrency:
 # The checks of QLT-006: a failed one is named by its step, those of tools/check-code.py by an annotation each.
 jobs:
   spec:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Spec is consistent
         run: python3 tools/check-spec.py
       - name: The spec checker catches planted errors
         run: python3 docs/resume/sabotage.py .
+      - name: The reminder rules hold in random order, and each dropped rule breaks them
+        run: |
+          pids=()
+          for variant in spec old_done insert_anyway no_ahead_rule; do
+            python3 docs/resume/reminder_model.py "$variant" & pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+      - name: The run lifecycle rules hold on the real schema
+        run: python3 docs/resume/run_lifecycle.py .
+      - name: The recurrence rows agree with a second engine
+        run: |
+          python3 -m venv var/recurrence
+          var/recurrence/bin/pip install --quiet python-dateutil==4.0.0 tzdata==2026.6
+          PYTHONTZPATH= var/recurrence/bin/python spikes/recurrence/tool/crosscheck.py corpus docs/spec/corpus/recurrence.tsv
 
   app:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/cache@v5
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             var/toolchain
             !var/toolchain/dl
-          key: app-${{ hashFiles('spikes/toolchain.sh', 'app/pubspec.lock', 'app/**/*.gradle.kts', 'packages/**/*.gradle.kts') }}
-          restore-keys: |
-            app-
-            toolchain-
+          # The script keeps a Flutter that is already there, so only a cache of the same script may be restored.
+          key: app-${{ hashFiles('spikes/toolchain.sh') }}-${{ hashFiles('**/pubspec.lock', 'app/**/*.gradle.kts', 'packages/**/*.gradle.kts') }}
+          restore-keys: app-${{ hashFiles('spikes/toolchain.sh') }}-
       - name: Toolchain
         run: |
           bash spikes/toolchain.sh
           . var/toolchain/env.sh
           (cd app && flutter pub get --enforce-lockfile && flutter gen-l10n)
-          (cd packages/nagdone_native && flutter pub get)
+          (cd packages/nagdone_native && flutter pub get --enforce-lockfile)
       - name: Formatting
         run: |
           . var/toolchain/env.sh
           git ls-files -z 'app/*.dart' 'packages/*.dart' ':!*.g.dart' \
-            | xargs -0 dart format --line-length 120 --output none --set-exit-if-changed
+            | xargs -0 dart format --output none --set-exit-if-changed
       - name: Dart analysis
         run: |
           . var/toolchain/env.sh
@@ -68,7 +82,7 @@ jobs:
         run: |
           . var/toolchain/env.sh
           (cd packages/nagdone_native && dart run pigeon --input pigeon/messages.dart)
-          dart format --line-length 120 packages/nagdone_native/lib/src/messages.g.dart
+          dart format packages/nagdone_native/lib/src/messages.g.dart
           git diff --exit-code packages
       - name: Layers, files, channels, strings, translations, clock, dependencies
         run: python3 tools/check-code.py

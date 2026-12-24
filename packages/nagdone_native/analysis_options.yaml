@@ -1,5 +1,14 @@
 include: package:flutter_lints/flutter.yaml
 
+formatter:
+  page_width: 120
+
+linter:
+  rules:
+    # A query that nobody waits for loses its error, and inside a transaction it can lose data.
+    - unawaited_futures
+    - discarded_futures
+
 analyzer:
   exclude:
     - build/**
