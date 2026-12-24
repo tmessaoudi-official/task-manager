@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nagdone/domain/nag_plan.dart';
 import 'package:nagdone/domain/quick_add.dart';
 import 'package:nagdone/domain/zone.dart';
 import 'package:timezone/data/latest_all.dart';
@@ -33,6 +34,22 @@ void main() {
     final minute = draft.dueMinute;
     return minute == null ? null : '${two(minute ~/ 60)}:${two(minute % 60)}';
   }
+
+  test('CAP-014: a line that would be left without a title is a plain task with its own words', () {
+    Draft line(String text) => parsePastedLine(
+      text,
+      now: toInstant(reference, paris),
+      zone: paris,
+      language: Language.en,
+      settings: const QuickAddSettings(defaultLevel: NagLevel.nag),
+    );
+    for (final (text, title) in [('tomorrow', 'tomorrow'), ('!1  @home', '!1 @home'), ('//', '//')]) {
+      final draft = line(text);
+      expect((draft.title, draft.isNote, draft.dueDate, draft.priority), (title, false, null, 4));
+      expect([...draft.tags, ...draft.reminders, ...draft.tokens, draft.level], [NagLevel.nag]);
+    }
+    expect((line('milk tomorrow').title, line('milk tomorrow').dueDate), ('milk', DateTime.utc(2026, 12, 3)));
+  });
 
   final rows = readCorpus('quick-add').where((row) => shipped.contains(row['since'])).toList();
   test('QLT-003: the corpus has rows', () => expect(rows, isNotEmpty));

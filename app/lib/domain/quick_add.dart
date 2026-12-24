@@ -86,6 +86,28 @@ Draft parseQuickAdd(
   QuickAddSettings settings = const QuickAddSettings(),
 }) => _Parser(_Folded(text), now, zone, language, settings).parse();
 
+/// Reads one of several pasted lines (CAP-014): one that would be left without a title keeps its own words, as a plain task.
+Draft parsePastedLine(
+  String line, {
+  required DateTime now,
+  required Location zone,
+  required Language language,
+  QuickAddSettings settings = const QuickAddSettings(),
+}) {
+  final draft = parseQuickAdd(line, now: now, zone: zone, language: language, settings: settings);
+  if (draft.title.isNotEmpty) return draft;
+  return Draft(
+    title: line.trim().replaceAll(RegExp(r'\s+'), ' '),
+    isNote: false,
+    tokens: const [],
+    tags: const [],
+    reminders: const [],
+    priority: 4,
+    reminderNeedsDate: false,
+    level: settings.defaultLevel,
+  );
+}
+
 /// The text in lower case without accents, and the place of each of its characters in the original.
 class _Folded {
   _Folded(this.original) {
@@ -228,6 +250,10 @@ class _Parser {
         })
           token,
     ];
+    final tags = <String, String>{}; // one tag whatever its case (TSK-006), as first written
+    for (final token in taken.where((token) => token.kind == TokenKind.tag)) {
+      tags.putIfAbsent((token.value as String).toLowerCase(), () => token.value as String);
+    }
     final (dueDate, dueMinute) = _resolve(date?.value as _When?, time?.value as _When?);
 
     return Draft(
@@ -235,10 +261,7 @@ class _Parser {
       isNote: isNote,
       tokens: [for (final token in taken) Token(token.kind, source.place(token.start), source.place(token.end))],
       project: project?.value as String?,
-      tags: {
-        for (final token in taken)
-          if (token.kind == TokenKind.tag) token.value as String,
-      }.toList(),
+      tags: [...tags.values],
       priority: priority?.value as int? ?? 4,
       level: isNote ? null : level?.value as NagLevel? ?? settings.defaultLevel,
       estimate: estimate?.value as int?,
