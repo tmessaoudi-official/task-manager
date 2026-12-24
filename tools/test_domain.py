@@ -60,6 +60,8 @@ CASES = [
     ("runs", "early after the due", "if (_due != null && at.isBefore(_due) && !now.isBefore(_due)) return false;", ""),
     ("runs", "posted is final", "if (run.posted ?? !run.scheduledAt.isAfter(now)) return run;", ""),
     ("runs", "no row counts as posted", "run.posted ?? !run.scheduledAt.isAfter(now)", "run.posted ?? false"),
+    ("runs", "closed task", "reminder == null || !task.open", "reminder == null"),
+    ("runs", "day end by the clock", "toInstant(task.dueDate!.add(Duration(days: 1, minutes: settings.dayStart)), _dueZone)", "toInstant(task.dueDate!, _dueZone).add(Duration(days: 1, minutes: settings.dayStart))"),
     ("runs", "snoozed is left alone", "if (run.chainStart != null) return run;", ""),
     ("runs", "new key past", "return step0.at.isAfter(now) ? _cancelled(run) : run;", "return _cancelled(run);"),
     ("runs", "cancelled returns", "run.outcome == RunOutcome.cancelled ||", ""),
@@ -123,7 +125,9 @@ def verdicts(app, suites):
         elif suite not in ended:
             result[suite] = "no result" + (" after 300 seconds" if done.returncode == 124 else "")
         else:
-            result[suite] = "caught" if suite in failed else "MISSED"
+            # The time limit of CAP-013 can fail on a busy machine: alone it proves nothing.
+            proof = [name for name in failed.get(suite, []) if "CAP-013" not in name]
+            result[suite] = f"caught by {proof[0]}" if proof else "MISSED"
     return result
 
 
@@ -143,7 +147,7 @@ def main():
     caught = 0
     for n, name, label, *_ in cases:
         result = wrong[n] or found[f"{name}_{n}_test.dart"]
-        caught += result == "caught"
+        caught += result.startswith("caught")
         print(f"{name}: {label}: {result}")
     unsound = [name for name in files if found[name] != "MISSED"]
     if unsound:

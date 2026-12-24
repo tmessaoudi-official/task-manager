@@ -155,7 +155,15 @@ def go(seed):
     for k, u in w.runs.items():
         want = u['start'] if u['start'] is not None else u['at']
         if u['out'] == 'live' and want <= w.t and (k, want) not in seen: return seed, 'never announced', (k, u), log
-bad = [x for x in map(go, range(60000)) if x]
+def overtaken():
+    """The rarest silent day, played on purpose: no pass came after the ring at 20, and Done is pressed while the next pass is open."""
+    w = W(random.Random(0)); w.items[w.id()] = dict(open=True, due=10, rep=True); w.need = False
+    def until(t):
+        while w.t < t: w.t += 1; w.arm()
+    w.begin(); w.sync(); until(26); w.begin(); until(27); w.press('done'); w.sync(); until(30)
+    silent = {10, 20, 30} - {x[3] for x in w.shown}
+    return ('script', 'an occurrence passed in silence', min(silent), w.shown) if silent else None
+bad = [x for x in [overtaken(), *map(go, range(60000))] if x]
 print(VARIANT, 'violations:', len(bad), 'of 60000')
 kinds = {}
 for b in bad: kinds.setdefault(b[1], b)

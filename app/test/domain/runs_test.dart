@@ -9,6 +9,9 @@ import 'corpus.dart';
 
 const _minute = Duration(minutes: 1);
 
+/// When everything here was last saved, unless a test says otherwise.
+final _saved = DateTime.utc(2026, 10);
+
 /// `2026-12-04 09:00`, or a date alone, as wall-clock time.
 DateTime wall(String text) => DateTime.parse('${text.length == 10 ? '$text 00:00' : text}:00Z');
 
@@ -79,11 +82,12 @@ TimedReminder reminder(String text, int index) {
   final offset = int.tryParse(time);
   final own = level.isEmpty ? null : NagLevel.values.byName(level.single);
   return offset != null
-      ? TimedReminder.relative('r$index', offset, level: own)
-      : TimedReminder.absolute('r$index', wall(time), level: own);
+      ? TimedReminder.relative('r$index', offset, level: own, updatedAt: _saved)
+      : TimedReminder.absolute('r$index', wall(time), level: own, updatedAt: _saved);
 }
 
 RemindedTask taskOf(String due, String reminders, {NagLevel level = NagLevel.nudge}) => RemindedTask(
+  updatedAt: _saved,
   dueDate: due == '-' ? null : dateOf(wall(due)),
   dueMinute: due.length == 16 ? minuteOfDay(wall(due)) : null,
   level: level,
@@ -164,7 +168,10 @@ void main() {
     test('deleted and restored, or disabled and enabled, leaves one live run', () {
       for (final off in [
         taskOf('2026-12-04 09:00', '0').copyWith(open: false),
-        taskOf('2026-12-04 09:00', '0').copyWith(reminders: const [TimedReminder.relative('r0', 0, enabled: false)]),
+        taskOf(
+          '2026-12-04 09:00',
+          '0',
+        ).copyWith(reminders: [TimedReminder.relative('r0', 0, enabled: false, updatedAt: _saved)]),
       ]) {
         final phone = due9('2026-12-03 10:00');
         final on = phone.task;
@@ -254,12 +261,13 @@ void main() {
     test('a zone written with the reminder or the due stays', () {
       final there = getLocation('America/New_York');
       final task = RemindedTask(
+        updatedAt: _saved,
         dueDate: DateTime.utc(2026, 12, 4),
         dueMinute: 9 * 60,
         dueZone: there,
         reminders: [
-          const TimedReminder.relative('r0', 0),
-          TimedReminder.absolute('r1', wall('2026-12-04 10:00'), zone: there),
+          TimedReminder.relative('r0', 0, updatedAt: _saved),
+          TimedReminder.absolute('r1', wall('2026-12-04 10:00'), zone: there, updatedAt: _saved),
         ],
       );
       final phone = Phone(task, '2026-12-03 10:00', paris);
@@ -281,6 +289,36 @@ void main() {
         ..pass();
       expectOneLive(phone, '2026-12-04 09:00');
       expect(phone.rules.pass([]), isEmpty);
+    });
+
+    test('rang, done and reopened on the same day: a new all-day time that lies ahead brings a reminder', () {
+      final phone = due9('2026-12-04 08:00', due: '2026-12-04')..until('2026-12-04 09:05');
+      final open = phone.task;
+      phone.end(RunEnd.done, becomes: open.copyWith(open: false));
+      phone
+        ..task = open.copyWith(updatedAt: phone.now)
+        ..settings = RunSettings(allDayReminder: 20 * 60, allDayReminderChanged: phone.now)
+        ..pass();
+      expectOneLive(phone, '2026-12-04 20:00');
+      expect(phone.runs, hasLength(2));
+    });
+
+    test('a task closed without its transaction: the pass withdraws the waiting run', () {
+      final phone = due9('2026-12-03 10:00');
+      phone
+        ..task = phone.task.copyWith(open: false)
+        ..pass();
+      expect(phone.runs.single.outcome, RunOutcome.cancelled);
+    });
+
+    test('REM-002: on the days when the clocks change', () {
+      List<(String, DateTime)> runs(String due, String reminders) => [
+        for (final run in Phone(taskOf(due, reminders), '2027-03-26 08:00', paris).runs) (run.key, run.scheduledAt),
+      ];
+      expect(runs('2027-03-28 09:00', '-1440'), [('2027-03-27T09:00', DateTime.utc(2027, 3, 27, 8))]);
+      // An hour before 03:30 there is no 02:30: the key names it all the same, and the instant is an hour before.
+      expect(runs('2027-03-28 03:30', '-60'), [('2027-03-28T02:30', DateTime.utc(2027, 3, 28, 0, 30))]);
+      expect(runs('-', '2027-03-28 02:30'), [('2027-03-28T02:30', DateTime.utc(2027, 3, 28, 1, 30))]);
     });
 
     test('a snoozed run is left alone, whatever changes around it', () {
@@ -322,7 +360,7 @@ void main() {
 
     test('a disabled reminder makes no promise', () {
       final task = taskOf('2026-12-04 09:00', '0,2026-12-04 18:00');
-      final off = const TimedReminder.relative('r0', 0, enabled: false);
+      final off = TimedReminder.relative('r0', 0, enabled: false, updatedAt: _saved);
       final phone = Phone(task.copyWith(reminders: [off, task.reminders[1]]), '2026-12-01 10:00', paris);
       expect(phone.runs.single.promise, isTrue);
     });
@@ -371,6 +409,14 @@ void main() {
       expect(doneAt(DateTime.utc(2026, 12, 4, 9)).outcome, RunOutcome.kept);
       expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).outcome, RunOutcome.late);
       expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).endedAt, DateTime.utc(2026, 12, 4, 9, 0, 1));
+    });
+
+    test('a whole day ends at 4 in the morning also in the night that has 23 hours', () {
+      final phone = Phone(taskOf('2027-03-27', '0'), '2027-03-27 08:00', paris)..until('2027-03-27 09:01');
+      for (final (hour, minute, outcome) in [(1, 59, RunOutcome.kept), (2, 0, RunOutcome.late)]) {
+        phone.now = DateTime.utc(2027, 3, 28, hour, minute); // 03:59 and 04:00 in summer time
+        expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, outcome);
+      }
     });
 
     test('a whole day reminded late in its day still has 60 minutes', () {

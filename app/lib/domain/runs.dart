@@ -11,17 +11,17 @@ enum RunEnd { done, drop, changed }
 
 /// A reminder that comes at a time (REM-002); Moments arrive with M4. Deleted ones are left out.
 class TimedReminder {
-  const TimedReminder.relative(this.id, int this.offsetMin, {this.level, this.enabled = true, this.updatedAt})
+  const TimedReminder.relative(this.id, int this.offsetMin, {required this.updatedAt, this.level, this.enabled = true})
     : wall = null,
       zone = null;
 
   const TimedReminder.absolute(
     this.id,
     DateTime this.wall, {
+    required this.updatedAt,
     this.zone,
     this.level,
     this.enabled = true,
-    this.updatedAt,
   }) : offsetMin = null;
 
   final String id;
@@ -36,19 +36,19 @@ class TimedReminder {
   /// Null means the level of the task.
   final NagLevel? level;
   final bool enabled;
-  final DateTime? updatedAt;
+  final DateTime updatedAt;
 }
 
 /// What the rules below need to know of a task.
 class RemindedTask {
   const RemindedTask({
+    required this.updatedAt,
     this.dueDate,
     this.dueMinute,
     this.dueZone,
     this.level = NagLevel.nudge,
     this.reminders = const [],
     this.open = true,
-    this.updatedAt,
   });
 
   /// Midnight UTC of the calendar date; [dueMinute] is null when the task is due all day.
@@ -62,7 +62,7 @@ class RemindedTask {
 
   /// Neither completed, dropped nor deleted.
   final bool open;
-  final DateTime? updatedAt;
+  final DateTime updatedAt;
 
   RemindedTask copyWith({bool? open, List<TimedReminder>? reminders, DateTime? updatedAt}) => RemindedTask(
     dueDate: dueDate,
@@ -138,6 +138,7 @@ class Run {
 }
 
 /// What a scheduler pass and an ending do to the runs of one task at the instant [now], without repeats and Moments.
+/// Undo (UIX-010) puts back the rows that the undone write ended; it is no rule of a pass.
 class RunRules {
   RunRules(this.task, {required this.zone, required this.now, this.settings = const RunSettings()});
 
