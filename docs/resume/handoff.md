@@ -28,6 +28,8 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 0. The lab package to test is the artifact `lab` of the last run of the workflow "Phase 0 lab" whose twenty emulator jobs are green.
    When it is handed over, its run and SHA-256 are written here and the files named in `CLAUDE.md` are frozen. The package of
    2026-12-22 (run 50948079544) is replaced: do not use it.
+   The example app (`app/`, plan row 16) is a second package and can be tried at any time: it keeps nothing and never rings.
+   Build it with `flutter build apk --release --target-platform android-arm64`. What the user says about it comes first; then plan row 17.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
    Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.
 2. Write SPK-001, 002, 003, 007 and 008 from it, apply a fallback where an acceptance fails, then close Phase 0 and start M1.
@@ -37,7 +39,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 
 ## Context
 - Toolchain: `bash spikes/toolchain.sh`, then `. var/toolchain/env.sh`. In a cloud session Maven Central answers 429 at times, so a
-  release build may fail there; CI builds it.
+  release build may fail there (on 2026-12-23 it worked); CI builds it too.
 - A push that touches `spikes/lab/**`, `spikes/toolchain.sh`, `lab.yml` or the schema files starts twenty emulator jobs (about 40
   minutes) and cancels a run in progress.
 - Stance: maximum imagination and innovation, one unconventional option in every brainstorm; no paid or hosted AI in any phase

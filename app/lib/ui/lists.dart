@@ -1,0 +1,373 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/day_lists.dart';
+import '../domain/item_tree.dart';
+import '../domain/settings.dart';
+import '../l10n/strings.g.dart';
+import 'actions.dart';
+import 'format.dart';
+import 'session.dart';
+import 'task_page.dart';
+
+/// The colour of a priority, 3:1 against the page in both themes; the row also names it (UIX-015).
+Color? priorityColor(BuildContext context, int priority) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (priority) {
+    1 => dark ? const Color(0xFFFF8A80) : const Color(0xFFC62828),
+    2 => dark ? const Color(0xFFFFB74D) : const Color(0xFFB45309),
+    3 => dark ? const Color(0xFF90CAF9) : const Color(0xFF1565C0),
+    _ => null,
+  };
+}
+
+void openEntry(BuildContext context, Session session, Entry entry) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(
+    builder: (_) => TaskPage(session: session, id: entry.id),
+  ),
+);
+
+/// A row of UIX-004: tick, title, one line of facts. A swipe right completes, a swipe left reschedules (TSK-010), and
+/// the same is there for a tap.
+class EntryRow extends StatelessWidget {
+  const EntryRow({super.key, required this.session, required this.entry, this.nameParent = true});
+
+  final Session session;
+  final Entry entry;
+  final bool nameParent;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = Format(context, session.days), strings = format.strings;
+    final task = entry.task, isDone = entry.completedAt != null;
+    final color = priorityColor(context, entry.priority);
+    final facts = [
+      if (entry.priority < 4) 'P${entry.priority}', // not shown: the mark of UIX-004, the same in every language
+      if (task.dueDate case final date?) format.due(date, task.dueMinute),
+      ?session.projects[entry.projectId],
+      if (nameParent)
+        if (session[entry.parentId ?? ''] case final parent?) strings.partOf(parent.title),
+      for (final tag in entry.tags) '@$tag',
+      if (!entry.isNote && task.reminders.isNotEmpty && task.level != session.setting(Setting.defaultLevel))
+        format.level(task.level),
+      if (session.timeHasPassed(entry)) strings.passed,
+    ];
+    final row = ListTile(
+      leading: entry.isNote
+          ? const SizedBox.square(dimension: 48, child: Icon(Icons.notes))
+          : Checkbox(
+              value: isDone,
+              semanticLabel: isDone ? strings.reopen : strings.complete,
+              side: BorderSide(color: color ?? Theme.of(context).colorScheme.outline, width: 2),
+              activeColor: color,
+              onChanged: (_) => toggleDone(context, session, entry),
+            ),
+      title: Text(
+        entry.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: isDone ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+      ),
+      subtitle: facts.isEmpty && entry.body.isEmpty
+          ? null
+          : Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: facts.join(' · ')),
+                  if (entry.body.isNotEmpty)
+                    const WidgetSpan(
+                      child: Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.notes, size: 16)),
+                    ),
+                ],
+              ),
+            ),
+      trailing: entry.isNote || isDone
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (session.days.hasBell(session.listed(entry)))
+                  Icon(
+                    Icons.notifications_active,
+                    semanticLabel: strings.bell,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  tooltip: strings.reschedule,
+                  onPressed: () => reschedule(context, session, entry),
+                ),
+              ],
+            ),
+      contentPadding: const EdgeInsets.only(left: 4, right: 4),
+      onTap: () => openEntry(context, session, entry),
+    );
+    if (entry.isNote || isDone) return row;
+    return Dismissible(
+      key: ValueKey(entry.id),
+      background: _swipe(context, Icons.check, Alignment.centerLeft),
+      secondaryBackground: _swipe(context, Icons.edit_calendar_outlined, Alignment.centerRight),
+      confirmDismiss: (direction) async {
+        await (direction == DismissDirection.startToEnd
+            ? toggleDone(context, session, entry)
+            : reschedule(context, session, entry));
+        return false;
+      },
+      child: row,
+    );
+  }
+
+  Widget _swipe(BuildContext context, IconData icon, Alignment side) => ColoredBox(
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    child: Align(
+      alignment: side,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Icon(icon, color: Theme.of(context).colorScheme.onSecondaryContainer),
+      ),
+    ),
+  );
+}
+
+class Heading extends StatelessWidget {
+  const Heading(this.text, {super.key, this.inset = 16});
+
+  final String text;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(inset, 16, 16, 4),
+    child: Semantics(
+      header: true,
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+      ),
+    ),
+  );
+}
+
+class Empty extends StatelessWidget {
+  const Empty(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+    child: Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+  );
+}
+
+/// Room for the add button under the last row.
+const listEnd = SizedBox(height: 96);
+
+/// The groups of TSK-008.
+class TodayList extends StatelessWidget {
+  const TodayList({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context), groups = session.today;
+    return ListView(
+      children: [
+        _ExampleNote(session: session),
+        if (groups.isEmpty) Empty(strings.todayEmpty),
+        for (final MapEntry(key: group, value: tasks) in groups.entries)
+          if (group == TodayGroup.done)
+            ExpansionTile(
+              key: const PageStorageKey(TodayGroup.done),
+              title: Text(strings.groupDone(tasks.length)),
+              children: [for (final task in tasks) _row(task)],
+            )
+          else ...[
+            Heading(switch (group) {
+              TodayGroup.overdue => strings.groupOverdue,
+              TodayGroup.timed => strings.groupTimed,
+              TodayGroup.allDay => strings.groupAllDay,
+              TodayGroup.unanswered || TodayGroup.done => strings.groupUnanswered,
+            }),
+            for (final task in tasks) _row(task),
+          ],
+        listEnd,
+      ],
+    );
+  }
+
+  Widget _row(ListedTask task) => EntryRow(session: session, entry: session[task.id]!);
+}
+
+/// Says on the first screen that this is an example, and what its clock shows.
+class _ExampleNote extends StatelessWidget {
+  const _ExampleNote({required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = Format(context, session.days), strings = format.strings;
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      color: colors.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: colors.onTertiaryContainer),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(strings.exampleNote),
+              if (session.ahead > Duration.zero)
+                Text(
+                  strings.exampleClock(format.fullMoment(session.wallNow)),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class EntryList extends StatelessWidget {
+  const EntryList({super.key, required this.session, required this.entries, required this.empty});
+
+  final Session session;
+  final List<Entry> entries;
+  final String empty;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    children: [
+      if (entries.isEmpty) Empty(empty),
+      for (final entry in entries) ...[
+        EntryRow(session: session, entry: entry),
+        if (entry.isOpen)
+          for (final sub in session.subtasks(entry.id))
+            if (sub.isOpen)
+              Padding(
+                padding: const EdgeInsets.only(left: 32),
+                child: EntryRow(session: session, entry: sub, nameParent: false),
+              ),
+      ],
+      listEnd,
+    ],
+  );
+}
+
+/// A page of Browse that follows the session.
+class SessionPage extends StatelessWidget {
+  const SessionPage({super.key, required this.session, required this.title, required this.body, this.actions});
+
+  final Session session;
+  final String title;
+  final Widget Function(BuildContext) body;
+  final List<Widget> Function(BuildContext)? actions;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: Text(title), actions: actions?.call(context)),
+      body: body(context),
+    ),
+  );
+}
+
+class UpcomingList extends StatelessWidget {
+  const UpcomingList({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final format = Format(context, session.days), groups = session.upcoming;
+    return ListView(
+      children: [
+        if (groups.isEmpty) Empty(format.strings.upcomingEmpty),
+        for (final group in groups) ...[
+          Heading(
+            group.first == group.last
+                ? format.day(group.first)
+                : '${format.day(group.first)} – ${format.day(group.last)}',
+          ),
+          for (final task in group.tasks) EntryRow(session: session, entry: session[task.id]!),
+        ],
+        listEnd,
+      ],
+    );
+  }
+}
+
+class ProjectList extends StatelessWidget {
+  const ProjectList({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context);
+    return ListView(
+      children: [
+        if (session.projects.isEmpty) Empty(strings.projectsEmpty),
+        for (final MapEntry(key: id, value: name) in session.projects.entries)
+          ListTile(
+            leading: Icon(session.archived.contains(id) ? Icons.archive_outlined : Icons.folder_outlined),
+            title: Text(name),
+            subtitle: Text(
+              [
+                strings.projectOpen(session.ofProject(id).length),
+                if (session.archived.contains(id)) strings.archived,
+              ].join(' · '),
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => SessionPage(
+                  session: session,
+                  title: name,
+                  body: (context) =>
+                      EntryList(session: session, entries: session.ofProject(id), empty: strings.projectEmpty),
+                  actions: (context) => [
+                    IconButton(
+                      icon: Icon(session.archived.contains(id) ? Icons.unarchive_outlined : Icons.archive_outlined),
+                      tooltip: session.archived.contains(id) ? strings.unarchive : strings.archive,
+                      onPressed: () => session.setArchived(id, value: !session.archived.contains(id)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        listEnd,
+      ],
+    );
+  }
+}
+
+class TrashList extends StatelessWidget {
+  const TrashList({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context), trash = session.trash;
+    return ListView(
+      children: [
+        if (trash.isEmpty) Empty(strings.trashEmpty),
+        for (final entry in trash)
+          ListTile(
+            title: Text(entry.title),
+            subtitle: Text(strings.daysLeft(daysLeftInTrash(entry.deletedAt!, session.now))),
+            trailing: TextButton(onPressed: () => restore(context, session, entry), child: Text(strings.restore)),
+          ),
+      ],
+    );
+  }
+}

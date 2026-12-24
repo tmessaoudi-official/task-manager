@@ -1,10 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/quick_add.dart' show Language;
+import '../domain/settings.dart';
 import '../l10n/strings.g.dart';
+import 'actions.dart';
+import 'format.dart';
+import 'lists.dart';
+import 'quick_add.dart';
+import 'session.dart';
+import 'settings_page.dart';
 
-/// The four tabs of UIX-001. Their content arrives with M1.
+/// The four tabs of UIX-001.
 class Shell extends StatefulWidget {
-  const Shell({super.key});
+  const Shell({super.key, required this.session});
+
+  final Session session;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -13,23 +23,181 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   var _tab = 0;
 
+  Session get _session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    _session.addListener(_onChange);
+    if (!_session.setting(Setting.onboardingDone)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _session.phoneLanguage = Localizations.localeOf(context).languageCode == Language.fr.name
+        ? Language.fr
+        : Language.en;
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    final titles = _session.takeRings();
+    if (titles.isEmpty || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(Strings.of(context).wouldRing(titles.join(', '))),
+          duration: const Duration(seconds: 6),
+          persist: MediaQuery.accessibleNavigationOf(context),
+          showCloseIcon: true,
+        ),
+      );
+  }
+
+  /// The question of the first start (UIX-013, DAT-008).
+  Future<void> _welcome() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) {
+          final format = Format(context, _session.days), strings = format.strings;
+          return AlertDialog(
+            scrollable: true,
+            title: Text(strings.welcome),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(strings.welcomeText),
+                const SizedBox(height: 12),
+                Text(strings.exampleNote),
+                const SizedBox(height: 20),
+                Text(strings.welcomeQuestion, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.schedule),
+                  label: Text(format.minute(_session.setting(Setting.dayStart))),
+                  onPressed: () async {
+                    final minute = await pickMinute(context, _session.setting(Setting.dayStart));
+                    if (minute != null) _session.set(Setting.dayStart, minute);
+                  },
+                ),
+                Text(strings.dayStartHelp),
+              ],
+            ),
+            actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(strings.start))],
+          );
+        },
+      ),
+    );
+    _session.set(Setting.onboardingDone, true);
+  }
+
+  Future<void> _moveClock() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) {
+      final strings = Strings.of(context);
+      Widget choice(IconData icon, String text, VoidCallback? move) => ListTile(
+        leading: Icon(icon),
+        title: Text(text),
+        enabled: move != null,
+        onTap: move == null
+            ? null
+            : () {
+                Navigator.pop(context);
+                move();
+              },
+      );
+      return SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(title: Text(strings.clockTitle), subtitle: Text(strings.clockHelp)),
+              choice(Icons.notifications_outlined, strings.clockNext, _session.hasNext ? _session.skipToNext : null),
+              choice(Icons.add, strings.clockTen, () => _session.skip(const Duration(minutes: 10))),
+              choice(Icons.add, strings.clockHour, () => _session.skip(const Duration(hours: 1))),
+              choice(Icons.add, strings.clockDay, () => _session.skip(const Duration(days: 1))),
+              choice(Icons.restart_alt, strings.clockClear, () {
+                ScaffoldMessenger.of(this.context).clearSnackBars();
+                _session.clear();
+              }),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
     final tabs = [
-      (strings.tabToday, Icons.today, Center(child: Text(strings.todayEmpty))),
-      (strings.tabInbox, Icons.inbox, const SizedBox()),
-      (strings.tabBrowse, Icons.folder_outlined, const SizedBox()),
-      (strings.tabMirror, Icons.insights, const SizedBox()),
+      (strings.tabToday, Icons.today, TodayList(session: _session)),
+      (strings.tabInbox, Icons.inbox, EntryList(session: _session, entries: _session.inbox, empty: strings.inboxEmpty)),
+      (strings.tabBrowse, Icons.folder_outlined, _browse(strings)),
+      (strings.tabMirror, Icons.insights, Center(child: Empty(strings.mirrorSoon))),
     ];
     return Scaffold(
-      appBar: AppBar(title: Text(tabs[_tab].$1)),
+      appBar: AppBar(
+        title: Text(tabs[_tab].$1),
+        actions: [IconButton(icon: const Icon(Icons.more_time), tooltip: strings.clockTitle, onPressed: _moveClock)],
+      ),
       body: IndexedStack(index: _tab, children: [for (final (_, _, body) in tabs) body]),
+      floatingActionButton: FloatingActionButton(
+        tooltip: strings.add,
+        onPressed: () => showQuickAdd(context, _session),
+        child: const Icon(Icons.add),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (tab) => setState(() => _tab = tab),
         destinations: [for (final (label, icon, _) in tabs) NavigationDestination(icon: Icon(icon), label: label)],
       ),
+    );
+  }
+
+  Widget _browse(Strings strings) {
+    Widget page(IconData icon, String title, Widget Function() body) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => SessionPage(session: _session, title: title, body: (_) => body()),
+        ),
+      ),
+    );
+    return ListView(
+      children: [
+        page(Icons.date_range, strings.upcoming, () => UpcomingList(session: _session)),
+        page(Icons.folder_outlined, strings.projects, () => ProjectList(session: _session)),
+        page(
+          Icons.notes,
+          strings.notes,
+          () => EntryList(session: _session, entries: _session.notes, empty: strings.notesEmpty),
+        ),
+        page(
+          Icons.check,
+          strings.doneList,
+          () => EntryList(session: _session, entries: _session.done, empty: strings.doneEmpty),
+        ),
+        page(Icons.delete_outline, strings.trash, () => TrashList(session: _session)),
+        page(Icons.settings_outlined, strings.settings, () => SettingsList(session: _session)),
+        listEnd,
+      ],
     );
   }
 }

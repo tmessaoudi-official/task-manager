@@ -4,5 +4,286 @@
   "tabInbox": "Inbox",
   "tabBrowse": "Browse",
   "tabMirror": "Mirror",
-  "todayEmpty": "Nothing due today"
+  "todayEmpty": "Nothing due today",
+  "exampleNote": "This is an example. It forgets everything when it closes, and it never rings.",
+  "exampleClock": "Test clock: {time}",
+  "@exampleClock": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "clockTitle": "Move the test clock",
+  "clockHelp": "Only this example uses it. Move ahead to see what is overdue tomorrow and which reminders would ring.",
+  "clockTen": "10 minutes",
+  "@clockTen": {
+    "x-same": true
+  },
+  "clockHour": "1 hour",
+  "clockDay": "1 day",
+  "clockNext": "To the next reminder",
+  "clockClear": "Start again with nothing",
+  "wouldRing": "Would ring now: {titles}",
+  "@wouldRing": {
+    "placeholders": {
+      "titles": {
+        "type": "String"
+      }
+    }
+  },
+  "add": "Add",
+  "quickAddHint": "Call mum tomorrow 15:00",
+  "save": "Save",
+  "saved": "Saved",
+  "undo": "Undo",
+  "cancel": "Cancel",
+  "yes": "Yes",
+  "no": "No",
+  "done": "Done",
+  "titleEmpty": "Add a few words to describe it",
+  "titleTooLong": "A title has at most 500 characters",
+  "noReminder": "no reminder",
+  "passed": "This time has passed: no reminder will come",
+  "reminderNeedsDate": "A reminder needs a date",
+  "weekdayDiffers": "{date} is a {weekday}",
+  "@weekdayDiffers": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "keepAsText": "Keep “{text}” as text",
+  "@keepAsText": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "dayAndTime": "{day}, {time}",
+  "@dayAndTime": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "note": "note",
+  "@note": {
+    "x-same": true
+  },
+  "linesEach": "One item per line ({count})",
+  "@linesEach": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linesBody": "One item, rest as body",
+  "linesTooMany": "At most 50 lines",
+  "yesterday": "Yesterday",
+  "tomorrow": "Tomorrow",
+  "weekend": "This weekend",
+  "nextWeek": "Next week",
+  "pickDate": "Pick a date",
+  "reschedule": "Reschedule",
+  "groupOverdue": "Overdue",
+  "groupTimed": "With a time",
+  "groupAllDay": "All day",
+  "groupUnanswered": "Waiting for an answer",
+  "groupDone": "Done today ({count})",
+  "@groupDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bell": "A reminder waits for an answer",
+  "completed": "Completed",
+  "reopened": "Open again",
+  "deleted": "Moved to Trash",
+  "restored": "Restored",
+  "movedTo": "Moved: {day}",
+  "@movedTo": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "complete": "Complete",
+  "reopen": "Reopen",
+  "subtasksToo": "{count, plural, one{Complete the {count} open sub-task too?} other{Complete the {count} open sub-tasks too?}}",
+  "@subtasksToo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboxEmpty": "Nothing without a project",
+  "upcoming": "Upcoming",
+  "upcomingEmpty": "Nothing due after today",
+  "projects": "Projects",
+  "projectsEmpty": "No project yet. Type #name in a new task.",
+  "projectOpen": "{count, plural, one{{count} open} other{{count} open}}",
+  "@projectOpen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectEmpty": "Nothing open here",
+  "archive": "Archive",
+  "unarchive": "Take out of the archive",
+  "archived": "Archived",
+  "notes": "Notes",
+  "@notes": {
+    "x-same": true
+  },
+  "notesEmpty": "No note yet. Start a new item with two slashes: “// idea”.",
+  "doneList": "Done",
+  "doneEmpty": "Nothing done yet",
+  "trash": "Trash",
+  "trashEmpty": "Trash is empty",
+  "daysLeft": "{count, plural, one{{count} day left} other{{count} days left}}",
+  "@daysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restore": "Restore",
+  "delete": "Delete",
+  "settings": "Settings",
+  "mirrorSoon": "More comes here later",
+  "fieldTitle": "Title",
+  "fieldBody": "Details",
+  "due": "Due",
+  "noDue": "No date",
+  "time": "Time",
+  "allDay": "all day",
+  "removeDue": "Remove the date",
+  "removeTime": "Remove the time",
+  "priority": "Priority",
+  "priorityNone": "None",
+  "project": "Project",
+  "reminders": "Reminders",
+  "silent": "No reminder: this task will stay silent",
+  "reminderAt": "At the due time",
+  "reminderDay": "On the day, at {time}",
+  "@reminderDay": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderBefore": "{length} before",
+  "@reminderBefore": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "minutes": "{count, plural, one{{count} minute} other{{count} minutes}}",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    },
+    "x-same": true
+  },
+  "hours": "{count, plural, one{{count} hour} other{{count} hours}}",
+  "@hours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "days": "{count, plural, one{{count} day} other{{count} days}}",
+  "@days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addReminder": "Add a reminder",
+  "removeReminder": "Remove the reminder",
+  "wouldCome": "Would come: {times}, until you answer",
+  "@wouldCome": {
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "wouldComeOnce": "Would come once: {times}",
+  "@wouldComeOnce": {
+    "placeholders": {
+      "times": {
+        "type": "String"
+      }
+    }
+  },
+  "level": "Level",
+  "levelWhisper": "whisper",
+  "levelNudge": "nudge",
+  "levelNag": "nag",
+  "levelAlarm": "alarm",
+  "subtasks": "Sub-tasks",
+  "addSubtask": "Add a sub-task",
+  "estimate": "Estimate: {length}",
+  "@estimate": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      }
+    }
+  },
+  "language": "Language",
+  "system": "As on the phone",
+  "theme": "Theme",
+  "light": "Light",
+  "dark": "Dark",
+  "weekStart": "The week begins on",
+  "dayStart": "My day begins at",
+  "dayStartHelp": "Until then, last night still counts as the day before.",
+  "defaultLevel": "Usual level",
+  "autoReminder": "Remind me at the due time",
+  "allDayReminder": "All-day tasks remind at",
+  "quietStart": "Quiet hours from",
+  "quietEnd": "Quiet hours until",
+  "morning": "Morning means",
+  "afternoon": "Afternoon means",
+  "evening": "Evening means",
+  "night": "Night means",
+  "welcome": "Welcome to Nagdone",
+  "welcomeText": "Type a task the way you say it. Nagdone reads the day and the time, and will remind you until you decide.",
+  "welcomeQuestion": "When does your day begin?",
+  "start": "Start",
+  "partOf": "part of {title}",
+  "@partOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }
