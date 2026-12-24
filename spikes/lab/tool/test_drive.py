@@ -22,10 +22,10 @@ class Phone:
     """Answers adb. Its clock is also the one of the driver: sleeping moves it on. Its home screen saves a new widget when it
     is next shown, and forgets one that it has not saved when the phone restarts (seen on API 31 and 36, run 51410402667)."""
 
-    def __init__(self, gestures=99, removable=True, restarts=True, widget=True, jobs=True):
+    def __init__(self, gestures=99, removable=True, restarts=True, shown=True, saved=True, jobs=True):
         self.now, self.boot, self.going_down = 1_800_000_000.0, 1, 0
         self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, False, jobs
-        self.home_works, self.saved_widget = widget, False
+        self.shown, self.saves, self.saved_widget, self.on_home = shown, saved, False, False
         self.recent, self.awake, self.charging, self.offset, self.pin = True, True, True, 0, False
         self.test, self.plan, self.turns, self.began = "", [], [], 0
         self.fired, self.pages, self.files, self.unlocked, self.commands = set(), set(), 0, True, []
@@ -74,7 +74,12 @@ class Phone:
         elif command == "dumpsys activity recents":
             return "* Recent #0: Task{cfc8839 #9 type=standard A=10216:app.nagdone.lab}" if self.recent else "Recent tasks"
         elif command == "input keyevent KEYCODE_HOME":
-            self.saved_widget = self.widget and self.home_works
+            self.saved_widget, self.on_home = self.widget and self.saves, True
+        elif command.startswith("am start"):
+            self.on_home = False
+        elif command == "cat /sdcard/ui.xml":
+            text = "Nothing here" if self.on_home and self.widget and self.shown else "Chrome"
+            return f'<?xml version="1.0"?><hierarchy><node text="{text}"/></hierarchy>'
         elif command.startswith("locksettings"):
             self.pin = "set-pin" in command
         elif command == "getprop sys.user.0.ce_available":
@@ -180,7 +185,8 @@ class Steps(unittest.TestCase):
         self.assertEqual((phone.files, len(phone.fired), phone.boot), (3, 4, 2))
 
     def test_the_three_days_refuse_a_lost_widget_or_missing_files(self):
-        self.assertIn("did not survive", self.play(drive.days, widget=False)[2])
+        self.assertIn("on the home screen", self.play(drive.days, shown=False)[2])
+        self.assertIn("did not survive", self.play(drive.days, saved=False)[2])
         self.assertIn("not complete", self.play(drive.days, jobs=False)[2])
 
 

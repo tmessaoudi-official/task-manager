@@ -32,6 +32,7 @@ void main() {
     expect(banner(phone(bucket: true)), FixIt.heldBack);
     expect(banner(phone(), result: SelfTest.late), FixIt.testFailed);
     expect(banner(phone(), result: SelfTest.missing), FixIt.testFailed);
+    expect(banner(phone(), result: SelfTest.notPermitted), FixIt.testFailed);
     expect(banner(phone(), tested: null, result: null), FixIt.notTested);
     expect(banner(phone(build: 'b3')), FixIt.notTested);
   });
@@ -62,7 +63,7 @@ void main() {
     expect(judge(5000, 6), SelfTest.passed);
     expect(judge(5001, 6), SelfTest.late);
     expect(judge(5000, 600), SelfTest.passed);
-    expect(judge(100, 1, exact: false), SelfTest.late);
-    expect(judge(null, -120, exact: false), SelfTest.late);
+    expect(judge(100, 1, exact: false), SelfTest.notPermitted);
+    expect(judge(null, -120, exact: false), SelfTest.notPermitted);
   });
 }

@@ -208,9 +208,11 @@ def place_widget():
     send("ui", test="pin")
     tap("add automatically|add to home screen|add")
     wait_for("widget placed", lambda: report()["condition"]["widget_count"] > 0, 30)
-    # The home screen saves the widget when it is next shown; one that it has not saved is thrown away at a restart.
+    # A home screen throws away at a restart a widget that it has not saved, and it seems to save one when it is next shown.
     sh("input keyevent KEYCODE_HOME")
-    time.sleep(8)
+    time.sleep(2)
+    wait_for("the widget on the home screen", lambda: on_screen(r"nothing here|.*\brow \d"), 60, 2)
+    time.sleep(5)
     shot("widget-placed")
     open_app()
 

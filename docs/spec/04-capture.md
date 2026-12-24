@@ -108,7 +108,7 @@ The first occurrence is the date token when one is given, otherwise the first da
 **CAP-013** · M1 · both — Parsing a 200-character input takes at most 5 ms at the median and 20 ms at the 99th percentile on the reference phone, so the chips keep up with typing.
 - Accept: a benchmark over the corpus inputs padded to 200 characters reports median and 99th percentile within those limits.
 
-**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved as a plain task with its own words as title and no due. Above 50 lines Save is disabled with a message; nothing is cut.
+**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved as a plain task with its own words as title and no due. Above 50 lines that are not empty, Save is disabled with a message for both choices; nothing is cut.
 - Accept: pasting five lines and choosing "One item per line" creates five items and one Undo that removes all five.
 
 ## 4.2 Capture from outside the app
