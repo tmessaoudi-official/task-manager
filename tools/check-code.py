@@ -12,11 +12,13 @@
                 (QLT-005)
   dependencies  no resolved package asks for the network or has the name of a known collector (SAF-011), and the app
                 and the plugin name exactly the versions of chapter 15, so that adding one is a decision (QLT-013)
+  names         no Python tool or driver defines a function twice: the second one silently replaces the first
   permissions   the release package declares exactly the list of AND-002; only with --permissions FILE
 
 Usage: python3 tools/check-code.py [--permissions FILE]
        needs `flutter pub get` in app/; FILE holds one permission per line, as CI reads them from the built package
 """
+import ast
 import json
 import os
 import pathlib
@@ -150,6 +152,20 @@ def check_layers():
                     inside = resolved.relative_to(LIB)
                 if inside.parts[0] not in parts:
                     fail("layers", path, line, f"{layer} imports {inside}")
+
+
+def check_names():
+    for path in sorted(p for base in ("tools", "spikes", "docs/resume") for p in (ROOT / base).rglob("*.py")):
+        if "var" in path.relative_to(ROOT).parts:
+            continue
+        scopes = [n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, (ast.Module, ast.ClassDef))]
+        for scope in scopes:
+            seen = set()
+            for node in scope.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    if node.name in seen:
+                        fail("names", path, node.lineno, f"{node.name} is defined twice")
+                    seen.add(node.name)
 
 
 CHANNEL = re.compile(
@@ -288,6 +304,7 @@ def check_permissions(listing):
 
 def main():
     check_layers()
+    check_names()
     check_text()
     check_strings()
     check_translations()

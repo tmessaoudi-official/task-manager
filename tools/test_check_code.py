@@ -165,6 +165,9 @@ CASES = [
         "final b = DateTime.utc(2027, 3, 28);"), None),
     ("the time of day of the device", dart("ui/x.dart", "final a = TimeOfDay.now();"), "clock"),
     ("an id that reads the clock itself", dart("data/x.dart", "final a = const Uuid().v7();"), "clock"),
+    ("a function defined twice", add("tools/extra.py", "def a(): pass\ndef b(): pass\ndef a(): b()\n"), "names"),
+    ("the same method in two classes", add("tools/extra.py",
+        "class A:\n    def a(self): pass\nclass B:\n    def a(self): pass\n"), None),
 ]
 
 

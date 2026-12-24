@@ -22,7 +22,12 @@ OUT = Path(sys.argv[1])
 
 
 def adb(*args, check=True, binary=False, timeout=120):
-    done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    try:
+        done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if check:
+            raise
+        return b"" if binary else ""     # a phone that is going down answers nothing
     if check and done.returncode != 0:
         raise RuntimeError(f"adb {' '.join(args)}: {done.stderr.decode()} {done.stdout.decode()}")
     return done.stdout if binary else done.stdout.decode(errors="replace").strip()
@@ -144,7 +149,7 @@ def root():
     adb("wait-for-device")
 
 
-def restart():
+def power_cycle():
     """Restarts as a person does. `adb reboot` skips the orderly end, and what the system or the home screen saved in the
     last minute is lost: a widget placed just before it was gone afterwards."""
     before = sh("cat /proc/sys/kernel/random/boot_id")
@@ -334,7 +339,7 @@ def restart_restricted():
     start = time.time()
     send("chain", test="restart_restricted", n=3, first=300, gap=30)
     time.sleep(5)
-    restart()
+    power_cycle()
     wait_boot()
     # Asking for a report would start the app and so release what the phone holds back.
     time.sleep(max(0, start + 400 - time.time()))
@@ -364,31 +369,38 @@ def bucket():
 
 def swiped():
     """The gesture itself: the lab must see it, because pressing Home proves nothing. Android may swallow the first one to
-    close a tip that it shows once."""
+    close a tip that it shows once. Where no gesture works on an emulator, the task is removed by the call that the
+    gesture ends in, and the log says so."""
+    def left():
+        return [line.strip() for line in sh("dumpsys activity recents").splitlines() if APP in line]
+
     open_app()
     send("chain", test="swiped", n=3, gap=60)
     width, height = map(int, re.findall(r"\d+", sh("wm size").splitlines()[-1])[:2])
-    sh("input keyevent KEYCODE_APP_SWITCH")
-    time.sleep(3)
-    shot("recents")
-    for attempt, duration in enumerate((250, 700, 700, 1200)):
-        if attempt == 2:   # from the home screen the card is a picture, not the running app
+    # Fast and slow, from the app and from the home screen, where the card is a picture and no longer the running app.
+    for number, (first_home, duration) in enumerate(((False, 250), (False, 700), (True, 250), (True, 1000)), 1):
+        if first_home:
             sh("input keyevent KEYCODE_HOME")
             time.sleep(2)
+        if first_home or number == 1:
             sh("input keyevent KEYCODE_APP_SWITCH")
             time.sleep(3)
-        # The whole way up: a card that has moved less than half of its height falls back.
+        shot(f"recents-{number}")
         sh(f"input swipe {width // 2} {height * 7 // 10} {width // 2} {height // 25} {duration}")
         time.sleep(3)
-        left = [line.strip() for line in sh("dumpsys activity recents").splitlines() if APP in line]
-        log(f"swipe {attempt + 1}: {'still there' if left else 'gone'}")
-        if not left:
+        if not left():
+            log(f"swiped away by gesture {number}")
             break
     else:
-        log("\n".join(left[:5]))
         shot("recents-after")
-        raise RuntimeError("the app is still among the recent ones")
-    shot("recents-after")
+        log("no gesture worked: " + " | ".join(left()[:5]))
+        task = re.search(rf"Task\{{\w+ #(\d+)[^\n]*{re.escape(APP)}", sh("dumpsys activity recents"))
+        if task:
+            log(sh(f"am stack remove {task.group(1)}", check=False))
+            time.sleep(3)
+        if left():
+            raise RuntimeError("the app is still among the recent ones")
+        log("removed by the call behind the gesture")
     sh("input keyevent KEYCODE_HOME")
     time.sleep(190)
     fires("swiped", 3, 60)
@@ -400,7 +412,7 @@ def widget_restart():
     start = time.time()
     send("ui", test="widget_restart")
     wait_for("widget rows", lambda: [e for e in events("widget_started") if e["data"]["first"] == "w-day0-1"], 30, 2)
-    restart()
+    power_cycle()
     wait_boot()
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     log(sh("dumpsys deviceidle force-idle deep", check=False))
@@ -434,7 +446,7 @@ def restart():
     send("ui", test="backup")
     send("chain", test="restart", n=4, first=300, gap=30)
     time.sleep(5)
-    restart()
+    power_cycle()
     wait_boot()
     fires("restart", 4, 480)
     send("backup")
@@ -450,7 +462,7 @@ def restart_locked():
         start = time.time()
         send("chain", test="restart_locked", n=3, first=240, gap=60)
         time.sleep(5)
-        restart()
+        power_cycle()
         time.sleep(max(0, start + 330 - time.time()))
         if sh("getprop sys.user.0.ce_available") == "true":
             raise RuntimeError("the phone was not locked")
@@ -481,7 +493,7 @@ def days():
     plan = wait_for("the start", lambda: [e for e in events("chain_started") if e["data"]["test"] == "three_days"], 30, 2)[-1]["data"]["plan"]
     turn = wait_for("the widget", lambda: [e for e in events("widget_started") if e["data"]["first"].startswith("w-day")], 30, 2)[-1]["data"]["turn_at"]
     began = events("backup_started")[-1]["at"]
-    restart()
+    power_cycle()
     wait_boot()
     root()
     time.sleep(20)   # the home screen checks its widgets while it loads
