@@ -41,27 +41,28 @@ Boundaries, for every class. A token starts at the start of the text or after a 
 | `next week` | `semaine prochaine` | The first day of next week, per the `week_start` setting |
 | `in N day(s)`, `in N week(s)`, `in N month(s)` | `dans N jour(s)`, `dans N semaine(s)`, `dans N mois` | Today plus N; for months, the same day number, or the last day of a shorter month |
 | `15/3`, `15/03/2027` | same | Day/month, always in that order |
-| `dec 15`, `15 dec`, `december 15`, each also with a year (`15 dec 2027`) | `15 déc`, `15 décembre`, `15 décembre 2027` | That day; month names and their standard abbreviations |
+| `dec 15`, `15 dec`, `december 15`, `dec 15th`, `1st january`, each also with a year (`15 dec 2027`, `december 15, 2027`) | `15 déc`, `15 décembre`, `1er mars`, `15 décembre 2027` | That day; month names and their standard abbreviations |
 | — | `le 15` | Day 15 of this month, or if it is past, of the next month that has that day |
 | `2027-01-15` | same | ISO date |
 
-Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `oct` `nov` `dec`. French: `janv` `févr` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. A date that does not exist (`31/2`) is not a token. Past-relative words ("yesterday", "hier") are not date tokens.
+Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `oct` `nov` `dec`. French: `janv` `févr` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. A date that does not exist (`31/2`) is not a token. A day may carry its ordinal ending only beside a month name and only the right one (`1st`, `2nd`, `3rd`, `11th`; in French `1er`): "read the 5th chapter" and "dec 15st" have no due, and `le 1er` alone stays text. After a comma a year counts only when it is this year or later, so "dec 15, 2000 steps" keeps "2000 steps". Past-relative words ("yesterday", "hier") are not date tokens.
 - Accept: the date rows of the corpus pass in both languages, including QA43, QA44 and QF01.
 
 **CAP-005** · M1 · both — Time forms.
 
 | Form | Meaning |
 |---|---|
-| `15:30`, `15h30`, `15h`, `9am`, `3:30pm` | That time |
+| `15:30`, `15h30`, `15h`, `9am`, `9 am`, `3:30pm`, `3:30 pm` | That time |
 | `at 15`, `at 5` / `à 15`, `à 5` | A bare hour, valid only after `at` or `à`: 1 to 6 means afternoon (13:00 to 18:00), 7 to 23 is taken as written, 0 is midnight |
 | `at 3:30` / `à 3:30` | After `at` or `à`, an hour of 1 to 6 written `H:MM` also means afternoon (15:30). With a leading zero (`03:30`) or in the form `3h30` it is taken as written |
 | `noon` / `midi` | 12:00 |
 | `midnight` / `minuit` | 00:00 |
 | `morning` / `matin`, `afternoon` / `après-midi`, `evening` / `soir` | The matching day-part setting |
+| `8h du matin`, `3h de l'après-midi`, `8h du soir` (French) | The time with its day-part; `du` and `de l'` belong to the token only between a time and a day-part |
 | `tonight` / `ce soir` | Today at the `daypart_night` setting |
 | `in N min`, `in N minute(s)`, `in N hour(s)` / `dans N min`, `dans N minute(s)`, `dans N heure(s)` | Now plus N, rounded up to the minute |
 
-A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00. With `evening` or `tonight`, `midnight` and a time that is before `day_start` as written (`1am`, `0h30`) belong to the night that follows, so the date is one day later: "tonight at midnight" is tomorrow at 00:00. `today` with `midnight` means the same.
+A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. With `tonight`, 12 is midnight and 1 to 3 are the small hours of the night that follows: "tonight at 12" is tomorrow at 00:00 and "tonight 1:30" is tomorrow at 01:30. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00. With `evening` or `tonight`, `midnight` and a time that is before `day_start` as written (`1am`, `0h30`) belong to the night that follows, so the date is one day later: "tonight at midnight" is tomorrow at 00:00. `today` with `midnight` means the same.
 
 A number with none of these markers is never a time: "buy 2 apples" has no due.
 - Accept: the time rows of the corpus pass, including "meeting at 5" giving 17:00 and "buy 2 apples" giving no due.

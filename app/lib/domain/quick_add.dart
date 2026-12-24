@@ -135,7 +135,7 @@ class _When {
   final bool today;
   final bool midnight;
 
-  /// Said with "evening" or "tonight" but shown by the clock after midnight, so one day later (CAP-005).
+  /// Said with "evening" or "tonight" but after midnight, so one day later (CAP-005).
   final bool nightAfter;
 }
 
@@ -365,7 +365,7 @@ class _Parser {
         final clock? => (end: clock.end, value: _join(part.value as _Part, clock.value as _Clock)),
         _ => (end: part.end, value: _partAlone(part.value as _Part)),
       },
-      (_, final clock?) => switch (_partAt(_afterGap(clock.end), spoken)) {
+      (_, final clock?) => switch (_partAt(_afterGap(clock.end), spoken, afterClock: true)) {
         final part? => (end: part.end, value: _join(part.value as _Part, clock.value as _Clock)),
         _ => (end: clock.end, value: _clockAlone(clock.value as _Clock)),
       },
@@ -388,21 +388,25 @@ class _Parser {
 
   _When _join(_Part part, _Clock clock) {
     final late = part == _Part.evening || part == _Part.night;
-    final afternoon = part != _Part.morning && !clock.half && clock.minute >= 60 && clock.minute < 12 * 60;
-    final minute = afternoon ? clock.minute + 12 * 60 : clock.minute;
+    final hour = clock.minute ~/ 60;
+    // "Tonight at 12" and "tonight 1:30" are said of the night that is coming, not of noon and the afternoon.
+    final small = part == _Part.night && !clock.half && (hour == 12 || hour >= 1 && hour < 4);
+    final afternoon = part != _Part.morning && !clock.half && !small && hour >= 1 && hour < 12;
+    final minute = afternoon ? clock.minute + 12 * 60 : (small ? clock.minute % (12 * 60) : clock.minute);
     return _When(
       date: part == _Part.night ? today : null,
       today: part == _Part.night,
       minute: minute,
       midnight: clock.midnight,
-      nightAfter: late && (clock.midnight || minute < settings.dayStart),
+      nightAfter: small || late && (clock.midnight || minute < settings.dayStart),
     );
   }
 
-  _Match? _partAt(int at, Language spoken) => _read(
+  /// A part of the day at [at]; [afterClock] also takes "du matin" and "de l'après-midi", which only follow a time.
+  _Match? _partAt(int at, Language spoken, {bool afterClock = false}) => _read(
     at,
-    spoken == Language.en ? _partEn : _partFr,
-    (match) => switch (match[0]!.replaceAll(_gap, ' ')) {
+    spoken == Language.en ? _partEn : (afterClock ? _partFrAfterClock : _partFr),
+    (match) => switch (match[1]!) {
       'morning' || 'matin' => _Part.morning,
       'afternoon' || 'apres-midi' => _Part.afternoon,
       'evening' || 'soir' => _Part.evening,
@@ -410,7 +414,19 @@ class _Parser {
     },
   );
 
-  _Match? _clockAt(int at) => _read(at, _clock, (match) {
+  _Match? _clockAt(int at) =>
+      _read(at, _halfClock, (match) {
+        if (match[1] == 'a' && !_isPreposition(at)) return null;
+        return _halfOf(int.parse(match[2]!), int.parse(match[3] ?? '0'), match[4]!);
+      }) ??
+      _plainClockAt(at);
+
+  /// A time with am or pm, whose hours run from 1 to 12.
+  _Clock? _halfOf(int hour, int minute, String half) => hour < 1 || hour > 12 || minute > 59
+      ? null
+      : _Clock((hour % 12 + (half == 'pm' ? 12 : 0)) * 60 + minute, half: true);
+
+  _Match? _plainClockAt(int at) => _read(at, _clock, (match) {
     if (match[1] == 'a' && !_isPreposition(at)) return null;
     final asked = match[1] != null;
     final word = match[2];
@@ -418,14 +434,10 @@ class _Parser {
       final midnight = word.startsWith('mi') && word != 'midi';
       return _Clock(midnight ? 0 : 12 * 60, half: true, midnight: midnight);
     }
-    final digits = match[3]!, separator = match[4], half = match[6];
+    final digits = match[3]!, separator = match[4];
     final hour = int.parse(digits), minute = int.parse(match[5] ?? '0');
     if (minute > 59 || hour > 23) return null;
-    if (separator == ':' && match[5] == null || separator == 'h' && half != null) return null;
-    if (half != null) {
-      if (hour < 1 || hour > 12) return null;
-      return _Clock((hour % 12 + (half == 'pm' ? 12 : 0)) * 60 + minute, half: true);
-    }
+    if (separator == ':' && match[5] == null) return null;
     if (separator == null && !asked) return null;
     return _Clock(
       hour * 60 + minute,
@@ -463,14 +475,14 @@ class _Parser {
       }),
       _read(at, _numeric, (match) => _dated(match[1]!, int.parse(match[2]!), match[3])),
       _read(at, _iso, (match) => _dated(match[3]!, int.parse(match[2]!), match[1])),
-      _read(at, spoken == Language.en ? _dayMonthEn : _dayMonthFr, (match) {
-        if (!own && match[2]!.length <= 3 && !_wholeMonths.contains(match[2])) return null;
-        return _dated(match[1]!, _monthOf(match[2]!, spoken), match[3]);
-      }),
-      if (spoken == Language.en)
-        _read(at, _monthDayEn, (match) {
-          if (!own && match[1]!.length <= 3 && !_wholeMonths.contains(match[1])) return null;
-          return _dated(match[2]!, _monthOf(match[1]!, spoken), match[3]);
+      for (final pattern in spoken == Language.en ? [_dayMonthEn, _monthDayEn, _monthDayYearEn] : [_dayMonthFr])
+        _read(at, pattern, (match) {
+          final month = match.namedGroup('month')!, day = match.namedGroup('day')!, year = match.namedGroup('year');
+          if (!own && month.length <= 3 && !_wholeMonths.contains(month)) return null;
+          if (!_isOrdinal(day, match.namedGroup('nth'))) return null;
+          // "dec 15, 2000 steps": after a comma, a year that is over is a number of something else.
+          if (pattern == _monthDayYearEn && int.parse(year!) < today.year) return null;
+          return _dated(day, _monthOf(month, spoken), year);
         }),
       if (spoken == Language.fr)
         _read(at, _theDay, (match) {
@@ -521,6 +533,19 @@ class _Parser {
 
 int _max(int a, int b) => a > b ? a : b;
 
+/// Whether [suffix], when there is one, is how the day is said: 1st, 2nd, 3rd, 4th, 21st; in French only 1er.
+bool _isOrdinal(String day, String? suffix) {
+  final number = int.parse(day);
+  final expected = switch (number % 10) {
+    _ when number ~/ 10 == 1 => 'th',
+    1 => 'st',
+    2 => 'nd',
+    3 => 'rd',
+    _ => 'th',
+  };
+  return suffix == null || suffix == expected || suffix == 'er' && number == 1;
+}
+
 DateTime _plusDays(DateTime day, int count) => DateTime.utc(day.year, day.month, day.day + count);
 
 /// The same day number [count] months later, or the last day of a shorter month.
@@ -550,7 +575,9 @@ const _monthsFr = [
 ];
 const _wholeMonths = {'may', 'mai'};
 
-String _oneOf(Iterable<String> words) => '(${(words.toList()..sort((a, b) => b.length - a.length)).join('|')})';
+String _month(List<List<String>> names) =>
+    '(?<month>${(names.expand((all) => all).toList()..sort((a, b) => b.length - a.length)).join('|')})';
+const _dayEn = r'(?<day>\d{1,2})(?<nth>st|nd|rd|th)?';
 String _days(List<String> names) => '(?<day>${[...names, for (final name in names) name.substring(0, 3)].join('|')})';
 
 final _space = RegExp(r'\s');
@@ -570,9 +597,11 @@ final _estimate = _token(r'~(?:(\d{1,4})m(?:in)?|(\d{1,2})h(\d{2})?)');
 final _reminderEn = _token(r'\^(\d{1,5})([mhd])');
 final _reminderFr = _token(r'\^(\d{1,5})([mhj])');
 
-final _partEn = _token('morning|afternoon|evening|tonight');
-final _partFr = _token(r'matin|apres-midi|ce\s+soir|soir');
-final _clock = _token(r'(?:(at|a)\s+)?(?:(noon|midi|midnight|minuit)|(\d{1,2})(?:([:h])(\d{2})?)?(am|pm)?)');
+final _partEn = _token('(morning|afternoon|evening|tonight)');
+final _partFr = _token(r'(matin|apres-midi|ce\s+soir|soir)');
+final _partFrAfterClock = _token(r"(?:du\s+(?=matin|soir)|de\s+l'(?=apres))?(matin|apres-midi|ce\s+soir|soir)");
+final _halfClock = _token(r'(?:(at|a)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)');
+final _clock = _token(r'(?:(at|a)\s+)?(?:(noon|midi|midnight|minuit)|(\d{1,2})(?:([:h])(\d{2})?)?)');
 final _elapsedEn = _token(r'in\s+(\d{1,4})\s+(min|minutes?|hours?)');
 final _elapsedFr = _token(r'dans\s+(\d{1,4})\s+(min|minutes?|heures?)');
 
@@ -586,7 +615,8 @@ final _inDaysEn = _token(r'in\s+(\d{1,4})\s+(days?|weeks?|months?)');
 final _inDaysFr = _token(r'dans\s+(\d{1,4})\s+(jours?|semaines?|mois)');
 final _numeric = _token(r'(\d{1,2})/(\d{1,2})(?:/(\d{4}))?');
 final _iso = _token(r'(\d{4})-(\d{2})-(\d{2})');
-final _dayMonthEn = _token('(\\d{1,2})\\s+${_oneOf(_monthsEn.expand((m) => m))}(?:\\s+(\\d{4}))?');
-final _dayMonthFr = _token('(\\d{1,2})\\s+${_oneOf(_monthsFr.expand((m) => m))}(?:\\s+(\\d{4}))?');
-final _monthDayEn = _token('${_oneOf(_monthsEn.expand((m) => m))}\\s+(\\d{1,2})(?:\\s+(\\d{4}))?');
+final _dayMonthEn = _token('$_dayEn\\s+${_month(_monthsEn)}(?:\\s+(?<year>\\d{4}))?');
+final _dayMonthFr = _token('(?<day>\\d{1,2})(?<nth>er)?\\s+${_month(_monthsFr)}(?:\\s+(?<year>\\d{4}))?');
+final _monthDayEn = _token('${_month(_monthsEn)}\\s+$_dayEn(?:\\s+(?<year>\\d{4}))?');
+final _monthDayYearEn = _token('${_month(_monthsEn)}\\s+$_dayEn,\\s*(?<year>\\d{4})');
 final _theDay = _token(r'le\s+(\d{1,2})');

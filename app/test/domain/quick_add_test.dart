@@ -126,6 +126,11 @@ void main() {
     expect(date(draft), '2026-12-06');
   });
 
+  test('CAP-005: tonight at 1:30 is after midnight also when the day starts at midnight', () {
+    final draft = parse('taxi tonight 1:30', settings: const QuickAddSettings(dayStart: 0));
+    expect((date(draft), time(draft)), ('2026-12-03', '01:30'));
+  });
+
   test('CAP-009: of two projects the last is taken', () {
     final draft = parse('fix #home #"two words"');
     expect((draft.title, draft.project), ('fix #home', 'two words'));

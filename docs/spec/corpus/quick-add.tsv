@@ -135,3 +135,35 @@ QF53	M1	fr	appeler Paul aujourd’hui 18h	appeler Paul	task	2026-12-02	18:00	-	-
 QF54	M1	fr	appeler Paul aujourd'hui 18h	appeler Paul	task	2026-12-02	18:00	-	-	-	-	4	nudge	-	0	-	-
 QF55	M1	fr	réunion demain 9h	réunion	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
 QF56	M1	fr	payer le loyer !2	payer le loyer	task	-	-	-	-	-	-	2	nudge	-	-	-	-
+QA73	M1	en	dentist dec 15th	dentist	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA74	M1	en	dentist 1st january 2027 9am	dentist	task	2027-01-01	09:00	-	-	-	-	4	nudge	-	0	-	-
+QA75	M1	en	dentist on march 3rd	dentist	task	2027-03-03	-	-	-	-	-	4	nudge	-	-	-	-
+QA76	M1	en	renew passport december 15, 2027	renew passport	task	2027-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA77	M1	en	renew passport dec 15th, 2027 at 9 am	renew passport	task	2027-12-15	09:00	-	-	-	-	4	nudge	-	0	-	-
+QA78	M1	en	plan dec 15, 2000 steps	plan 2000 steps	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA79	M1	en	plan dec 15, 12 guests	plan 12 guests	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA80	M1	en	read the 5th chapter	read the 5th chapter	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA81	M1	en	dentist dec 15st	dentist dec 15st	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA82	M1	en	call Sam tomorrow 9 am	call Sam	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
+QA83	M1	en	call Sam at 3:30 pm	call Sam	task	2026-12-02	15:30	-	-	-	-	4	nudge	-	0	-	-
+QA84	M1	en	call Sam at 13 pm	call Sam pm	task	2026-12-02	13:00	-	-	-	-	4	nudge	-	0	-	-
+QA85	M1	en	watch 9 amazing films	watch 9 amazing films	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA86	M1	en	party tonight at 12	party	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
+QA87	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
+QA88	M1	en	taxi 12:15 tonight	taxi	task	2026-12-03	00:15	-	-	-	-	4	nudge	-	0	-	-
+QA89	M1	en	call Sam tonight at 8	call Sam	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA90	M1	en	lunch at 12	lunch	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-	-
+QA91	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	2026-12-03 00:30
+QF57	M1	fr	payer le loyer le 1er mars	payer le loyer	task	2027-03-01	-	-	-	-	-	4	nudge	-	-	-	-
+QF58	M1	fr	payer le loyer le 1er	payer le loyer le 1er	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF59	M1	fr	visite 1er mars 2028 15h	visite	task	2028-03-01	15:00	-	-	-	-	4	nudge	-	0	-	-
+QF60	M1	fr	lire le 1er tome	lire le 1er tome	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF61	M1	fr	lire le 5e mars	lire le 5e mars	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF62	M1	fr	train demain 8h du matin	train	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QF63	M1	fr	dîner à 8h du soir	dîner	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
+QF64	M1	fr	sieste demain à 3h de l'après-midi	sieste	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-	-
+QF65	M1	fr	taxi demain 1h30 du matin	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
+QF66	M1	fr	courir 2h du parc au lac	courir du parc au lac	task	2026-12-03	02:00	-	-	-	-	4	nudge	-	0	-	-
+QF67	M1	fr	acheter du pain matin	acheter du pain	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
+QF68	M1	fr	taxi ce soir à 12h	taxi	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
+QF69	M1	fr	taxi ce soir 1h30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
