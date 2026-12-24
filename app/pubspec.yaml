@@ -14,6 +14,7 @@ dependencies:
   material_ui: 1.14.0
   nagdone_native:
     path: ../packages/nagdone_native
+  timezone: 0.11.2
 
 dev_dependencies:
   flutter_lints: ^6.0.0
