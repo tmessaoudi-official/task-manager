@@ -371,12 +371,21 @@ def swiped():
     sh("input keyevent KEYCODE_APP_SWITCH")
     time.sleep(3)
     shot("recents")
-    for _ in range(4):
-        sh(f"input swipe {width // 2} {height // 2} {width // 2} {height // 20} 200")
+    for attempt, duration in enumerate((250, 700, 700, 1200)):
+        if attempt == 2:   # from the home screen the card is a picture, not the running app
+            sh("input keyevent KEYCODE_HOME")
+            time.sleep(2)
+            sh("input keyevent KEYCODE_APP_SWITCH")
+            time.sleep(3)
+        # The whole way up: a card that has moved less than half of its height falls back.
+        sh(f"input swipe {width // 2} {height * 7 // 10} {width // 2} {height // 25} {duration}")
         time.sleep(3)
-        if APP not in sh("dumpsys activity recents"):
+        left = [line.strip() for line in sh("dumpsys activity recents").splitlines() if APP in line]
+        log(f"swipe {attempt + 1}: {'still there' if left else 'gone'}")
+        if not left:
             break
     else:
+        log("\n".join(left[:5]))
         shot("recents-after")
         raise RuntimeError("the app is still among the recent ones")
     shot("recents-after")
