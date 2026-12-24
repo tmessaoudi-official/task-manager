@@ -227,7 +227,7 @@ CASES = [
 
 # Errors that whole_life_test.dart must see as well, where all rules work together. It does not see the others that concern ringing
 # ("one live run", "played out", "closed task", "new key past", "posted is final", "no row counts as posted"), because its lives never
-# meet them: the setting for all-day tasks stays, an edit ends its runs in the same step, and each pass gives every live run a row.
+# meet them, as it checks at every pass: the setting for all-day tasks stays, an edit ends its runs in the same step, and each pass gives every live run a row.
 TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), ("drain", "applied twice"),
             ("task_edit", "a deleted reminder alone goes unsaved")]
 

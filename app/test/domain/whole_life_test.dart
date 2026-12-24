@@ -151,6 +151,14 @@ class _Life {
     for (final run in runs.where((run) => run.isLive && rows.containsKey(run.id))) {
       expect(run.snoozeCount, rows[run.id]!.snoozes, reason: story.join('\n'));
     }
+    // These lives never meet a live run of another time or without a row; runs_test.dart has those.
+    for (final run in runs.where((run) => run.isLive)) {
+      expect(
+        (timeOf(run.reminder), rows.containsKey(run.id)),
+        (_minute(run.scheduledAt), true),
+        reason: story.join('\n'),
+      );
+    }
     for (final id in owed) {
       final at = timeOf(id);
       if (at == null || due != null && at < due! && due! <= minute) continue; // an early one has nothing more to tell
