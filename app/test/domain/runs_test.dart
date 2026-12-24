@@ -1,0 +1,390 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nagdone/domain/nag_plan.dart';
+import 'package:nagdone/domain/runs.dart';
+import 'package:nagdone/domain/zone.dart';
+import 'package:timezone/data/latest_all.dart';
+import 'package:timezone/timezone.dart';
+
+import 'corpus.dart';
+
+const _minute = Duration(minutes: 1);
+
+/// `2026-12-04 09:00`, or a date alone, as wall-clock time.
+DateTime wall(String text) => DateTime.parse('${text.length == 10 ? '$text 00:00' : text}:00Z');
+
+String short(DateTime wall) => wall.toIso8601String().substring(5, 16).replaceFirst('T', ' ');
+
+/// One task on a phone: it posts what is due, and Dart runs a pass after every change and at the start of the day.
+class Phone {
+  Phone(this.task, this.start, this.zone, {this.settings = const RunSettings()}) : now = toInstant(wall(start), zone) {
+    task = task.copyWith(updatedAt: now); // it is saved now
+    pass();
+  }
+
+  RemindedTask task;
+  final String start;
+  final Location zone;
+  RunSettings settings;
+  DateTime now;
+  List<Run> runs = [];
+  final alerts = <String>[];
+
+  RunRules get rules => RunRules(task, zone: zone, settings: settings, now: now);
+  DateTime at(String text) => toInstant(wall(text), zone);
+
+  void pass() => runs = rules.pass(runs);
+
+  void end(RunEnd end, {RemindedTask? becomes, Set<String>? of}) {
+    runs = rules.end(runs, end, reminders: of);
+    task = becomes ?? task;
+    pass();
+  }
+
+  void until(String text, [Map<String, void Function()> actions = const {}]) {
+    for (; !now.isAfter(at(text)); now = now.add(_minute)) {
+      final clock = toWall(now, zone);
+      var changed = minuteOfDay(clock) == settings.dayStart;
+      for (final (index, run) in runs.indexed) {
+        if (!run.isLive || run.posted == true || run.start.isAfter(now)) continue;
+        alerts.add('${short(clock)} ${run.level.steps.first.$2.name}');
+        runs[index] = run.copyWith(posted: true);
+        changed = true;
+      }
+      if (changed) pass();
+      for (final MapEntry(key: time, value: act) in actions.entries) {
+        if (at(time) == now) act();
+      }
+    }
+  }
+
+  /// In the notation of the corpus.
+  String get outcomes {
+    final seen =
+        runs
+            .where((run) => run.scheduledAt.isBefore(now) || run.outcome != null && run.outcome != RunOutcome.cancelled)
+            .toList()
+          ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+    return seen
+        .map(
+          (run) =>
+              '${short(toWall(run.scheduledAt, zone))} ${run.outcome?.name ?? 'live'}'
+              '${run.promise ? '' : '/info'}',
+        )
+        .join(', ');
+  }
+}
+
+TimedReminder reminder(String text, int index) {
+  final [time, ...level] = text.split('!');
+  final offset = int.tryParse(time);
+  final own = level.isEmpty ? null : NagLevel.values.byName(level.single);
+  return offset != null
+      ? TimedReminder.relative('r$index', offset, level: own)
+      : TimedReminder.absolute('r$index', wall(time), level: own);
+}
+
+RemindedTask taskOf(String due, String reminders, {NagLevel level = NagLevel.nudge}) => RemindedTask(
+  dueDate: due == '-' ? null : dateOf(wall(due)),
+  dueMinute: due.length == 16 ? minuteOfDay(wall(due)) : null,
+  level: level,
+  reminders: [
+    if (reminders != '-')
+      for (final (index, text) in reminders.split(',').indexed) reminder(text, index),
+  ],
+);
+
+void main() {
+  initializeTimeZones();
+  final paris = getLocation('Europe/Paris');
+
+  final rows = readCorpus('outcomes').where((row) => row['since'] == 'M1').toList();
+  test('QLT-003: the corpus has rows of M1', () => expect(rows, isNotEmpty));
+  for (final row in rows) {
+    test('NAG-013, NAG-018: ${row['id']} ${row['note']}', () {
+      final task = taskOf(row['due']!, row['reminders']!, level: NagLevel.values.byName(row['level']!));
+      final phone = Phone(task, row['start']!, paris);
+      phone.until(row['until']!, {
+        if (row['actions'] != '-')
+          for (final [verb, time] in row['actions']!.split(';').map((action) => action.trim().split('@')))
+            time: () => phone.end(RunEnd.values.byName(verb), becomes: phone.task.copyWith(open: false)),
+      });
+      expect(phone.alerts.isEmpty ? '-' : phone.alerts.join(', '), row['alerts']);
+      expect(phone.outcomes.isEmpty ? '-' : phone.outcomes, row['runs']);
+    });
+  }
+
+  group('REM-003:', () {
+    Phone due9(String start, {String reminders = '0', String due = '2026-12-04 09:00'}) =>
+        Phone(taskOf(due, reminders), start, paris);
+    void expectOneLive(Phone phone, String at) {
+      final live = phone.runs.where((run) => run.isLive).toList();
+      expect(live.map((run) => run.scheduledAt), [phone.at(at)]);
+      expect({for (final run in phone.runs) (run.reminder, run.key)}, hasLength(phone.runs.length));
+    }
+
+    test('a second pass changes nothing', () {
+      final phone = due9('2026-12-03 10:00');
+      final before = phone.runs;
+      phone.pass();
+      expect(phone.runs, hasLength(1));
+      expect(phone.runs.single, same(before.single));
+      expect(phone.runs.single.key, '2026-12-04T09:00');
+    });
+
+    test('a reminder 15 days ahead waits for the pass that brings it inside 14 days', () {
+      final phone = due9('2026-11-19 09:00');
+      expect(phone.runs, isEmpty);
+      phone.until('2026-11-20 03:59');
+      expect(phone.runs, isEmpty);
+      phone.until('2026-11-21 04:00');
+      expectOneLive(phone, '2026-12-04 09:00');
+    });
+
+    test('"1 day before" added two hours before the due creates no run', () {
+      final phone = due9('2026-12-04 07:00');
+      phone.task = taskOf('2026-12-04 09:00', '0,-1440').copyWith(updatedAt: phone.now);
+      phone.pass();
+      expectOneLive(phone, '2026-12-04 09:00');
+    });
+
+    test('the due moved away and back leaves one live run', () {
+      final phone = due9('2026-12-03 10:00')..end(RunEnd.changed, becomes: taskOf('2026-12-06 09:00', '0'));
+      expectOneLive(phone, '2026-12-06 09:00');
+      phone.end(RunEnd.changed, becomes: taskOf('2026-12-04 09:00', '0'));
+      expectOneLive(phone, '2026-12-04 09:00');
+    });
+
+    test('a due moved without its transaction is corrected by the pass', () {
+      final phone = due9('2026-12-03 10:00')..task = taskOf('2026-12-06 09:00', '0');
+      phone.pass();
+      expect(phone.runs.first.outcome, RunOutcome.cancelled);
+      expectOneLive(phone, '2026-12-06 09:00');
+    });
+
+    test('deleted and restored, or disabled and enabled, leaves one live run', () {
+      for (final off in [
+        taskOf('2026-12-04 09:00', '0').copyWith(open: false),
+        taskOf('2026-12-04 09:00', '0').copyWith(reminders: const [TimedReminder.relative('r0', 0, enabled: false)]),
+      ]) {
+        final phone = due9('2026-12-03 10:00');
+        final on = phone.task;
+        phone.end(RunEnd.changed, becomes: off);
+        expect(phone.runs.single.outcome, RunOutcome.cancelled);
+        phone.end(RunEnd.changed, becomes: on);
+        expectOneLive(phone, '2026-12-04 09:00');
+      }
+    });
+
+    test('completed and reopened before step 0 rings; after step 0 it does not', () {
+      final phone = due9('2026-12-03 10:00');
+      final open = phone.task;
+      phone.end(RunEnd.done, becomes: open.copyWith(open: false));
+      expect(phone.runs.single.outcome, RunOutcome.kept);
+      phone
+        ..task = open.copyWith(updatedAt: phone.now)
+        ..pass();
+      expectOneLive(phone, '2026-12-04 09:00');
+      expect(phone.runs.single.endedAt, isNull);
+
+      phone.until('2026-12-04 09:05');
+      phone.end(RunEnd.done, becomes: open.copyWith(open: false));
+      phone
+        ..task = open.copyWith(updatedAt: phone.now)
+        ..pass();
+      expect(phone.runs.single.outcome, RunOutcome.kept);
+    });
+
+    test('completed early, reopened after the time: no reminder in the past', () {
+      final phone = due9('2026-12-03 10:00');
+      final open = phone.task;
+      phone.end(RunEnd.done, becomes: open.copyWith(open: false));
+      phone.until('2026-12-04 10:00');
+      phone
+        ..task = open.copyWith(updatedAt: phone.now)
+        ..pass();
+      expect(phone.runs.single.outcome, RunOutcome.kept);
+    });
+
+    test('the setting for all-day reminders moves a waiting run, and leaves one that rang alone', () {
+      final phone = due9('2026-12-03 10:00', due: '2026-12-04');
+      void set(int hour) => phone
+        ..settings = RunSettings(allDayReminder: hour * 60, allDayReminderChanged: phone.now)
+        ..pass();
+      set(8);
+      expectOneLive(phone, '2026-12-04 08:00');
+      set(9);
+      expectOneLive(phone, '2026-12-04 09:00');
+      phone.until('2026-12-04 09:30');
+      set(20);
+      expectOneLive(phone, '2026-12-04 09:00');
+      set(7);
+      expectOneLive(phone, '2026-12-04 09:00');
+    });
+
+    test('no pass ran for two weeks: the missed run is made, an early one whose due has come is not', () {
+      final phone = due9('2026-11-01 10:00', reminders: '0,-1440');
+      expect(phone.runs, isEmpty);
+      phone
+        ..now = phone.at('2026-12-04 12:00')
+        ..pass();
+      expectOneLive(phone, '2026-12-04 09:00');
+      expect(phone.runs, hasLength(1));
+      phone
+        ..runs = []
+        ..task = phone.task.copyWith(updatedAt: phone.now)
+        ..pass();
+      expect(phone.runs, isEmpty);
+    });
+
+    test('a run that native code does not know counts as posted once its time is past', () {
+      final phone = due9('2026-12-03 10:00')..now = DateTime.utc(2026, 12, 4, 9);
+      phone.task = taskOf('2026-12-06 09:00', '0');
+      phone.pass();
+      expectOneLive(phone, '2026-12-04 09:00');
+    });
+
+    test('the zone of the phone changes: the same key, another instant', () {
+      final phone = due9('2026-12-03 10:00');
+      final there = getLocation('America/New_York');
+      phone.runs = RunRules(phone.task, zone: there, now: phone.now).pass(phone.runs);
+      expect(phone.runs.single.key, '2026-12-04T09:00');
+      expect(phone.runs.single.scheduledAt, DateTime.utc(2026, 12, 4, 14));
+    });
+
+    test('a zone written with the reminder or the due stays', () {
+      final there = getLocation('America/New_York');
+      final task = RemindedTask(
+        dueDate: DateTime.utc(2026, 12, 4),
+        dueMinute: 9 * 60,
+        dueZone: there,
+        reminders: [
+          const TimedReminder.relative('r0', 0),
+          TimedReminder.absolute('r1', wall('2026-12-04 10:00'), zone: there),
+        ],
+      );
+      final phone = Phone(task, '2026-12-03 10:00', paris);
+      expect(phone.runs.map((run) => run.scheduledAt), [DateTime.utc(2026, 12, 4, 14), DateTime.utc(2026, 12, 4, 15)]);
+    });
+
+    test('rang and done here, reopened further west where its time lies ahead again: it has been played out', () {
+      final phone = due9('2026-12-04 08:00')..until('2026-12-04 09:05');
+      final open = phone.task;
+      phone.end(RunEnd.done, becomes: open.copyWith(open: false));
+      final there = RunRules(open, zone: getLocation('America/New_York'), now: phone.now);
+      expect(there.pass(phone.runs).single.outcome, RunOutcome.kept);
+    });
+
+    test('a new all-day time that is already past today: a waiting run stays, and none is made', () {
+      final phone = due9('2026-12-03 10:00', due: '2026-12-04')..now = DateTime.utc(2026, 12, 4, 7, 30);
+      phone
+        ..settings = RunSettings(allDayReminder: 8 * 60, allDayReminderChanged: phone.now)
+        ..pass();
+      expectOneLive(phone, '2026-12-04 09:00');
+      expect(phone.rules.pass([]), isEmpty);
+    });
+
+    test('a snoozed run is left alone, whatever changes around it', () {
+      final phone = due9('2026-12-04 08:00')..until('2026-12-04 09:01');
+      phone
+        ..runs = [phone.runs.single.copyWith(chainStart: phone.at('2026-12-04 09:11'), posted: false)]
+        ..task = taskOf('2026-12-06 09:00', '0', level: NagLevel.alarm);
+      final snoozed = phone.runs.single;
+      phone.pass();
+      expect(phone.runs.single, same(snoozed));
+    });
+
+    test('the level is taken again until step 0', () {
+      final phone = due9('2026-12-03 10:00')..task = taskOf('2026-12-04 09:00', '0', level: NagLevel.alarm);
+      phone.pass();
+      expect(phone.runs.single.level, NagLevel.alarm);
+      phone.until('2026-12-04 09:00');
+      phone
+        ..task = taskOf('2026-12-04 09:00', '0')
+        ..pass();
+      expect(phone.runs.single.level, NagLevel.alarm);
+    });
+  });
+
+  group('NAG-018:', () {
+    List<bool> promises(String due, String reminders, {NagLevel level = NagLevel.nudge}) {
+      final phone = Phone(taskOf(due, reminders, level: level), '2026-12-01 10:00', paris);
+      return [for (final run in phone.runs) run.promise];
+    }
+
+    test('the first reminder that is neither early nor a whisper makes the promise', () {
+      expect(promises('2026-12-04 09:00', '-60,0,2026-12-04 18:00'), [false, true, false]);
+      expect(promises('2026-12-04 09:00', '0!whisper,2026-12-04 18:00'), [false, true]);
+      expect(promises('2026-12-04 09:00', '-60'), [false]);
+      expect(promises('2026-12-04 09:00', '0', level: NagLevel.whisper), [false]);
+      expect(promises('-', '2026-12-03 10:00,2026-12-04 10:00'), [true, true]);
+      expect(promises('-', '2026-12-03 10:00', level: NagLevel.whisper), [false]);
+    });
+
+    test('a disabled reminder makes no promise', () {
+      final task = taskOf('2026-12-04 09:00', '0,2026-12-04 18:00');
+      final off = const TimedReminder.relative('r0', 0, enabled: false);
+      final phone = Phone(task.copyWith(reminders: [off, task.reminders[1]]), '2026-12-01 10:00', paris);
+      expect(phone.runs.single.promise, isTrue);
+    });
+
+    test('of two at the same time one makes the promise', () {
+      expect(promises('2026-12-04 09:00', '0,2026-12-04 09:00'), [true, false]);
+    });
+
+    test('once posted, the promise is final', () {
+      final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:00', paris)..until('2026-12-04 09:01');
+      phone.task = taskOf('2026-12-04 09:00', '0', level: NagLevel.whisper);
+      phone.pass();
+      expect(phone.runs.single.promise, isTrue);
+    });
+
+    test('an early reminder snoozed past the due is not closed at the due, and is kept by a Done', () {
+      final phone = Phone(taskOf('2026-12-04 09:00', '0,-5'), '2026-12-04 08:00', paris)..until('2026-12-04 08:58');
+      phone.runs[1] = phone.runs[1].copyWith(chainStart: phone.at('2026-12-04 09:08'), posted: false);
+      phone.until('2026-12-04 09:12');
+      expect(phone.alerts, ['12-04 08:55 gentle', '12-04 09:00 gentle', '12-04 09:08 gentle']);
+      phone.end(RunEnd.done, becomes: phone.task.copyWith(open: false));
+      expect(phone.outcomes, '12-04 08:55 kept/info, 12-04 09:00 kept');
+    });
+  });
+
+  group('NAG-013:', () {
+    Phone rang() => Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:00', paris)..until('2026-12-04 09:01');
+
+    test('changed or deleted after step 0 is moved, dropped is released, one minute before step 0 is cancelled', () {
+      expect((rang()..end(RunEnd.changed)).runs.first.outcome, RunOutcome.moved);
+      expect((rang()..end(RunEnd.drop)).runs.first.outcome, RunOutcome.released);
+      for (final end in [RunEnd.changed, RunEnd.drop]) {
+        final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:59', paris);
+        expect(phone.rules.end(phone.runs, end).single.outcome, RunOutcome.cancelled);
+      }
+      final phone = Phone(taskOf('2026-12-04 09:00', '0'), '2026-12-04 08:59', paris);
+      expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, RunOutcome.kept);
+    });
+
+    test('kept up to 60 minutes, late one second later', () {
+      Run doneAt(DateTime now) {
+        final phone = rang()..now = now;
+        return phone.rules.end(phone.runs, RunEnd.done).single;
+      }
+
+      expect(doneAt(DateTime.utc(2026, 12, 4, 9)).outcome, RunOutcome.kept);
+      expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).outcome, RunOutcome.late);
+      expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).endedAt, DateTime.utc(2026, 12, 4, 9, 0, 1));
+    });
+
+    test('a whole day reminded late in its day still has 60 minutes', () {
+      final phone = Phone(taskOf('2026-12-04', '2026-12-05 03:30'), '2026-12-04 08:00', paris)
+        ..until('2026-12-05 04:20');
+      expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, RunOutcome.kept);
+    });
+
+    test('only the runs of the reminders named are ended, and an ended run stays as it is', () {
+      final phone = Phone(taskOf('2026-12-04 09:00', '0,2026-12-04 18:00'), '2026-12-04 08:00', paris);
+      phone.runs = phone.rules.end(phone.runs, RunEnd.changed, reminders: {'r1'});
+      expect([for (final run in phone.runs) run.outcome], [null, RunOutcome.cancelled]);
+      phone.runs = phone.rules.end(phone.runs, RunEnd.done);
+      expect([for (final run in phone.runs) run.outcome], [RunOutcome.kept, RunOutcome.cancelled]);
+    });
+  });
+}

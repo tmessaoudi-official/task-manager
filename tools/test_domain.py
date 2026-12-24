@@ -3,7 +3,7 @@
 
 Usage: python3 tools/test_domain.py [part of a file or error name]        needs Flutter and `flutter pub get` in app/
 """
-import concurrent.futures
+import json
 import pathlib
 import shutil
 import subprocess
@@ -43,6 +43,39 @@ CASES = [
     ("zone", "gap", "return wall.subtract(before);", "return wall.subtract(after);"),
     ("zone", "day start", "return instant.isBefore(start) ? date.subtract(const Duration(days: 1)) : date;", "return date;"),
     ("zone", "a day before", "due.add(Duration(days: offsetMin ~/ _day))", "due"),
+    ("runs", "promise only at the due", "at.isBefore(due)) continue;", "false) continue;"),
+    ("runs", "first promise", "at.isBefore(_step0(first)!.at)", "_step0(first)!.at.isBefore(at)"),
+    ("runs", "tie of two promises", "at.isBefore(_step0(first)!.at)", "!at.isAfter(_step0(first)!.at)"),
+    ("runs", "whisper promises", "if (_level(reminder) == NagLevel.whisper) return false;", ""),
+    ("runs", "whisper blocks the promise", " || _level(other) == NagLevel.whisper", ""),
+    ("runs", "disabled reminder promises", " || !other.enabled", ""),
+    ("runs", "60 minutes", "_grace = Duration(minutes: 60)", "_grace = Duration(minutes: 59)"),
+    ("runs", "whole day", "if (!run.promise || task.dueDate == null || task.dueMinute != null) return hour;", "return hour;"),
+    ("runs", "whole day ends exclusive", "dayEnd.subtract(const Duration(milliseconds: 1))", "dayEnd"),
+    ("runs", "whole day or an hour", "last.isAfter(hour) ? last : hour", "last"),
+    ("runs", "early is kept", "_isEarly(run) || !now", "!now"),
+    ("runs", "early closes", "if (_isEarly(run) && !now.isBefore(_due!) && run.start.isBefore(_due)) return _cancelled(run);", ""),
+    ("runs", "early closes at the due", "!now.isBefore(_due!) && run.start", "now.isAfter(_due!) && run.start"),
+    ("runs", "early snooze stays", " && run.start.isBefore(_due)) return", ") return"),
+    ("runs", "early after the due", "if (_due != null && at.isBefore(_due) && !now.isBefore(_due)) return false;", ""),
+    ("runs", "posted is final", "if (run.posted ?? !run.scheduledAt.isAfter(now)) return run;", ""),
+    ("runs", "no row counts as posted", "run.posted ?? !run.scheduledAt.isAfter(now)", "run.posted ?? false"),
+    ("runs", "snoozed is left alone", "if (run.chainStart != null) return run;", ""),
+    ("runs", "new key past", "return step0.at.isAfter(now) ? _cancelled(run) : run;", "return _cancelled(run);"),
+    ("runs", "cancelled returns", "run.outcome == RunOutcome.cancelled ||", ""),
+    ("runs", "early kept returns", "run.outcome == RunOutcome.kept && run.endedAt!.isBefore(run.scheduledAt)", "false"),
+    ("runs", "late kept returns", "run.outcome == RunOutcome.kept && run.endedAt!.isBefore(run.scheduledAt)", "run.outcome == RunOutcome.kept"),
+    ("runs", "played out", "same != null && !_canReturn(same.$2) || ", ""),
+    ("runs", "one live run", "if (own.any((entry) => entry.$2.isLive)) continue;", ""),
+    ("runs", "14 days", "!at.isAfter(now.add(_ahead))", "true"),
+    ("runs", "written after its time", "].nonNulls.every(at.isAfter);", "].isNotEmpty;"),
+    ("runs", "setting changed after its time", "if (task.dueMinute == null) settings.allDayReminderChanged,", ""),
+    ("runs", "own zone of a reminder", "reminder.zone ?? zone", "zone"),
+    ("runs", "own zone of a due", "task.dueZone ?? zone", "zone"),
+    ("runs", "cancelled before step 0", "if (run.scheduledAt.isAfter(now)) return RunOutcome.cancelled;", ""),
+    ("runs", "dropped", "end == RunEnd.drop ? RunOutcome.released : RunOutcome.moved", "RunOutcome.moved"),
+    ("runs", "only the reminders named", "(reminders == null || reminders.contains(run.reminder))", "true"),
+    ("runs", "same run, same object", "return same ? run : again;", "return again;"),
     ("sort_key", "limit of a fraction", "number + _middle(fraction, after.substring(number.length))", "number + _middle(fraction, null)"),
     ("sort_key", "next number", "return next.compareTo(after) < 0 ? next : number + _middle(fraction, null);", "return next;"),
     ("sort_key", "carry", "digits[at--] = empty;", "at--;"),
@@ -52,35 +85,69 @@ CASES = [
 ]
 
 
-def run(home, name, old, new):
-    shutil.copytree(ROOT / "app", home / "app", ignore=shutil.ignore_patterns("build", "android"), symlinks=True)
-    for part in ("packages", "docs", "tools"):
-        (home / part).symlink_to(ROOT / part)
-    path = home / "app/lib/domain" / f"{name}.dart"
-    text = path.read_text()
+def plant(app, number, name, old, new):
+    """A copy of the file with the error, and a copy of its test that reads it; or what is wrong with the entry."""
+    text = (app / f"lib/domain/{name}.dart").read_text()
     if text.count(old) != 1:
         return f"the text to change is there {text.count(old)} times"
-    path.write_text(text.replace(old, new))
-    command = ["timeout", "120", "flutter", "test", "--no-pub", "--reporter", "compact", f"test/domain/{name}_test.dart"]
-    done = subprocess.run(command, cwd=home / "app", capture_output=True, text=True)
-    log = done.stdout + done.stderr
-    if done.returncode == 124:
-        return "no result after 120 seconds"
-    if "Compilation failed" in log or "[E]" not in log and done.returncode:
-        return "the tests did not run:\n" + log[-800:]
-    return "caught" if done.returncode else "MISSED"
+    test = (app / f"test/domain/{name}_test.dart").read_text()
+    line = f"import 'package:nagdone/domain/{name}.dart';"
+    assert test.count(line) == 1, f"{name}_test.dart does not import its file once"
+    (app / f"lib/domain/{name}_{number}.dart").write_text(text.replace(old, new))
+    (app / f"test/domain/{name}_{number}_test.dart").write_text(test.replace(line, line.replace(".dart", f"_{number}.dart")))
+    return None
+
+
+def verdicts(app, suites):
+    """What the test of each file name in [suites] said. One run for all, so that the compiler starts only once."""
+    command = ["timeout", "300", "flutter", "test", "--no-pub", "--reporter", "json", *(f"test/domain/{s}" for s in suites)]
+    done = subprocess.run(command, cwd=app, capture_output=True, text=True)
+    names, tests, failed, ended = {}, {}, {}, set()
+    for line in done.stdout.splitlines():
+        event = json.loads(line) if line.startswith("{") else {}
+        if event.get("type") == "suite":
+            names[event["suite"]["id"]] = pathlib.Path(event["suite"]["path"]).name
+        elif event.get("type") == "testStart":
+            tests[event["test"]["id"]] = event["test"]
+        elif event.get("type") == "testDone":
+            test = tests[event["testID"]]
+            suite = names[test["suiteID"]]
+            if event["result"] != "success":
+                failed.setdefault(suite, []).append(test["name"])
+            if not event["hidden"]:
+                ended.add(suite)
+    result = {}
+    for suite in suites:
+        if any(name.startswith("loading ") for name in failed.get(suite, [])):
+            result[suite] = "the test did not compile"
+        elif suite not in ended:
+            result[suite] = "no result" + (" after 300 seconds" if done.returncode == 124 else "")
+        else:
+            result[suite] = "caught" if suite in failed else "MISSED"
+    return result
 
 
 def main():
-    cases = [case for case in CASES if len(sys.argv) < 2 or sys.argv[1] in f"{case[0]}: {case[1]}"]
+    cases = [(n, *case) for n, case in enumerate(CASES) if len(sys.argv) < 2 or sys.argv[1] in f"{case[0]}: {case[1]}"]
     if not cases:
         sys.exit(f"no planted error is called {sys.argv[1]}")
-    with tempfile.TemporaryDirectory() as tmp, concurrent.futures.ThreadPoolExecutor(4) as pool:
-        jobs = [pool.submit(run, pathlib.Path(tmp) / str(n), name, old, new) for n, (name, _, old, new) in enumerate(cases)]
-        results = [job.result() for job in jobs]
-    for (name, label, _, _), result in zip(cases, results):
+    with tempfile.TemporaryDirectory() as tmp:
+        app = pathlib.Path(tmp) / "app"
+        shutil.copytree(ROOT / "app", app, ignore=shutil.ignore_patterns("build", "android"), symlinks=True)
+        for part in ("packages", "docs", "tools"):
+            (app.parent / part).symlink_to(ROOT / part)
+        wrong = {n: plant(app, n, name, old, new) for n, name, _, old, new in cases}
+        files = sorted({f"{case[1]}_test.dart" for case in cases})   # the tests of the right files must pass in the same run
+        suites = [f"{name}_{n}_test.dart" for n, name, *_ in cases if not wrong[n]]
+        found = verdicts(app, files + suites)
+    caught = 0
+    for n, name, label, *_ in cases:
+        result = wrong[n] or found[f"{name}_{n}_test.dart"]
+        caught += result == "caught"
         print(f"{name}: {label}: {result}")
-    caught = results.count("caught")
+    unsound = [name for name in files if found[name] != "MISSED"]
+    if unsound:
+        sys.exit("without a planted error these fail too: " + ", ".join(unsound))
     print(f"{caught} of {len(cases)} planted errors caught")
     sys.exit(0 if caught == len(cases) else 1)
 
