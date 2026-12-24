@@ -208,7 +208,8 @@ def place_widget():
     send("ui", test="pin")
     tap("add automatically|add to home screen|add")
     wait_for("widget placed", lambda: report()["condition"]["widget_count"] > 0, 30)
-    # A home screen throws away at a restart a widget that it has not saved, and it seems to save one when it is next shown.
+    # The home screen queues a new widget while it is paused and saves it when it is next shown (Launcher3, ItemInstallQueue);
+    # a restart before that throws the widget away.
     sh("input keyevent KEYCODE_HOME")
     time.sleep(2)
     wait_for("the widget on the home screen", lambda: on_screen(r"nothing here|.*\brow \d"), 60, 2)
@@ -509,8 +510,8 @@ def days():
     root()
     # The home screen checks its widgets while it loads. The app runs by then: the restart itself started it.
     time.sleep(20)
-    if not report()["condition"]["widget_count"]:
-        raise RuntimeError("the widget did not survive the restart")
+    # Every failure is gathered: one run takes too long to learn of them one at a time.
+    wrong = [] if report()["condition"]["widget_count"] else ["the widget was lost at the restart"]
     sh("dumpsys battery unplug; input keyevent KEYCODE_SLEEP")
     day = 86_400_000
     jobs = [began + n * day + n * 300_000 for n in (1, 2, 3)]   # each more than a day after the one before it
@@ -544,8 +545,20 @@ def days():
     time.sleep(3)
     shot("days-done")
     sh("cmd statusbar collapse")
-    if len(rang) != 4 or max(late) > 5000 or len(pages) < len(turns) or len(files) < 3 or not shown:
-        raise RuntimeError("the three days are not complete")
+    if len(rang) != 4:
+        wrong.append(f"{len(rang)} of 4 reminders")
+    if any(ms > 5000 for ms in late):
+        wrong.append(f"a reminder came {max(late)} ms late")
+    if len(pages) < len(turns):
+        wrong.append(f"{len(pages)} of {len(turns)} pages")
+    if len(files) < 3:
+        wrong.append(f"{len(files)} of 3 daily files")
+    if not shown:
+        wrong.append("no closing notification")
+    if wrong:
+        for event in data["events"]:
+            log(f"{event.get('at')} {event['kind']} {json.dumps(event['data'])[:300]}")
+        raise RuntimeError(", ".join(wrong))
 
 
 def withdrawn():

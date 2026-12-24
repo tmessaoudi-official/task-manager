@@ -22,10 +22,11 @@ class Phone:
     """Answers adb. Its clock is also the one of the driver: sleeping moves it on. Its home screen saves a new widget when it
     is next shown, and forgets one that it has not saved when the phone restarts (seen on API 31 and 36, run 51410402667)."""
 
-    def __init__(self, gestures=99, removable=True, restarts=True, shown=True, saved=True, jobs=True):
+    def __init__(self, gestures=99, removable=True, restarts=True, placed=False, shown=True, saved=True, jobs=True, silent=None):
         self.now, self.boot, self.going_down = 1_800_000_000.0, 1, 0
-        self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, False, jobs
-        self.shown, self.saves, self.saved_widget, self.on_home = shown, saved, False, False
+        self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, placed, jobs
+        self.silent = silent   # the reminder that never comes
+        self.shown, self.saves, self.saved_widget, self.on_home = shown, saved, placed, False
         self.recent, self.awake, self.charging, self.offset, self.pin = True, True, True, 0, False
         self.test, self.plan, self.turns, self.began = "", [], [], 0
         self.fired, self.pages, self.files, self.unlocked, self.commands = set(), set(), 0, True, []
@@ -117,8 +118,8 @@ class Phone:
         return ""
 
     def ring(self):
-        self.fired |= {at for at in self.plan if at <= self.wall()}
-        self.pages |= {at for at in self.turns if at <= self.wall()}
+        self.fired |= {at for n, at in enumerate(self.plan) if at <= self.wall() and n != self.silent}
+        self.pages |= {at for at in self.turns if at <= self.wall() and self.widget}
 
     def start_days(self, _):
         start = self.wall()
@@ -161,7 +162,7 @@ class Steps(unittest.TestCase):
 
     def test_every_step_that_restarts_reaches_its_end(self):
         for step in (drive.restart, drive.restart_restricted, drive.restart_locked, drive.widget_restart):
-            phone, out, error = self.play(step)
+            phone, out, error = self.play(step, placed=True)
             self.assertEqual((step.__name__, phone.boot, error), (step.__name__, 2, None), out)
 
     def test_swiped_by_a_gesture(self):
@@ -186,8 +187,15 @@ class Steps(unittest.TestCase):
 
     def test_the_three_days_refuse_a_lost_widget_or_missing_files(self):
         self.assertIn("on the home screen", self.play(drive.days, shown=False)[2])
-        self.assertIn("did not survive", self.play(drive.days, saved=False)[2])
-        self.assertIn("not complete", self.play(drive.days, jobs=False)[2])
+        self.assertEqual(self.play(drive.days, saved=False)[2], "the widget was lost at the restart, 0 of 3 pages")
+        self.assertEqual(self.play(drive.days, jobs=False)[2], "0 of 3 daily files")
+        self.assertEqual(self.play(drive.days, saved=False, jobs=False)[2],
+                         "the widget was lost at the restart, 0 of 3 pages, 0 of 3 daily files")
+
+    def test_the_three_days_name_a_reminder_that_did_not_come(self):
+        _, out, error = self.play(drive.days, silent=2)
+        self.assertEqual(error, "3 of 4 reminders, no closing notification")
+        self.assertIn(" widget_turn ", out)
 
 
 if __name__ == "__main__":
