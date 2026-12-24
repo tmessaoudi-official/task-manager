@@ -4,7 +4,7 @@ Invariants: (a) an open task's reminder is announced at least once when its time
 announced at its time while notifications are on; (e) a repeating task is announced at every occurrence after the last Done, as long as
 one pass has ended since the occurrence before it. A third of the tasks repeat, every PERIOD ticks.
 
-Usage: python3 docs/resume/reminder_model.py [spec|old_done|insert_anyway|no_ahead_rule|late_alarm|no_ring|no_safety|drop_answered]
+Usage: python3 docs/resume/reminder_model.py [spec|old_done|insert_anyway|no_ahead_rule|late_alarm|no_ring|no_safety|drop_answered|drop_ring]
 "spec" must report 0 violations; the others each break one rule and must report some.
 Not modelled: zones, chains of more than one step, several reminders on one task (corpus/outcomes.tsv has both), two engines at
 once, moving or skipping a repeating task.
@@ -73,13 +73,13 @@ class W:
         due = it['due'] + PERIOD
         while due <= after: due += PERIOD
         return due
-    def left_alone(s, item):    # the pass changed nothing for this task; if native code held no next ring for it before, (e) must not count it
-        if item not in s.held: s.synced[item] = -99
+    def keep_ring(s, v):        # REM-005: the rows of this task stay as they are, but one of them takes the next ring when none holds one
+        rows = [r for r in s.st.values() if r['item'] == v['item']]
+        if VARIANT != 'drop_ring' and rows and v['safe'] is not None and all(r['safe'] is None for r in rows): rows[0]['safe'] = v['safe']
     def sync(s):
         if not s.openpass: return
         begun, _, snap = s.openpass; s.openpass = None
         for v in snap.values(): s.synced[v['item']] = begun
-        s.held = {r['item'] for r in s.st.values() if r['safe'] is not None}
         for k in [k for k in s.st if k not in snap]:   # an answered row stays until its Done is applied: it may hold the next ring
             if VARIANT == 'drop_answered' or not any(a['id'] not in s.opened_seq and a['k'] == 'done' and a['item'] == s.st[k]['item'] for a in s.inbox): del s.st[k]
         for k, v in snap.items():
@@ -87,9 +87,9 @@ class W:
             ahead = any(a['id'] not in s.opened_seq and (a['run'] == k or (a['k'] == 'done' and a['item'] == v['item'])) for a in s.inbox)
             row = s.st.get(k)
             if row and ahead and VARIANT != 'no_ahead_rule':
-                s.left_alone(v['item'])
+                s.keep_ring(v)
                 continue
-            if not row and VARIANT not in ('no_ahead_rule','insert_anyway') and any(a['id'] not in s.opened_seq and a['k'] == 'done' and a['item'] == v['item'] for a in s.inbox): s.need = True; s.left_alone(v['item']); continue
+            if not row and VARIANT not in ('no_ahead_rule','insert_anyway') and any(a['id'] not in s.opened_seq and a['k'] == 'done' and a['item'] == v['item'] for a in s.inbox): s.need = True; s.keep_ring(v); continue
             last = max([d['at'] for d in s.deliv if d['run'] == k], default=-1)
             nxt = 0 if v['fire'] > last else 1
             if row and row['fire'] == v['fire']: row['dec'] = False; row['safe'] = v['safe']

@@ -153,7 +153,7 @@ QA87	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
 QA88	M1	en	taxi 12:15 tonight	taxi	task	2026-12-03	00:15	-	-	-	-	4	nudge	-	0	-	-
 QA89	M1	en	call Sam tonight at 8	call Sam	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
 QA90	M1	en	lunch at 12	lunch	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-	-
-QA91	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	2026-12-03 00:30
+QA91	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	2026-12-03T00:30
 QF57	M1	fr	payer le loyer le 1er mars	payer le loyer	task	2027-03-01	-	-	-	-	-	4	nudge	-	-	-	-
 QF58	M1	fr	payer le loyer le 1er	payer le loyer le 1er	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QF59	M1	fr	visite 1er mars 2028 15h	visite	task	2028-03-01	15:00	-	-	-	-	4	nudge	-	0	-	-
@@ -167,3 +167,7 @@ QF66	M1	fr	courir 2h du parc au lac	courir du parc au lac	task	2026-12-03	02:00	
 QF67	M1	fr	acheter du pain matin	acheter du pain	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
 QF68	M1	fr	taxi ce soir à 12h	taxi	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
 QF69	M1	fr	taxi ce soir 1h30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
+QA92	M1	en	dîner demain 8h du soir	dîner	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA93	M1	en	dîner 8h ce soir	dîner	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA94	M1	en	loyer 1er mars	loyer	task	2027-03-01	-	-	-	-	-	4	nudge	-	-	-	-
+QF70	M1	fr	dentist december 15th at 9 am	dentist	task	2026-12-15	09:00	-	-	-	-	4	nudge	-	0	-	-

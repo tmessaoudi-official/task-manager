@@ -365,7 +365,9 @@ class _Parser {
         final clock? => (end: clock.end, value: _join(part.value as _Part, clock.value as _Clock)),
         _ => (end: part.end, value: _partAlone(part.value as _Part)),
       },
-      (_, final clock?) => switch (_partAt(_afterGap(clock.end), spoken, afterClock: true)) {
+      // "8h du soir" in an English app: the clock is read in any language, so its part of the day is too (CAP-008).
+      (_, final clock?) => switch (_partAt(_afterGap(clock.end), spoken, afterClock: true) ??
+          _partAt(_afterGap(clock.end), Language.values[1 - spoken.index], afterClock: true)) {
         final part? => (end: part.end, value: _join(part.value as _Part, clock.value as _Clock)),
         _ => (end: clock.end, value: _clockAlone(clock.value as _Clock)),
       },

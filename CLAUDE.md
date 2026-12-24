@@ -23,7 +23,7 @@ From the repository root. The Dart ones need `bash spikes/toolchain.sh` once and
 
 | What | Command |
 |---|---|
-| Spec, and proof of its checker | `python3 tools/check-spec.py`, `python3 docs/resume/sabotage.py .` |
+| Spec, and proof of its checker and corpus | `python3 tools/check-spec.py`, `python3 docs/resume/sabotage.py .`, `python3 tools/test_promises.py` |
 | Reminder rules in random order, run lifecycle | `python3 docs/resume/reminder_model.py spec`, `python3 docs/resume/run_lifecycle.py .` |
 | Code rules, and proof of their checker | `python3 tools/check-code.py`, `python3 tools/test_check_code.py` (after `flutter pub get` in `app/`) |
 | Dart, and proof of the domain tests | in `app/`: `flutter analyze`, `flutter test`, `dart format .`; then `python3 tools/test_domain.py` |

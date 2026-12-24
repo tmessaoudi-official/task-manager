@@ -30,10 +30,12 @@ jobs:
         run: python3 tools/check-spec.py
       - name: The spec checker catches planted errors
         run: python3 docs/resume/sabotage.py .
+      - name: The outcome rows catch planted errors in their reference
+        run: python3 tools/test_promises.py
       - name: The reminder rules hold in random order, and each dropped rule breaks them
         run: |
           pids=()
-          for variant in spec old_done insert_anyway no_ahead_rule late_alarm no_ring no_safety drop_answered; do
+          for variant in spec old_done insert_anyway no_ahead_rule late_alarm no_ring no_safety drop_answered drop_ring; do
             python3 docs/resume/reminder_model.py "$variant" & pids+=($!)
           done
           for pid in "${pids[@]}"; do wait "$pid"; done
