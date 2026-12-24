@@ -218,6 +218,10 @@ CASES = [
 ]
 
 
+# Errors that whole_life_test.dart must see as well, where all rules work together.
+TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), ("task_edit", "a deleted reminder alone goes unsaved")]
+
+
 def plant(app, number, name, old, new):
     """A copy of the file with the error, and a copy of its test that reads it; or what is wrong with the entry."""
     text = (app / f"lib/domain/{name}.dart").read_text()
@@ -262,9 +266,21 @@ def verdicts(app, suites):
     return result
 
 
+def together(app, name, label):
+    """Whether the test that lets all rules work together sees this error. It is planted in the file itself, for the rules use each other."""
+    [(_, _, old, new)] = [case for case in CASES if case[:2] == (name, label)]
+    file = app / f"lib/domain/{name}.dart"
+    text = file.read_text()
+    file.write_text(text.replace(old, new))
+    try:
+        return verdicts(app, ["whole_life_test.dart"])["whole_life_test.dart"]
+    finally:
+        file.write_text(text)
+
+
 def main():
     cases = [(n, *case) for n, case in enumerate(CASES) if len(sys.argv) < 2 or sys.argv[1] in f"{case[0]}: {case[1]}"]
-    if not cases:
+    if not cases and sys.argv[1] != "whole_life":
         sys.exit(f"no planted error is called {sys.argv[1]}")
     with tempfile.TemporaryDirectory() as tmp:
         app = pathlib.Path(tmp) / "app"
@@ -275,16 +291,20 @@ def main():
         files = sorted({f"{case[1]}_test.dart" for case in cases})   # the tests of the right files must pass in the same run
         suites = [f"{name}_{n}_test.dart" for n, name, *_ in cases if not wrong[n]]
         found = verdicts(app, files + suites)
+        whole = {pair: together(app, *pair) for pair in TOGETHER if len(sys.argv) < 2 or sys.argv[1] in ("whole_life", pair[0])}
     caught = 0
     for n, name, label, *_ in cases:
         result = wrong[n] or found[f"{name}_{n}_test.dart"]
         caught += result.startswith("caught")
         print(f"{name}: {label}: {result}")
+    for (name, label), result in whole.items():
+        print(f"whole_life, {name}: {label}: {result}")
     unsound = [name for name in files if found[name] != "MISSED"]
     if unsound:
         sys.exit("without a planted error these fail too: " + ", ".join(unsound))
-    print(f"{caught} of {len(cases)} planted errors caught")
-    sys.exit(0 if caught == len(cases) else 1)
+    caught += sum(result.startswith("caught") for result in whole.values())
+    print(f"{caught} of {len(cases) + len(whole)} planted errors caught")
+    sys.exit(0 if caught == len(cases) + len(whole) else 1)
 
 
 if __name__ == "__main__":
