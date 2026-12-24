@@ -55,7 +55,7 @@
   "movedTo": "Reportée : {day}",
   "complete": "Terminer",
   "reopen": "Rouvrir",
-  "subtasksToo": "{count, plural, one{Terminer aussi la {count} sous-tâche ouverte ?} other{Terminer aussi les {count} sous-tâches ouvertes ?}}",
+  "subtasksToo": "{count, plural, one{Terminer aussi {count} sous-tâche ouverte ?} other{Terminer aussi les {count} sous-tâches ouvertes ?}}",
   "inboxEmpty": "Rien sans projet",
   "upcoming": "À venir",
   "upcomingEmpty": "Rien de prévu après aujourd'hui",

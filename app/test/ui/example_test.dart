@@ -43,21 +43,21 @@ void main() {
     testWidgets('the example, from the first start to the settings ($language, $theme, text at $scale)', (
       tester,
     ) async {
-      final french = language == 'fr';
+      final french = language == 'fr', twelveHours = !french && theme == 'dark';
       String say(String en, String fr) => french ? fr : en;
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher
         ..localesTestValue = [Locale(language)]
         ..textScaleFactorTestValue = scale
-        ..alwaysUse24HourFormatTestValue = true
+        ..alwaysUse24HourFormatTestValue = !twelveHours
         ..platformBrightnessTestValue = theme == 'dark' ? Brightness.dark : Brightness.light;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       final semantics = tester.ensureSemantics();
       final session = Session(clock: FixedClock(), zone: UTC);
 
-      Future<void> look(String name, {bool highlighted = false}) async {
+      Future<void> look(String name, {bool contrast = true}) async {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: name);
         if (pictures case final folder?) {
@@ -70,8 +70,9 @@ void main() {
         }
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: name);
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: name);
-        // The guideline takes the two commonest colours, which are the two backgrounds where words stand out in a field.
-        if (!highlighted) await expectLater(tester, meetsGuideline(textContrastGuideline), reason: name);
+        // The guideline takes the two commonest colours. Where words stand out in a field these are two backgrounds, and
+        // of one short word it sees the soft edges only; the pictures of those steps were looked at.
+        if (contrast) await expectLater(tester, meetsGuideline(textContrastGuideline), reason: name);
       }
 
       Future<void> tap(Finder finder) async {
@@ -97,11 +98,15 @@ void main() {
       await type(say('call mum tomorrow 15:00 #family !1', 'appeler maman demain 15h #famille !1'));
       expect(
         find.textContaining(
-          say('Tomorrow, 15:00 · family · P1 · nudge', 'Demain à 15:00 · famille · P1 · coup de coude'),
+          RegExp(
+            twelveHours
+                ? r'^Tomorrow, 3:00\sPM · family · P1 · nudge$'
+                : say(r'^Tomorrow, 15:00 · family · P1 · nudge$', r'^Demain à 15:00 · famille · P1 · coup de coude$'),
+          ),
         ),
         findsOneWidget,
       );
-      await look('03-preview', highlighted: true);
+      await look('03-preview', contrast: false);
       expect(
         tester.getBottomLeft(find.byTooltip(say('Save', 'Enregistrer'))).dy,
         lessThan(480),
@@ -118,9 +123,9 @@ void main() {
       expect(find.textContaining(say('Add a few words', 'Ajoutez quelques mots')), findsOneWidget);
       await type(say('dentist monday 15 december', 'dentiste lundi 15 décembre'));
       expect(find.textContaining(say('15 December is a Tuesday', '15 décembre est un mardi')), findsOneWidget);
-      await look('05-weekday', highlighted: true);
+      await look('05-weekday', contrast: false);
       await type(say('a\nb tomorrow\nc', 'a\nb demain\nc'));
-      await look('06-lines', highlighted: true);
+      await look('06-lines', contrast: false);
       await type(say('stretch 9:30', 'étirements 9h30'));
 
       for (final text
@@ -201,6 +206,39 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
+
+      // A parent with an open sub-task asks, goes to Trash with it, and comes back with it.
+      await tap(find.text(say('Today', "Aujourd'hui")).last);
+      await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(mum), 100, scrollable: find.byType(Scrollable).first);
+      await tap(find.text(mum));
+      await tap(find.text(say('Complete', 'Terminer')));
+      await look('23-subtasks-too');
+      await tap(find.text(say('Yes', 'Oui')));
+      expect(session.done, hasLength(2));
+      await tap(find.text(say('Undo', 'Annuler')));
+      expect(session.done, isEmpty);
+      await tap(find.byTooltip(say('Delete', 'Supprimer')));
+      expect(session.trash, hasLength(2));
+      await look('24-deleted');
+      await tap(find.text(say('Browse', 'Parcourir')).last);
+      await tap(find.text(say('Trash', 'Corbeille')));
+      await look('25-trash');
+      await tap(find.text(say('Restore', 'Restaurer')).first);
+      expect(session.trash.length, lessThan(2));
+      await look('26-restored', contrast: false);
+      await tap(find.text(say('Undo', 'Annuler')));
+      expect(session.trash, hasLength(2));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      await tap(find.text(say('Settings', 'Réglages')));
+      await tap(find.text(say('Language', 'Langue')));
+      await look('27-language');
+      await tap(find.text(french ? 'English' : 'Français'));
+      await look('28-other-language');
+      expect(find.text(french ? 'Language' : 'Langue'), findsOneWidget);
       semantics.dispose();
       await tester.pumpWidget(const SizedBox());
     });

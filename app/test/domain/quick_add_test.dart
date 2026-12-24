@@ -320,6 +320,28 @@ void main() {
     expect(time(parse('x demain 9-10h', language: 'fr')), '09:00');
   });
 
+  test('CAP-011: every text on the way to a finished one can be read, and its tokens lie inside it in order', () {
+    final inputs = [
+      for (final row in rows) row['input']!,
+      'cœur à 15h 🎂 demain',
+      'fe\u0301vrier 5 fe\u0301v. a\u0300 9h',
+      r'x \15:00 \',
+      '🎂',
+    ];
+    for (final input in inputs) {
+      for (var end = 0; end <= input.length; end++) {
+        final text = input.substring(0, end);
+        for (final language in ['en', 'fr']) {
+          var last = 0;
+          for (final token in parse(text, language: language).tokens) {
+            expect(token.start >= last && token.start <= token.end && token.end <= text.length, isTrue, reason: text);
+            last = token.end;
+          }
+        }
+      }
+    }
+  });
+
   // Rules of chapter 4 that no corpus row covers.
   void check(String rule, String input, String title, {String language = 'en', String? due, DateTime? now}) =>
       test('$rule: $input', () {
