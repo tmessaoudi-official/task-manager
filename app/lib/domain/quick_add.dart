@@ -160,6 +160,10 @@ class _When {
     this.midnight = false,
     this.nightAfter = false,
     this.weekdayDiffers = false,
+    this.part,
+    this.clock,
+    this.stays = false,
+    this.doubt,
   });
 
   final DateTime? date;
@@ -177,11 +181,39 @@ class _When {
 
   /// Written after a weekday on which the date does not fall.
   final bool weekdayDiffers;
+
+  /// The part of the day that gave [minute], when no clock time is written with it.
+  final _Part? part;
+
+  /// The clock time that gave [minute], when no part of the day is written with it.
+  final _Clock? clock;
+
+  /// The words of a range: they give the due and stay in the title.
+  final bool stays;
+  final _Doubt? doubt;
+}
+
+/// A form with an everyday second meaning: what stands beside it must settle that it is a date or a time (CAP-003).
+enum _Doubt {
+  /// "at 3", "le 15", "lundi 14": or a price, a street number, a number of guests.
+  count,
+
+  /// "1/2": or a half.
+  fraction,
+
+  /// "24/7": or all the time.
+  always,
+
+  /// "jeu", "sun": or a game, the sun.
+  word,
+
+  /// "2h", "8 heures": or how long it takes.
+  length,
 }
 
 /// A clock time as written.
 class _Clock {
-  const _Clock(this.minute, {this.half = false, this.asked = false, this.midnight = false});
+  const _Clock(this.minute, {this.half = false, this.asked = false, this.midnight = false, this.doubt});
 
   final int minute;
 
@@ -191,11 +223,15 @@ class _Clock {
   /// Written after "at" as a bare hour or as H:MM, where 1 to 6 means the afternoon.
   final bool asked;
   final bool midnight;
+  final _Doubt? doubt;
 
   int get plain => asked && minute >= 60 && minute < 7 * 60 ? minute + 12 * 60 : minute;
 }
 
 enum _Part { morning, afternoon, evening, night }
+
+/// A part of the day as written; [today] with "this", "ce" and in "tonight".
+typedef _PartWord = ({_Part part, bool today});
 
 typedef _Match = ({int end, Object value});
 
@@ -241,6 +277,9 @@ class _Parser {
       }
     }
 
+    final all = [...found];
+    found.removeWhere((token) => !_isSettled(token, all));
+
     // Where two overlap, the longest wins, then the leftmost (CAP-003).
     found.sort(
       (a, b) => a.end - a.start == b.end - b.start ? a.start - b.start : (b.end - b.start) - (a.end - a.start),
@@ -255,7 +294,18 @@ class _Parser {
     _Found? last(TokenKind kind, [bool Function(_When)? states]) =>
         tokens.where((token) => token.kind == kind && (states == null || states(token.value as _When))).lastOrNull;
     final date = last(TokenKind.when, (when) => when.date != null);
-    final time = last(TokenKind.when, (when) => when.minute != null);
+    // A time that is written wins over the usual hour of a part of the day (CAP-005).
+    final time =
+        last(TokenKind.when, (when) => when.minute != null && when.part == null) ??
+        last(TokenKind.when, (when) => when.minute != null);
+    var timeSaid = time?.value as _When?;
+    // "Dinner at 8 with mum tomorrow evening": the part of that day says which 8 it is.
+    final part = timeSaid?.clock == null ? null : last(TokenKind.when, (when) => when.part != null);
+    final joins = part != null && _isBesideDate(part, tokens);
+    if (joins) {
+      final said = part.value as _When;
+      timeSaid = _join((part: said.part!, today: said.today), timeSaid!.clock);
+    }
     final hasDue = date != null || time != null;
     final project = last(TokenKind.project), priority = last(TokenKind.priority), level = last(TokenKind.level);
     final estimate = last(TokenKind.estimate);
@@ -264,7 +314,7 @@ class _Parser {
         if (switch (token.kind) {
           TokenKind.tag => true,
           TokenKind.reminder => hasDue,
-          _ => [date, time, project, priority, level, estimate].contains(token),
+          _ => [date, time, if (joins) part, project, priority, level, estimate].contains(token),
         })
           token,
     ];
@@ -272,10 +322,10 @@ class _Parser {
     for (final token in taken.where((token) => token.kind == TokenKind.tag)) {
       tags.putIfAbsent((token.value as String).toLowerCase(), () => token.value as String);
     }
-    final (dueDate, dueMinute) = _resolve(date?.value as _When?, time?.value as _When?);
+    final (dueDate, dueMinute) = _resolve(date?.value as _When?, timeSaid);
 
     return Draft(
-      title: _title(dropped..addAll(taken.map(_withSurroundings))),
+      title: _title(dropped..addAll(taken.where((token) => !_staysInTitle(token)).map(_withSurroundings))),
       isNote: isNote,
       tokens: [for (final token in taken) Token(token.kind, source.place(token.start), source.place(token.end))],
       project: project?.value as String?,
@@ -304,9 +354,55 @@ class _Parser {
       final soon = toInstant(calendar.add(Duration(minutes: minute)), zone);
       return (soon.isBefore(now.add(const Duration(minutes: 1))) ? _plusDays(calendar, 1) : calendar, minute);
     }
-    final nextDay = time!.nightAfter || date.today && time.midnight;
+    // Midnight is said of the night that ends the day.
+    final nextDay = time!.nightAfter || time.midnight;
     return (_plusDays(date.date!, nextDay ? 1 : 0), minute);
   }
+
+  bool _staysInTitle(_Found token) => switch (token.value) {
+    _When(:final stays) => stays,
+    _ => false,
+  };
+
+  /// Whether nothing beside [token] speaks for its everyday second meaning (CAP-003); [all] holds the candidates.
+  bool _isSettled(_Found token, List<_Found> all) {
+    final doubt = token.value is _When ? (token.value as _When).doubt : null;
+    if (doubt == null) return true;
+    final before = text.substring(0, token.start);
+    final after = _next(token.end);
+    final closed = after >= text.length || _punctuation.matchAsPrefix(text, token.end)!.end > token.end;
+    bool follows(int at, [TokenKind? kind]) =>
+        all.any((other) => other.start == at && (kind == null || other.kind == kind));
+    final beyondLink = _linkWord.matchAsPrefix(text, after)?.end ?? after;
+    return switch (doubt) {
+      _Doubt.count =>
+        closed ||
+            before.trim().isEmpty ||
+            follows(after) ||
+            follows(beyondLink) ||
+            _settling.matchAsPrefix(text, after) != null,
+      _Doubt.fraction => closed || follows(after) || follows(beyondLink) || _link.hasMatch(before),
+      _Doubt.always => follows(after, TokenKind.when) || _link.hasMatch(before),
+      _Doubt.word =>
+        !_article.hasMatch(before) &&
+            (after >= text.length || follows(after, TokenKind.when) || _dateBefore(token, all)),
+      _Doubt.length => _dateBefore(token, all),
+    };
+  }
+
+  /// The start of the next word after a token that ends at [end].
+  int _next(int end) => _afterGap(_punctuation.matchAsPrefix(text, end)!.end);
+
+  bool _dateBefore(_Found token, List<_Found> all) => all.any(
+    (other) => other.value is _When && (other.value as _When).date != null && _next(other.end) == token.start,
+  );
+
+  bool _isBesideDate(_Found part, List<_Found> tokens) =>
+      (part.value as _When).date != null ||
+      _dateBefore(part, tokens) ||
+      tokens.any(
+        (other) => other.start == _next(part.end) && other.value is _When && (other.value as _When).date != null,
+      );
 
   /// The place of a token with the linking word before it and the punctuation after it.
   (int, int) _withSurroundings(_Found token) {
@@ -317,8 +413,9 @@ class _Parser {
       final fits = switch (link?[2]) {
         'at' => when.minute != null,
         'a' => when.minute != null && _isPreposition(link!.end - link[0]!.length + link[1]!.length),
-        'on' || 'le' => when.named,
-        'by' || 'pour' => true,
+        'on' || 'this' || 'ce' => when.named,
+        'le' => when.named || when.part != null,
+        'by' || 'before' || 'pour' || 'avant' || "d'ici" => true,
         _ => false,
       };
       if (fits) start = link!.start + link[1]!.length;
@@ -401,36 +498,135 @@ class _Parser {
 
   Iterable<_Match> _whensAt(int at, Language spoken, {required bool own}) {
     final date = _dateAt(at, spoken, own);
-    final part = _partAt(at, spoken), clock = _clockAt(at);
-    final joined = switch ((part, clock)) {
-      (final part?, _) => switch (_clockAt(_afterGap(part.end))) {
-        final clock? => (end: clock.end, value: _join(part.value as _Part, clock.value as _Clock)),
-        _ => (end: part.end, value: _partAlone(part.value as _Part)),
-      },
-      // "8h du soir" in an English app: the clock is read in any language, so its part of the day is too (CAP-008).
-      (_, final clock?) => switch (_partAt(_afterGap(clock.end), spoken, afterClock: true) ??
-          _partAt(_afterGap(clock.end), Language.values[1 - spoken.index], afterClock: true)) {
-        final part? => (end: part.end, value: _join(part.value as _Part, clock.value as _Clock)),
-        _ => (end: clock.end, value: _clockAlone(clock.value as _Clock)),
-      },
-      _ => null,
-    };
-    return [?date, ?joined, ?_instantAt(at, spoken)];
+    return [
+      ?date,
+      // "samedi 3 baguettes": without its number, when that says how many.
+      ?_read(at, spoken == Language.en ? _weekdayEn : _weekdayFr, (match) => _weekdayOf(at, match, spoken, own)),
+      if (date != null) ?_nightOf(date, spoken),
+      ?_timeAt(at, spoken),
+      ?_read(at, _thisNoon, (_) => _When(date: today, today: true, minute: 12 * 60)),
+      ?_clockRangeAt(at),
+      ?_dateRangeAt(at, spoken, own),
+      ?_instantAt(at, spoken),
+    ];
+  }
+
+  /// The first that [read] finds, in the language of the app and then in the other one (CAP-008).
+  _Match? _inEither(_Match? Function(Language) read) => read(language) ?? read(Language.values[1 - language.index]);
+
+  _Match? _timeAt(int at, Language spoken) {
+    if (_partAt(at, spoken) case (:final end, value: final _PartWord part)) {
+      final clock = _clockAt(_afterGap(end));
+      return (end: clock?.end ?? end, value: _join(part, clock?.value as _Clock?));
+    }
+    final clock = _clockAt(at);
+    if (clock == null) return null;
+    final time = clock.value as _Clock, next = _afterGap(clock.end);
+    // "8h du soir" in an English app: the clock is read in any language, so its part of the day is too.
+    if (_inEither((spoken) => _partAt(next, spoken, afterClock: true)) case final part?) {
+      return (end: part.end, value: _join(part.value as _PartWord, time));
+    }
+    // "8h demain soir": one token that gives the date and the time.
+    if (_inEither((spoken) => _dateAt(next, spoken, spoken == language)) case final day?) {
+      final after = _afterGap(day.end);
+      if (_inEither((spoken) => _partAt(after, spoken, afterClock: true, afterDate: true)) case final part?) {
+        return (end: part.end, value: _join(part.value as _PartWord, time, date: (day.value as _When).date));
+      }
+    }
+    return (end: clock.end, value: _When(minute: time.plain, midnight: time.midnight, clock: time, doubt: time.doubt));
+  }
+
+  /// "Friday night", "tomorrow night at 8": "night" says something only beside its day.
+  _Match? _nightOf(_Match date, Language spoken) {
+    final night = _partAt(_afterGap(date.end), spoken, afterDate: true);
+    if (night == null || (night.value as _PartWord).part != _Part.night) return null;
+    final clock = _clockAt(_afterGap(night.end));
+    return (
+      end: clock?.end ?? night.end,
+      value: _join(night.value as _PartWord, clock?.value as _Clock?, date: (date.value as _When).date),
+    );
+  }
+
+  /// "De 14h à 16h", "from 2 to 4pm", "14h-16h": due at the first time.
+  _Match? _clockRangeAt(int at) {
+    final open = _rangeOpens.matchAsPrefix(text, at)?.end;
+    final first = _edge.matchAsPrefix(text, open ?? at) as RegExpMatch?;
+    if (first == null) return null;
+    final between = (open == null ? _dash : _rangeTo).matchAsPrefix(text, first.end)?.end;
+    final last = between == null ? null : _lastEdge.matchAsPrefix(text, between) as RegExpMatch?;
+    if (last == null) return null;
+    bool isWord(RegExpMatch edge) => edge.namedGroup('word') != null;
+    bool isTime(RegExpMatch edge) => isWord(edge) || edge.namedGroup('form') != null || edge.namedGroup('half') != null;
+    if (!isTime(first) && !isTime(last)) return null;
+    final end = _edgeOf(last, last.namedGroup('half'), last.namedGroup('form'));
+    var start = _edgeOf(
+      first,
+      first.namedGroup('half') ?? (isTime(first) ? null : last.namedGroup('half')),
+      first.namedGroup('form') ?? last.namedGroup('form'),
+    );
+    if (start == null || end == null) return null;
+    // "From 11 to 1pm" begins in the morning.
+    if (!isTime(first) && start.half && start.minute > end.minute) start = _Clock(start.minute - 12 * 60, half: true);
+    final short = open == null && (!isTime(first) || first.namedGroup('form') == 'h' && start.minute < 5 * 60);
+    return (
+      end: last.end,
+      value: _When(
+        minute: start.plain,
+        midnight: start.midnight,
+        clock: start,
+        stays: true,
+        doubt: short ? _Doubt.length : null,
+      ),
+    );
+  }
+
+  _Clock? _edgeOf(RegExpMatch edge, String? half, String? form) {
+    if (edge.namedGroup('word') case final word?) {
+      final midnight = word.startsWith('mi') && word.contains('n');
+      return _Clock(midnight ? 0 : 12 * 60, half: true, midnight: midnight);
+    }
+    final hour = int.parse(edge.namedGroup('hour')!), minute = int.parse(edge.namedGroup('minute') ?? '0');
+    if (half != null) return _halfOf(hour, minute, half);
+    if (hour > 23 || minute > 59 || edge.namedGroup('form') == ':' && edge.namedGroup('minute') == null) return null;
+    return _Clock(hour * 60 + minute, asked: form == ':' && !edge.namedGroup('hour')!.startsWith('0'));
+  }
+
+  /// "Du 3 au 17 août", "from monday to friday": due on the first day.
+  _Match? _dateRangeAt(int at, Language spoken, bool own) {
+    final open = _rangeOpens.matchAsPrefix(text, at)?.end;
+    if (open == null) return null;
+    final first = _dateAt(open, spoken, own), number = _dayNumber.matchAsPrefix(text, open);
+    final between = _rangeTo.matchAsPrefix(text, first?.end ?? number?.end ?? open)?.end;
+    if (between == null) return null;
+    final last = _dateAt(between, spoken, own), lastNumber = _lastDayNumber.matchAsPrefix(text, between);
+    final to = (last?.value as _When?)?.date;
+    if (first != null) {
+      final from = (first.value as _When).date!;
+      if (to == null && lastNumber == null) return null;
+      // "Du 1/12 au 5/12" on 2 December: the range has begun, and the next 1 December is a year away.
+      final begun = to != null && from.difference(to).inDays > 300;
+      return (end: last?.end ?? lastNumber!.end, value: _When(date: begun ? today : from, stays: true));
+    }
+    if (to == null || !(last!.value as _When).named) return null;
+    final from = DateTime.utc(to.year, to.month, int.parse(number![1]!));
+    if (from.isAfter(to) || from.day == 0) return null;
+    return (end: last.end, value: _When(date: from.isBefore(today) ? today : from, stays: true));
   }
 
   /// The place after the spaces at [at], or the end of the text when there are none.
   int _afterGap(int at) => _gap.matchAsPrefix(text, at)?.end ?? text.length;
 
-  _When _partAlone(_Part part) => switch (part) {
-    _Part.morning => _When(minute: settings.morning),
-    _Part.afternoon => _When(minute: settings.afternoon),
-    _Part.evening => _When(minute: settings.evening),
-    _Part.night => _When(date: today, today: true, minute: settings.night),
+  int _usualHour(_Part part) => switch (part) {
+    _Part.morning => settings.morning,
+    _Part.afternoon => settings.afternoon,
+    _Part.evening => settings.evening,
+    _Part.night => settings.night,
   };
 
-  _When _clockAlone(_Clock clock) => _When(minute: clock.plain, midnight: clock.midnight);
-
-  _When _join(_Part part, _Clock clock) {
+  /// A part of the day with its clock time, or with its usual hour when it has none.
+  _When _join(_PartWord word, _Clock? clock, {DateTime? date}) {
+    final part = word.part, day = word.today ? today : date;
+    if (clock == null) return _When(date: day, today: word.today, minute: _usualHour(part), part: part);
     final late = part == _Part.evening || part == _Part.night;
     final hour = clock.minute ~/ 60;
     // "Tonight at 12" and "tonight 1:30" are said of the night that is coming, not of noon and the afternoon.
@@ -438,25 +634,31 @@ class _Parser {
     final afternoon = part != _Part.morning && !clock.half && !small && hour >= 1 && hour < 12;
     final minute = afternoon ? clock.minute + 12 * 60 : (small ? clock.minute % (12 * 60) : clock.minute);
     return _When(
-      date: part == _Part.night ? today : null,
-      today: part == _Part.night,
+      date: day,
+      today: word.today,
       minute: minute,
       midnight: clock.midnight,
       nightAfter: small || late && (clock.midnight || minute < settings.dayStart),
     );
   }
 
-  /// A part of the day at [at]; [afterClock] also takes "du matin" and "de l'après-midi", which only follow a time.
-  _Match? _partAt(int at, Language spoken, {bool afterClock = false}) => _read(
-    at,
-    spoken == Language.en ? _partEn : (afterClock ? _partFrAfterClock : _partFr),
-    (match) => switch (match[1]!) {
-      'morning' || 'matin' => _Part.morning,
-      'afternoon' || 'apres-midi' => _Part.afternoon,
-      'evening' || 'soir' => _Part.evening,
-      _ => _Part.night,
-    },
-  );
+  /// A part of the day at [at]. "Du matin" and "de l'après-midi" only follow a time, "night" only a date.
+  _Match? _partAt(int at, Language spoken, {bool afterClock = false, bool afterDate = false}) =>
+      _read(at, spoken == Language.en ? _partEn : _partFr, (match) {
+        final article = match[1]?.trim(), word = match[2]!;
+        final now = article == 'this' || article == 'ce' || article == 'cet';
+        if ((article == 'du' || article == "de l'") && !afterClock) return null;
+        final part = switch (word) {
+          'morning' || 'matin' => _Part.morning,
+          'evening' => _Part.evening,
+          'soir' => now ? _Part.night : _Part.evening,
+          'tonight' => _Part.night,
+          'night' => afterDate ? _Part.night : null,
+          _ => _Part.afternoon,
+        };
+        if (part == null || article != null && word.endsWith('night')) return null;
+        return (part: part, today: now || word == 'tonight');
+      });
 
   _Match? _clockAt(int at) =>
       _read(at, _halfClock, (match) {
@@ -468,31 +670,60 @@ class _Parser {
   /// A time with am or pm, whose hours run from 1 to 12.
   _Clock? _halfOf(int hour, int minute, String half) => hour < 1 || hour > 12 || minute > 59
       ? null
-      : _Clock((hour % 12 + (half == 'pm' ? 12 : 0)) * 60 + minute, half: true);
+      : _Clock((hour % 12 + (half.startsWith('p') ? 12 : 0)) * 60 + minute, half: true);
 
   _Match? _plainClockAt(int at) => _read(at, _clock, (match) {
-    if (match[1] == 'a' && !_isPreposition(at)) return null;
-    final asked = match[1] != null;
-    final word = match[2];
+    final link = match.namedGroup('link'), word = match.namedGroup('word');
+    if (link == 'a' && !_isPreposition(at)) return null;
+    final asked = link != null;
+    final more = switch (match.namedGroup('more')) {
+      null => 0,
+      final more when more.startsWith('moins') => -15,
+      final more => more.endsWith('quart') ? 15 : 30,
+    };
     if (word != null) {
-      final midnight = word.startsWith('mi') && word != 'midi';
-      return _Clock(midnight ? 0 : 12 * 60, half: true, midnight: midnight);
+      final midnight = word == 'midnight' || word == 'minuit';
+      return _Clock((midnight ? 0 : 12 * 60) + more, half: true, midnight: midnight && more >= 0);
     }
-    final digits = match[3]!, separator = match[4];
-    final hour = int.parse(digits), minute = int.parse(match[5] ?? '0');
-    if (minute > 59 || hour > 23) return null;
-    if (separator == ':' && match[5] == null) return null;
-    if (separator == null && !asked) return null;
+    final digits = match.namedGroup('hour')!, form = match.namedGroup('form'), minutes = match.namedGroup('minute');
+    final hour = int.parse(digits), minute = int.parse(minutes ?? '0');
+    if (minute > 59 || hour > 23 || more != 0 && (minutes != null || form == ':')) return null;
+    if (form == ':' && minutes == null || form == "o'clock" && minutes != null || form == null && !asked) return null;
+    // "15 : 30" is not how a time is written, and "at 15 30" is two numbers.
+    if (form == ':' && _gap.hasMatch(match[0]!.substring(match[0]!.indexOf(digits)))) return null;
+    final said = form != null && form.length > 1; // "heures", "o'clock"
     return _Clock(
-      hour * 60 + minute,
-      asked: asked && separator != 'h' && !(separator == ':' && digits.startsWith('0')),
+      (hour * 60 + minute + more) % 1440,
+      asked: said || asked && form != 'h' && !(form == ':' && digits.startsWith('0')),
+      doubt: form == null
+          ? _Doubt.count
+          : !asked && (form.startsWith('heure') || form == 'h' && hour >= 1 && hour < 5)
+          ? _Doubt.length
+          : null,
     );
   });
 
   /// "in 2 hours": a date and a time at once.
   _Match? _instantAt(int at, Language spoken) => _read(at, spoken == Language.en ? _elapsedEn : _elapsedFr, (match) {
-    final count = int.parse(match[1]!);
-    final instant = now.add(match[2]!.startsWith('h') ? Duration(hours: count) : Duration(minutes: count));
+    final words = match.namedGroup('words'), more = match.namedGroup('more'), unit = match.namedGroup('unit') ?? '';
+    final int minutes;
+    if (words != null) {
+      minutes = switch (words) {
+        _ when words.contains('and a half') || words.endsWith('demie') => 90,
+        _ when words.contains('half') || words.contains('demi') => 30,
+        _ when words.startsWith('trois') => 45,
+        _ when words.contains('quart') => 15,
+        _ => 60,
+      };
+    } else {
+      // "in 30m" is a time; "in 30 m" may be a distance.
+      if (unit == 'm' && match[0]!.contains(RegExp(r'\d\s+m')) ||
+          more != null && (unit != 'h' || int.parse(more) > 59)) {
+        return null;
+      }
+      minutes = int.parse(match.namedGroup('count')!) * (unit.startsWith('h') ? 60 : 1) + int.parse(more ?? '0');
+    }
+    final instant = now.add(Duration(minutes: minutes));
     final wall = toWall(instant.add(const Duration(minutes: 1) - const Duration(microseconds: 1)), zone);
     return _When(date: dateOf(wall), minute: minuteOfDay(wall));
   });
@@ -504,12 +735,18 @@ class _Parser {
         if (!own && word.length <= 3) return null;
         final days = switch (word) {
           'today' || 'tod' || "aujourd'hui" || 'auj' => 0,
-          'apres-demain' => 2,
+          _ when word.contains('after') || word.startsWith('apres') => 2,
           _ => 1,
         };
         return _When(date: _plusDays(today, days), today: days == 0);
       }),
       _read(at, spoken == Language.en ? _weekdayEn : _weekdayFr, (match) => _weekdayOf(at, match, spoken, own)),
+      if (spoken == Language.en) _read(at, _weekdayNextWeekEn, (match) => _weekdayOf(at, match, spoken, own)),
+      _read(
+        at,
+        spoken == Language.en ? _weekdayNumberEn : _weekdayNumberFr,
+        (match) => _numbered(at, match, spoken, own),
+      ),
       _read(
         at,
         spoken == Language.en ? _nextWeekEn : _nextWeekFr,
@@ -532,7 +769,20 @@ class _Parser {
 
   /// A date by its number: with a month, a year, or "le" before it.
   _Match? _calendarDateAt(int at, Language spoken, bool own) => _longest([
-    _read(at, _numeric, (match) => _dated(match[1]!, int.parse(match[2]!), match[3])),
+    _read(
+      at,
+      _numeric,
+      (match) => _dated(
+        match[1]!,
+        int.parse(match[2]!),
+        match[3],
+        doubt: switch (match[0]!) {
+          '1/2' || '1/3' || '2/3' || '1/4' || '3/4' => _Doubt.fraction,
+          '24/7' => _Doubt.always,
+          _ => null,
+        },
+      ),
+    ),
     _read(at, _iso, (match) => _dated(match[3]!, int.parse(match[2]!), match[1])),
     for (final pattern in spoken == Language.en ? [_dayMonthEn, _monthDayEn, _monthDayYearEn] : [_dayMonthFr])
       _read(at, pattern, (match) {
@@ -546,13 +796,39 @@ class _Parser {
     if (spoken == Language.fr)
       _read(at, _theDay, (match) {
         final day = int.parse(match[1]!);
-        for (var month = 0; month < 12; month++) {
-          final date = DateTime.utc(today.year, today.month + month, day);
-          if (date.day == day && day > 0 && !date.isBefore(today)) return _When(date: date);
+        if (match[2] != null) {
+          final date = DateTime.utc(today.year, today.month + 1, day);
+          return date.day == day ? _When(date: date, named: true) : null;
         }
-        return null;
+        return _dayOfMonth(day, _Doubt.count);
       }),
   ]);
+
+  /// The next day with the number [day], today included.
+  _When? _dayOfMonth(int day, _Doubt? doubt) {
+    for (var month = 0; month < 12; month++) {
+      final date = DateTime.utc(today.year, today.month + month, day);
+      if (date.day == day && day > 0 && !date.isBefore(today)) return _When(date: date, doubt: doubt);
+    }
+    return null;
+  }
+
+  /// "lundi 14", "friday 11th": the next such day whose number is that one.
+  _When? _numbered(int at, RegExpMatch match, Language spoken, bool own) {
+    final weekday = _weekdayOf(at, match, spoken, own)?.date!.weekday;
+    final number = match.namedGroup('number')!, ordinal = match.namedGroup('nth');
+    if (weekday == null || !_isOrdinal(number, ordinal)) return null;
+    for (var ahead = 0; ahead < 62; ahead++) {
+      final date = _plusDays(today, ahead);
+      if (date.day == int.parse(number) && date.weekday == weekday) {
+        return _When(date: date, named: true, doubt: _Doubt.count);
+      }
+    }
+    // "friday 9" may be nine o'clock; "vendredi 9" and "friday 9th" are a day, whose weekday is wrong.
+    if (spoken == Language.en && ordinal == null) return null;
+    final date = _dayOfMonth(int.parse(number), null)?.date;
+    return date == null ? null : _When(date: date, named: true, weekdayDiffers: true, doubt: _Doubt.count);
+  }
 
   /// "vendredi 15 décembre", "friday, dec 15th": one date, which counts also when it falls on another weekday.
   _Match? _weekdayAndDateAt(int at, Language spoken, bool own) {
@@ -586,23 +862,27 @@ class _Parser {
     }
     final names = spoken == Language.en ? _weekdaysEn : _weekdaysFr;
     final weekday = names.indexWhere((name) => name.startsWith(word)) + 1;
-    if (match.namedGroup('next') != null) {
+    if (match.groupNames.contains('next') && match.namedGroup('next') != null) {
       return _When(
         date: _plusDays(weekOf(today, settings.weekStart), 7 + (weekday - settings.weekStart) % 7),
         named: true,
       );
     }
-    return _When(date: _plusDays(today, (weekday - today.weekday - 1) % 7 + 1), named: true);
+    return _When(
+      date: _plusDays(today, (weekday - today.weekday - 1) % 7 + 1),
+      named: true,
+      doubt: _otherWords.contains(word) ? _Doubt.word : null,
+    );
   }
 
   /// The date of a day and a month; with no [year], the next one that is not past. Null when it does not exist.
-  _When? _dated(String dayText, int month, String? year) {
+  _When? _dated(String dayText, int month, String? year, {_Doubt? doubt}) {
     final day = int.parse(dayText);
     final first = year == null ? today.year : int.parse(year);
     for (var candidate = first; candidate <= (year == null ? first + 8 : first); candidate++) {
       final date = DateTime.utc(candidate, month, day);
       if (date.month == month && date.day == day && (year != null || !date.isBefore(today))) {
-        return _When(date: date, named: true);
+        return _When(date: date, named: true, doubt: doubt);
       }
     }
     return null;
@@ -642,19 +922,28 @@ const _monthsEn = [
   ['january', 'jan'], ['february', 'feb'], ['march', 'mar'], ['april', 'apr'], ['may'], ['june', 'jun'], //
   ['july', 'jul'],
   ['august', 'aug'],
-  ['september', 'sep'],
+  ['september', 'sept', 'sep'],
   ['october', 'oct'],
   ['november', 'nov'],
   ['december', 'dec'],
 ];
 const _monthsFr = [
-  ['janvier', 'janv'], ['fevrier', 'fevr'], ['mars'], ['avril', 'avr'], ['mai'], ['juin'], ['juillet', 'juil'], //
+  ['janvier', 'janv'],
+  ['fevrier', 'fevr', 'fev'],
+  ['mars'],
+  ['avril', 'avr'],
+  ['mai'],
+  ['juin'],
+  ['juillet', 'juil'], //
   ['aout'], ['septembre', 'sept'], ['octobre', 'oct'], ['novembre', 'nov'], ['decembre', 'dec'],
 ];
 const _wholeMonths = {'may', 'mai'};
 
+/// Short weekdays that are also words: a game, the sea, to marry.
+const _otherWords = {'jeu', 'mer', 'sun', 'sat', 'wed'};
+
 String _month(List<List<String>> names) =>
-    '(?<month>${(names.expand((all) => all).toList()..sort((a, b) => b.length - a.length)).join('|')})';
+    '(?<month>${(names.expand((all) => all).toList()..sort((a, b) => b.length - a.length)).join('|')})\\.?';
 const _dayEn = r'(?<day>\d{1,2})(?<nth>st|nd|rd|th)?';
 String _days(List<String> names) => '(?<day>${[...names, for (final name in names) name.substring(0, 3)].join('|')})';
 
@@ -665,7 +954,18 @@ final _gap = RegExp(r'\s+');
 RegExp _token(String body) => RegExp('(?:$body)(?=[.,;:!?]*(?:\\s|\$))', unicode: true);
 
 final _punctuation = RegExp(r'[.,;:!?]*');
-final _link = RegExp(r'(^|\s)(at|a|on|le|by|pour)\s+$');
+final _link = RegExp(r"(^|\s)(at|a|on|le|this|ce|by|before|pour|avant|d'ici)\s+$");
+final _linkWord = RegExp(r"(?:on|le|this|ce|by|before|pour|avant|d'ici)\s+");
+
+/// Words that go on after a time or a day, as in "at 3 with Bob".
+final _settling = RegExp(
+  r'(?:with|for|in|on|at|by|and|or|to|then|before|after|near|if|from|until|avec|pour|chez|en|dans|sur|et|ou|puis|avant|apres|sauf|si|au|aux)(?!\S)',
+);
+
+/// An article or the like at the end: the word after it is a noun.
+final _article = RegExp(
+  r"(?:^|\s)(?:un|une|le|la|les|des|du|de|au|aux|ce|cet|mon|ma|mes|son|sa|ses|notre|votre|leur|en|the|a|an|my|your|his|her|our|their|some|of|in)\s+$",
+);
 
 final _name = _token(r'([#@])(?:("[^"]+")|[\p{L}\p{N}_-]+)');
 final _priority = _token(r'!([123])');
@@ -675,20 +975,44 @@ final _estimate = _token(r'~(?:(\d{1,4})m(?:in)?|(\d{1,2})h(\d{2})?)');
 final _reminderEn = _token(r'\^(\d{1,5})([mhd])');
 final _reminderFr = _token(r'\^(\d{1,5})([mhj])');
 
-final _partEn = _token('(morning|afternoon|evening|tonight)');
-final _partFr = _token(r'(matin|apres-midi|ce\s+soir|soir)');
-final _partFrAfterClock = _token(r"(?:du\s+(?=matin|soir)|de\s+l'(?=apres))?(matin|apres-midi|ce\s+soir|soir)");
-final _halfClock = _token(r'(?:(at|a)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)');
-final _clock = _token(r'(?:(at|a)\s+)?(?:(noon|midi|midnight|minuit)|(\d{1,2})(?:([:h])(\d{2})?)?)');
-final _elapsedEn = _token(r'in\s+(\d{1,4})\s+(min|minutes?|hours?)');
-final _elapsedFr = _token(r'dans\s+(\d{1,4})\s+(min|minutes?|heures?)');
+final _partEn = _token(r'(this\s+|in\s+the\s+)?(morning|afternoon|evening|tonight|night)');
+final _partFr = _token(r"(cet?\s+|du\s+|au\s+|de\s+l')?(matin|apres[- ]midi|aprem|soir)");
+final _thisNoon = _token(r'ce\s+midi');
+final _halfClock = _token(r'(?:(at|a|vers)\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)');
+final _clock = _token(
+  r"(?:(?<link>at|a|vers)\s+)?"
+  r"(?:(?<word>noon|midi|midnight|minuit)|(?<hour>\d{1,2})(?:\s*(?<form>:|heures?|h|o'clock)(?:\s*(?<minute>\d{2}))?)?)"
+  r'(?:\s+(?<more>et\s+demie?|et\s+quart|moins\s+le\s+quart))?',
+);
+final _elapsedEn = _token(
+  r'in\s+(?:(?<words>half an hour|an hour and a half|an hour|a quarter of an hour)'
+  r'|(?<count>\d{1,4})\s*(?<unit>mins?|minutes?|m|hours?|hrs?|h)(?:\s*(?<more>\d{2}))?)',
+);
+final _elapsedFr = _token(
+  r"dans\s+(?:(?<words>une heure et demie|une heure|une demie?[- ]heure|un quart d'heure|trois quarts d'heure)"
+  r'|(?<count>\d{1,4})\s*(?<unit>mins?|minutes?|m|heures?|h)(?:\s*(?<more>\d{2}))?)',
+);
 
-final _dayWordEn = _token('today|tod|tomorrow|tmr');
-final _dayWordFr = _token("aujourd'hui|auj|apres-demain|demain|dem");
+const _edgeText =
+    r'(?:(?<word>noon|midi|midnight|minuit)|(?<hour>\d{1,2})(?:\s*(?<form>:|h)(?:eures?)?(?:\s*(?<minute>\d{2}))?)?'
+    r'(?:\s*(?<half>am|pm|a\.m\.?|p\.m\.?))?)';
+final _edge = RegExp(_edgeText);
+final _lastEdge = _token(_edgeText);
+final _rangeOpens = RegExp(r'(?:de|du|from|entre|between)\s+');
+final _rangeTo = RegExp(r'\s+(?:a|au|et|to|and|until|till)\s+');
+final _dash = RegExp(r'\s*[-–]\s*');
+final _dayNumber = RegExp(r'(\d{1,2})(?:er)?(?=\s)');
+final _lastDayNumber = _token(r'\d{1,2}');
+
+final _dayWordEn = _token(r'today|tod|(?:the\s+)?day\s+after\s+tomorrow|tomorrow|tmr');
+final _dayWordFr = _token("aujourd'hui|auj|apres[- ]demain|demain|dem");
 final _weekdayEn = _token('(?<next>next\\s+)?${_days(_weekdaysEn)}');
-final _weekdayFr = _token('${_days(_weekdaysFr)}(?<next>\\s+prochain)?');
+final _weekdayNextWeekEn = _token('${_days(_weekdaysEn)}(?<next>\\s+next\\s+week)');
+final _weekdayFr = _token('${_days(_weekdaysFr)}(?<next>\\s+prochain|\\s+(?:de\\s+)?(?:la\\s+)?semaine\\s+prochaine)?');
+final _weekdayNumberEn = _token('${_days(_weekdaysEn)}\\s+(?:the\\s+)?(?<number>\\d{1,2})(?<nth>st|nd|rd|th)?');
+final _weekdayNumberFr = _token('${_days(_weekdaysFr)}\\s+(?<number>\\d{1,2})(?<nth>er)?');
 final _nextWeekEn = _token(r'next\s+week');
-final _nextWeekFr = _token(r'semaine\s+prochaine');
+final _nextWeekFr = _token(r'(?:la\s+)?semaine\s+prochaine');
 final _inDaysEn = _token(r'in\s+(\d{1,4})\s+(days?|weeks?|months?)');
 final _inDaysFr = _token(r'dans\s+(\d{1,4})\s+(jours?|semaines?|mois)');
 final _numeric = _token(r'(\d{1,2})/(\d{1,2})(?:/(\d{4}))?');
@@ -697,7 +1021,7 @@ final _dayMonthEn = _token('$_dayEn\\s+${_month(_monthsEn)}(?:\\s+(?<year>\\d{4}
 final _dayMonthFr = _token('(?<day>\\d{1,2})(?<nth>er)?\\s+${_month(_monthsFr)}(?:\\s+(?<year>\\d{4}))?');
 final _monthDayEn = _token('${_month(_monthsEn)}\\s+$_dayEn(?:\\s+(?<year>\\d{4}))?');
 final _monthDayYearEn = _token('${_month(_monthsEn)}\\s+$_dayEn,\\s*(?<year>\\d{4})');
-final _theDay = _token(r'le\s+(\d{1,2})');
+final _theDay = _token(r'le\s+(\d{1,2})(\s+du\s+mois\s+prochain)?');
 
 /// Between a weekday and its date.
 final _beforeDate = RegExp(r'([.,]?\s+)(?:le\s+)?');

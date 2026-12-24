@@ -137,6 +137,189 @@ void main() {
     expect(parse(r'dentiste \vendredi 15 décembre', language: 'fr').title, 'dentiste vendredi 15 décembre');
   });
 
+  test('CAP-003: the words that settle or refuse a form with a second meaning', () {
+    final settling =
+        'with for in on at by and or to then before after near if from until '
+        'avec pour chez en dans sur et ou puis avant apres sauf si au aux';
+    for (final word in settling.split(' ')) {
+      expect(time(parse('call at 3 $word x')), '15:00', reason: word);
+    }
+    final articles =
+        'un une le la les des du de au aux ce cet mon ma mes son sa ses notre votre leur en|'
+        'the a an my your his her our their some of in';
+    for (final (index, words) in articles.split('|').indexed) {
+      final (language, noun) = [('fr', 'mer'), ('en', 'sun')][index];
+      for (final word in words.split(' ')) {
+        expect(parse('x $word $noun', language: language).title, 'x $word $noun', reason: word);
+      }
+    }
+    for (final (word, language) in [('jeu', 'fr'), ('mer', 'fr'), ('sun', 'en'), ('sat', 'en'), ('wed', 'en')]) {
+      expect(parse('$word x', language: language).dueDate, isNull, reason: word);
+      expect(parse('x $word', language: language).dueDate, isNotNull, reason: word);
+      expect(parse('$word 15:00 x', language: language).title, 'x', reason: word);
+      expect(parse('x $word y', language: language).dueDate, isNull, reason: word);
+    }
+    for (final fraction in ['1/2', '1/3', '2/3', '1/4', '3/4']) {
+      expect(parse('mix $fraction cup').title, 'mix $fraction cup');
+      expect(date(parse('dentist $fraction')), isNotNull, reason: fraction);
+      expect(date(parse('dentist on $fraction then lunch')), isNotNull, reason: fraction);
+    }
+    expect(parse('support 24/7').title, 'support 24/7');
+    expect(date(parse('party 24/7 15:00')), '2027-07-24');
+    expect(date(parse('party on 24/7')), '2027-07-24');
+  });
+
+  test('CAP-004: every name and abbreviation of a month and of a weekday', () {
+    for (final (language, months) in [
+      (
+        'en',
+        'january jan|february feb|march mar|april apr|may|june jun|july jul|august aug|september sep sept|october oct|november nov|december dec',
+      ),
+      (
+        'fr',
+        'janvier janv|février févr fév|mars|avril avr|mai|juin|juillet juil|août|septembre sept|octobre oct|novembre nov|décembre déc',
+      ),
+    ]) {
+      for (final (index, names) in months.split('|').indexed) {
+        for (final name in names.split(' ')) {
+          expect(parse('x 5 $name', language: language).dueDate?.month, index + 1, reason: name);
+          expect(parse('x 5 $name. 2029', language: language).dueDate, DateTime.utc(2029, index + 1, 5), reason: name);
+        }
+      }
+    }
+    for (final (language, days) in [
+      ('en', 'monday tuesday wednesday thursday friday saturday sunday'),
+      ('fr', 'lundi mardi mercredi jeudi vendredi samedi dimanche'),
+    ]) {
+      for (final (index, name) in days.split(' ').indexed) {
+        for (final written in [name, name.substring(0, 3)]) {
+          final found = parse('x $written 15:00', language: language).dueDate!;
+          expect((found.weekday, found.isAfter(DateTime.utc(2026, 12, 2))), (index + 1, true), reason: written);
+        }
+      }
+    }
+  });
+
+  test('CAP-005: elapsed time, in every way it is written', () {
+    for (final (language, input, due) in [
+      ('en', 'in 10 min', '10:10'),
+      ('en', 'in 10 mins', '10:10'),
+      ('en', 'in 10 minute', '10:10'),
+      ('en', 'in 10 minutes', '10:10'),
+      ('en', 'in 10m', '10:10'),
+      ('en', 'in 1 hour', '11:00'),
+      ('en', 'in 2 hours', '12:00'),
+      ('en', 'in 2 hrs', '12:00'),
+      ('en', 'in 1 hr', '11:00'),
+      ('en', 'in 2h', '12:00'),
+      ('en', 'in 2h59', '12:59'),
+      ('en', 'in 1 h 05', '11:05'),
+      ('en', 'in an hour', '11:00'),
+      ('en', 'in an hour and a half', '11:30'),
+      ('en', 'in half an hour', '10:30'),
+      ('en', 'in a quarter of an hour', '10:15'),
+      ('fr', 'dans 10 min', '10:10'),
+      ('fr', 'dans 10 mins', '10:10'),
+      ('fr', 'dans 10 minute', '10:10'),
+      ('fr', 'dans 10 minutes', '10:10'),
+      ('fr', 'dans 10m', '10:10'),
+      ('fr', 'dans 1 heure', '11:00'),
+      ('fr', 'dans 2 heures', '12:00'),
+      ('fr', 'dans 2 h', '12:00'),
+      ('fr', 'dans 2h59', '12:59'),
+      ('fr', 'dans une heure', '11:00'),
+      ('fr', 'dans une heure et demie', '11:30'),
+      ('fr', 'dans une demi-heure', '10:30'),
+      ('fr', 'dans une demie heure', '10:30'),
+      ('fr', "dans un quart d'heure", '10:15'),
+      ('fr', "dans trois quarts d'heure", '10:45'),
+    ]) {
+      final draft = parse('x $input', language: language);
+      expect((draft.title, date(draft), time(draft)), ('x', '2026-12-02', due), reason: input);
+    }
+    expect(parse('stop in 30 m').title, 'stop in 30 m');
+    expect(parse('x in 2h60').title, isNot('x'));
+  });
+
+  test('CAP-005: clock times, in every way they are written', () {
+    for (final (language, input, due) in [
+      ('en', 'at 0:30', '00:30'),
+      ('en', '23:59', '23:59'),
+      ('en', '12am', '00:00'),
+      ('en', '12 p.m', '12:00'),
+      ('en', '11:59 pm', '23:59'),
+      ('en', "7 o'clock", '07:00'),
+      ('en', 'at 6 in the morning', '06:00'),
+      ('en', '6:15 this evening', '18:15'),
+      ('fr', 'à 0h', '00:00'),
+      ('fr', '23h59', '23:59'),
+      ('fr', '5h', '05:00'),
+      ('fr', 'vers 15', '15:00'),
+      ('fr', 'à 14 heure', '14:00'),
+      ('fr', '14h et quart', '14:15'),
+      ('fr', '14h et demi', '14:30'),
+      ('fr', 'à 8 heures moins le quart', '07:45'),
+      ('fr', 'minuit et demi', '00:30'),
+      ('fr', 'midi moins le quart', '11:45'),
+      ('fr', '3h du matin', '03:00'),
+      ('fr', "3h de l'après-midi", '15:00'),
+      ('fr', '3h cet aprem', '15:00'),
+      ('fr', '8h ce matin', '08:00'),
+      ('fr', '9h ce soir', '21:00'),
+    ]) {
+      final draft = parse('x $input', language: language);
+      expect((draft.title, time(draft)), ('x', due), reason: input);
+    }
+    for (final input in [
+      '24:00',
+      'at 24',
+      '9:60',
+      'à 9h60',
+      '15:',
+      '0am',
+      "13 o'clock 30",
+      'at 15 : 30 x',
+      '4h',
+      '1h',
+      '4h59',
+      '9 heures',
+    ]) {
+      expect(parse('x $input y', language: 'fr').dueMinute, isNull, reason: input);
+    }
+  });
+
+  test('CAP-005: a range is due at its beginning and keeps its words', () {
+    for (final (language, input, due) in [
+      ('fr', 'de 9h à 10h', '2026-12-03 09:00'),
+      ('fr', 'de 14 à 16h', '2026-12-02 14:00'),
+      ('fr', 'de 14h à 16', '2026-12-02 14:00'),
+      ('fr', 'de 14h15 à 16h30', '2026-12-02 14:15'),
+      ('fr', 'de midi à 14h', '2026-12-02 12:00'),
+      ('fr', 'entre midi et deux', '2026-12-02 12:00'),
+      ('fr', 'entre minuit et 6h', '2026-12-03 00:00'),
+      ('fr', '14h–16h', '2026-12-02 14:00'),
+      ('fr', 'du 5 au 9 décembre', '2026-12-05'),
+      ('fr', 'du 5 décembre au 9', '2026-12-05'),
+      ('fr', 'du 1er au 9 décembre', '2026-12-02'),
+      ('fr', 'du 1/12 au 9/12', '2026-12-02'),
+      ('fr', 'du 28/12 au 3/1', '2026-12-28'),
+      ('en', 'from noon to 2pm', '2026-12-02 12:00'),
+      ('en', 'from 11 to 1pm', '2026-12-02 11:00'),
+      ('en', 'from 2 to 4 p.m.', '2026-12-02 14:00'),
+      ('en', 'from 2:00 to 4:00', '2026-12-02 14:00'),
+      ('en', 'from 10am until 4pm', '2026-12-03 10:00'),
+      ('en', 'from sunday to thursday', '2026-12-06'),
+    ]) {
+      final draft = parse('x $input', language: language);
+      final stays = input.contains('deux') ? 'x entre et deux' : 'x $input';
+      expect((draft.title, [date(draft), time(draft)].nonNulls.join(' ')), (stays, due), reason: input);
+    }
+    for (final input in ['de 2 à 4', 'de 9:60 à 11:70', 'de 25h à 26h', '1h-2h', '7-8h', '10-12', 'du 3 au 5']) {
+      expect(parse('x $input y', language: 'fr').title, 'x $input y', reason: input);
+    }
+    expect(time(parse('x demain 9-10h', language: 'fr')), '09:00');
+  });
+
   // Rules of chapter 4 that no corpus row covers.
   void check(String rule, String input, String title, {String language = 'en', String? due, DateTime? now}) =>
       test('$rule: $input', () {
@@ -170,7 +353,7 @@ void main() {
   check('CAP-006', 'call today', 'call', due: '2026-12-02', now: DateTime.utc(2026, 12, 3, 0, 30));
   check('CAP-006', 'call 10:00', 'call', due: '2026-12-03 10:00');
   check('CAP-006', 'friday call monday', 'friday call', due: '2026-12-07');
-  check('CAP-006', 'from 9:00 to 17:00', 'from 9:00 to', due: '2026-12-02 17:00');
+  check('CAP-005', 'from 9:00 to 17:00', 'from 9:00 to 17:00', due: '2026-12-03 09:00');
   check('CAP-005', 'tea in 1 min', 'tea', due: '2026-12-02 10:01');
   check('CAP-008', 'mon rendez-vous', 'mon rendez-vous', language: 'fr');
   check('CAP-008', 'dem report', 'dem report');

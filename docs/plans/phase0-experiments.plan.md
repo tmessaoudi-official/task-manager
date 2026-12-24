@@ -69,6 +69,7 @@ prepared fallback of every experiment that fails, so that M1 starts on facts.
 - [2026-12-23 22:40] AGREED: Quick-add: a weekday directly before a date belongs to the date and leaves the title; when the two disagree the date wins and the preview says so
 - [2026-12-23 23:00] AGREED: Android 17: the lab and the app target it (targetSdk 37, was 36) and the emulator tests run on it; if an emulator shows that Flutter or a package breaks, back to 36 and the user is told. The user's own phone runs Android 17, so its results count first
 - [2026-12-23 23:00] ASSUMED (review): small texts of the rulings of 22:36 and 22:40: the preview says '15 December is a Tuesday' when the weekday written before a date does not fit; 'next friday' and 'vendredi prochain' before a date belong to it too (CAP-004); the question when the day begins stands on the first of the five start screens, with midnight filled in (UIX-013); an archived task that waits for an answer stands in the group of Today that fits it, so an overdue one under Overdue (TSK-005) - because each is the smallest text that carries out the ruling; advisor asked to log them. Alternatives: a neutral 'the weekday does not fit'; leave 'next friday' in the title; ask at the first use after midnight; always under Unanswered
+- [2026-12-23 23:28] ASSUMED (review): Quick-add, after the reviewers (CAP-003 to CAP-006): a form with an everyday second meaning is a date or a time only when its neighbours settle it, else it stays in the title: '1h de sport', 'buy 1/2 lb', 'sun cream', 'at 3 flats'. A range is due at its beginning and keeps its words; midnight after a named day is the end of that day; 'a 5 heures' is 17:00; 'support 24/7' stays text — because a wrong guess rings at a time nobody asked for and a missed one costs a tap; advisor() agrees, the user judges them in the example app. Alternatives: read more forms and let the chips undo them
 
 ## Formal Plan
 
@@ -145,6 +146,7 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 - User: the backup password (SAF-006): does `12345678` in capitals or with accents count as the same common password, what is one character of "at least 8", and from which free lists come the 10,000 common passwords and the words of the proposed one? Needed for the manual export of M1.
 - User: should an unfinished backup file that cannot be deleted be named to the user (SAF-004, M4)?
 - User: confirm or change the small texts of the entries of 22:00 and 23:00 in the Decisions Log: when the preview names the weekday, "next friday" before a date, the question when your day begins on the first start screen, and where a waiting task of an archived project stands in Today.
+- User: try in the example app and say what feels wrong: "1h de sport", "at 3 flats", "sun cream" stay in the title; "from 9 to 17" is due at 9 and keeps its words; "friday midnight" is the night from Friday to Saturday; "à 5 heures" is 17:00. Not decided: "du 9 au 5 décembre" (a range that runs backwards) is due on the 5th today.
 ### Needs research
 ### Fragile
 ### M1 requirements that no domain test names

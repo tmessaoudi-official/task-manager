@@ -58,7 +58,7 @@ CASES = [
  ("a repeat rule of another subset", sub("docs/spec/corpus/quick-add.tsv", "\tFREQ=DAILY;INTERVAL=3\t", "\tFREQ=HOURLY;INTERVAL=3\t"), "(QA09): rrule 'FREQ=HOURLY;INTERVAL=3' cannot be"),
  ("a level that does not exist", sub("docs/spec/corpus/quick-add.tsv", "\tnudge\t", "\tnudges\t"), "(QA01): level 'nudges' cannot be"),
  ("a commitment flag that says neither", sub("docs/spec/corpus/commitments.tsv", "\tyes\t", "\tmaybe\t"), "(CM01): flag 'maybe' cannot be"),
- ("a quick-add row deleted", drop_lines("docs/spec/corpus/quick-add.tsv", lambda l: l.startswith("QA05\t")), "quick-add.tsv: has 172 rows, needs at least 173"),
+ ("a quick-add row deleted", drop_lines("docs/spec/corpus/quick-add.tsv", lambda l: l.startswith("QA05\t")), "quick-add.tsv: has 274 rows, needs at least 275"),
  ("a recurrence row deleted", drop_lines("docs/spec/corpus/recurrence.tsv", lambda l: l.startswith("RR105\t")), "recurrence.tsv: has 141 rows, needs at least 142"),
  ("a recurrence row used twice", sub("docs/spec/corpus/recurrence.tsv", "RR105\t", "RR104\t"), "recurrence.tsv: duplicate row id"),
  ("a requirement leans on a later milestone without saying so", sub("docs/spec/08-screens.md", "at most one adaptive card (ADP-007, from M6);", "at most one adaptive card (ADP-031);"), "UIX-003 (M1) relies on ADP-031 of the later milestone M6 without naming it"),

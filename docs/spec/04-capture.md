@@ -26,7 +26,17 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 | Time | see CAP-005 | Due time | M1 |
 | Recurrence | see CAP-007 | Recurrence rule | M2 |
 
-Boundaries, for every class. A token starts at the start of the text or after a space, and ends at a space, at the end of the text, or before a trailing `.` `,` `;` `:` `!` or `?`, which is dropped with it; `!!` and `!!!` are level tokens only when they stand alone. An unquoted name is made of letters, digits, `-` and `_`. Where two tokens overlap, the longest wins, then the leftmost. A linking word directly before a token is dropped with it: `at` or `à` before a time, `on` or `le` before a weekday or a day and month, `by` or `pour` before any date or time. A token whose value the schema does not allow (an estimate over 24 hours, a reminder more than 28 days ahead) stays text. `^` counts from the due time, or from the `all_day_reminder_time` setting on an all-day task; with no due it stays text, and the preview says that it needs a date.
+Boundaries, for every class. A token starts at the start of the text or after a space, and ends at a space, at the end of the text, or before a trailing `.` `,` `;` `:` `!` or `?`, which is dropped with it; `!!` and `!!!` are level tokens only when they stand alone. An unquoted name is made of letters, digits, `-` and `_`. Where two tokens overlap, the longest wins, then the leftmost. A linking word directly before a token is dropped with it: `at`, `à` or `vers` before a time, `on`, `le`, `this` or `ce` before a weekday or a day and month, `by`, `before`, `pour`, `avant` or `d'ici` before any date or time. A token whose value the schema does not allow (an estimate over 24 hours, a reminder more than 28 days ahead) stays text. `^` counts from the due time, or from the `all_day_reminder_time` setting on an all-day task; with no due it stays text, and the preview says that it needs a date.
+
+Doubt. A wrong guess takes words out of the title and rings at a time nobody asked for; a form that is left alone costs one tap. A form with an everyday second meaning is therefore a token only when what stands beside it settles the matter:
+
+| Form | A token only | Stays text |
+|---|---|---|
+| A bare hour after `at` or `à`; `le 15`; a bare day number after a weekday; the fractions `1/2` `1/3` `2/3` `1/4` `3/4` | At the end of the text, before punctuation or another token, or (not the fractions) before a word such as `with`, `for`, `in`, `avec`, `pour`, `chez` or at the start of the text; a fraction also after a linking word ("party on 1/2") | "à 20 euros", "at 3 flats", "le 06 12 34 56 78", "buy 1/2 lb", "samedi 3 baguettes" (samedi alone is then the date) |
+| `24/7` | Before another date or a time, or after a linking word ("party on 24/7") | "support 24/7" |
+| `jeu`, `mer`, `sun`, `sat`, `wed` | Beside a date or a time, or as the last word when no article or the like stands before it | "acheter un jeu", "sun cream", "à la mer" |
+| `1h` to `4h59` written with `h`, and any number of `heures`, without `at` or `à` and without a part of the day | Directly after a date | "1h de sport", "réviser 2h demain", "travailler 8 heures" |
+
 - Accept: every row of `corpus/quick-add.tsv` whose `since` milestone has shipped produces exactly the expected draft.
 
 **CAP-004** · M1 · both — Date forms.
@@ -35,39 +45,48 @@ Boundaries, for every class. A token starts at the start of the text or after a 
 |---|---|---|
 | `today`, `tod` | `aujourd'hui`, `auj` | Today |
 | `tomorrow`, `tmr` | `demain`, `dem` | Tomorrow |
-| — | `après-demain` | In two days |
+| `day after tomorrow`, `the day after tomorrow` | `après-demain`, `après demain` | In two days |
 | `monday` … `sunday`, `mon` … `sun` | `lundi` … `dimanche`, `lun` `mar` `mer` `jeu` `ven` `sam` `dim` | The next such day strictly after today |
-| `next <weekday>` | `<jour> prochain` | That weekday in the week after the current one |
-| `next week` | `semaine prochaine` | The first day of next week, per the `week_start` setting |
+| `next <weekday>`, `<weekday> next week` | `<jour> prochain`, `<jour> (de) (la) semaine prochaine` | That weekday in the week after the current one |
+| `next week` | `semaine prochaine`, `la semaine prochaine` | The first day of next week, per the `week_start` setting |
 | `in N day(s)`, `in N week(s)`, `in N month(s)` | `dans N jour(s)`, `dans N semaine(s)`, `dans N mois` | Today plus N; for months, the same day number, or the last day of a shorter month |
 | `15/3`, `15/03/2027` | same | Day/month, always in that order |
 | `dec 15`, `15 dec`, `december 15`, `dec 15th`, `1st january`, each also with a year (`15 dec 2027`, `december 15, 2027`) | `15 déc`, `15 décembre`, `1er mars`, `15 décembre 2027` | That day; month names and their standard abbreviations |
 | — | `le 15` | Day 15 of this month, or if it is past, of the next month that has that day |
+| — | `le 3 du mois prochain` | Day 3 of the next month |
+| `friday 11th`, `friday the 11th`, `friday 11` | `lundi 14` | The next day 14 that is a Monday, within two months. When there is none, the number counts as `le 14` does and the preview names the weekday (CAP-011); `friday 11` without `th` is then only a Friday |
+| `from monday to friday`, `from dec 3 to dec 17` | `du 3/8 au 17/8`, `du 3 au 17 août`, `de lundi à vendredi` | The first day; the words stay in the title |
 | `2027-01-15` | same | ISO date |
 
-Month abbreviations. English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `oct` `nov` `dec`. French: `janv` `févr` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. A date that does not exist (`31/2`) is not a token. A day may carry its ordinal ending only beside a month name and only the right one (`1st`, `2nd`, `3rd`, `11th`; in French `1er`): "read the 5th chapter" and "dec 15st" have no due, and `le 1er` alone stays text. A weekday (also "next friday", "vendredi prochain") directly before one of these dates, with or without a comma or `le` between them, belongs to it: "vendredi 4 décembre" and "friday, dec 4th" are one token. When that date is another weekday, the date counts and the preview says which day it is (CAP-011). After a comma a year counts only when it is this year or later, so "dec 15, 2000 steps" keeps "2000 steps". Past-relative words ("yesterday", "hier") are not date tokens.
+Month abbreviations. A dot after one belongs to it: "15 déc. 2027". English: `jan` `feb` `mar` `apr` `may` `jun` `jul` `aug` `sep` `sept` `oct` `nov` `dec`. French: `janv` `févr` `fév` `mars` `avr` `mai` `juin` `juil` `août` `sept` `oct` `nov` `déc`. A month name is a date only together with a day number: "we may need a plan" has no due. In French `mar` is always mardi. A date that does not exist (`31/2`) is not a token. A day may carry its ordinal ending only beside a month name or a weekday, and only the right one (`1st`, `2nd`, `3rd`, `11th`; in French `1er`): "read the 5th chapter" and "dec 15st" have no due, and `le 1er` alone stays text. A weekday (also "next friday", "vendredi prochain") directly before one of these dates, with or without a comma or `le` between them, belongs to it: "vendredi 4 décembre" and "friday, dec 4th" are one token. When that date is another weekday, the date counts and the preview says which day it is (CAP-011). After a comma a year counts only when it is this year or later, so "dec 15, 2000 steps" keeps "2000 steps". Past-relative words ("yesterday", "hier") are not date tokens.
 - Accept: the date rows of the corpus pass in both languages, including QA43, QA44 and QF01.
 
 **CAP-005** · M1 · both — Time forms.
 
 | Form | Meaning |
 |---|---|
-| `15:30`, `15h30`, `15h`, `9am`, `9 am`, `3:30pm`, `3:30 pm` | That time |
+| `15:30`, `15h30`, `15h`, `15 h 30`, `15 h`, `9am`, `9 am`, `3:30pm`, `3:30 pm`, `9 p.m.` | That time |
+| `5 o'clock`; `à 10 heures`, `à 10 heures 30` | As `at 5`, `à 10` and `à 10:30` |
+| `8h et demie`, `8h et quart`, `9h moins le quart`, `midi et demi` | Half past, a quarter past, a quarter to |
 | `at 15`, `at 5` / `à 15`, `à 5` | A bare hour, valid only after `at` or `à`: 1 to 6 means afternoon (13:00 to 18:00), 7 to 23 is taken as written, 0 is midnight |
 | `at 3:30` / `à 3:30` | After `at` or `à`, an hour of 1 to 6 written `H:MM` also means afternoon (15:30). With a leading zero (`03:30`) or in the form `3h30` it is taken as written |
 | `noon` / `midi` | 12:00 |
-| `midnight` / `minuit` | 00:00 |
-| `morning` / `matin`, `afternoon` / `après-midi`, `evening` / `soir` | The matching day-part setting |
-| `8h du matin`, `3h de l'après-midi`, `8h du soir` (French) | The time with its day-part; `du` and `de l'` belong to the token only between a time and a day-part |
+| `midnight` / `minuit` | 00:00. With a date it is the night that ends that day: "dec 31 midnight" and "vendredi à minuit" are 00:00 of the day after |
+| `ce midi` | Today at 12:00 |
+| `from 2pm to 4pm`, `between 2 and 4pm`, `14h-16h` / `de 14h à 16h`, `entre 8h et 12h` | The first time; the words stay in the title. One of the two is written as a time, and a bare number takes the form of the other |
+| `morning` / `matin`, `afternoon` / `après-midi`, `après midi`, `aprem`, `evening` / `soir` | The matching day-part setting |
+| `8h du matin`, `3h de l'après-midi`, `8h du soir`; `8 in the evening` | The time with its day-part; `du`, `de l'` and `in the` belong to the token only between a time and a day-part |
+| `this morning`, `this afternoon`, `this evening` / `ce matin`, `cet après-midi` | Today at the day-part setting, also when that time has passed |
+| `tomorrow night`, `friday night` | That day, read as `tonight` is; `night` without a date directly before it stays text |
 | `tonight` / `ce soir` | Today at the `daypart_night` setting |
-| `in N min`, `in N minute(s)`, `in N hour(s)` / `dans N min`, `dans N minute(s)`, `dans N heure(s)` | Now plus N, rounded up to the minute |
+| `in N min`, `in N minute(s)`, `in N hour(s)`, `in 30m`, `in 2h`, `in 1h30`, `in an hour`, `in half an hour` / `dans N min`, `dans N minute(s)`, `dans N heure(s)`, `dans 2h`, `dans 1h30`, `dans une heure`, `dans une demi-heure`, `dans un quart d'heure` | Now plus N, rounded up to the minute |
 
 A day-part or `tonight` directly before or after a clock time is one token with it: it gives the date (`tonight` is today) and settles the half of the day. With `afternoon`, `evening` or `tonight` an hour of 1 to 11 without `am` or `pm` is taken after noon; with `morning` it stays before noon, also for hours 1 to 6 after `at`. With `tonight`, 12 is midnight and 1 to 3 are the small hours of the night that follows: "tonight at 12" is tomorrow at 00:00 and "tonight 1:30" is tomorrow at 01:30. "tomorrow evening 7:30" is 19:30 and "tomorrow morning at 5" is 05:00. With `evening` or `tonight`, `midnight` and a time that is before `day_start` as written (`1am`, `0h30`) belong to the night that follows, so the date is one day later: "tonight at midnight" is tomorrow at 00:00. `today` with `midnight` means the same.
 
 A number with none of these markers is never a time: "buy 2 apples" has no due.
 - Accept: the time rows of the corpus pass, including "meeting at 5" giving 17:00 and "buy 2 apples" giving no due.
 
-**CAP-006** · M1 · both — Resolution rules. Day words (`today`, `tomorrow`, weekday names, `in N days`) count from the current logical day (DAT-008): with a day that starts at 04:00, at 00:30 on 3 December the day is still 2 December, so "tomorrow 9:00" is 3 December, 09:00. The result is an ordinary calendar date and clock time. Between midnight and `day_start`, `today` or `tonight` with a time means the next instant at which the clock shows that time. A time with no date means the next instant at which the clock shows it, at least one minute ahead. A date with no time is an all-day due. A day and month with no year means the next such date that is not in the past. When several date tokens or several time tokens appear, the last one is used and the earlier ones stay in the title.
+**CAP-006** · M1 · both — Resolution rules. Day words (`today`, `tomorrow`, weekday names, `in N days`) count from the current logical day (DAT-008): with a day that starts at 04:00, at 00:30 on 3 December the day is still 2 December, so "tomorrow 9:00" is 3 December, 09:00. The result is an ordinary calendar date and clock time. Between midnight and `day_start`, `today` or `tonight` with a time means the next instant at which the clock shows that time. A time with no date means the next instant at which the clock shows it, at least one minute ahead. A date with no time is an all-day due. A day and month with no year means the next such date that is not in the past. When several date tokens or several time tokens appear, the last one is used and the earlier ones stay in the title. A written time wins over the usual hour of a part of the day, and a part beside a day word says which half of the day a clock elsewhere in the line means: "dinner at 8 with mum tomorrow evening" is due at 20:00.
 - Accept: at 10:00, "take pills at 8" resolves to tomorrow 08:00; on 2 December, "15/3" resolves to 15 March of the next year; the rows of the corpus with their own `now` pass.
 
 **CAP-007** · M2 · both — Recurrence forms, each producing the RRULE shown. Property order in the stored rule is always `FREQ`, `INTERVAL`, `BYDAY`, `BYMONTHDAY`, then `UNTIL` or `COUNT`; `INTERVAL` is omitted when it is 1.

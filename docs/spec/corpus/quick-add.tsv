@@ -146,7 +146,7 @@ QA80	M1	en	read the 5th chapter	read the 5th chapter	task	-	-	-	-	-	-	4	nudge	-	
 QA81	M1	en	dentist dec 15st	dentist dec 15st	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QA82	M1	en	call Sam tomorrow 9 am	call Sam	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
 QA83	M1	en	call Sam at 3:30 pm	call Sam	task	2026-12-02	15:30	-	-	-	-	4	nudge	-	0	-	-
-QA84	M1	en	call Sam at 13 pm	call Sam pm	task	2026-12-02	13:00	-	-	-	-	4	nudge	-	0	-	-
+QA84	M1	en	call Sam at 13 pm	call Sam at 13 pm	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QA85	M1	en	watch 9 amazing films	watch 9 amazing films	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QA86	M1	en	party tonight at 12	party	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
 QA87	M1	en	taxi tonight 1:30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
@@ -163,7 +163,7 @@ QF62	M1	fr	train demain 8h du matin	train	task	2026-12-03	08:00	-	-	-	-	4	nudge	
 QF63	M1	fr	dîner à 8h du soir	dîner	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
 QF64	M1	fr	sieste demain à 3h de l'après-midi	sieste	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-	-
 QF65	M1	fr	taxi demain 1h30 du matin	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
-QF66	M1	fr	courir 2h du parc au lac	courir du parc au lac	task	2026-12-03	02:00	-	-	-	-	4	nudge	-	0	-	-
+QF66	M1	fr	courir 2h du parc au lac	courir 2h du parc au lac	task	-	-	-	-	-	-	4	nudge	-	-	-	-
 QF67	M1	fr	acheter du pain matin	acheter du pain	task	2026-12-03	09:00	-	-	-	-	4	nudge	-	0	-	-
 QF68	M1	fr	taxi ce soir à 12h	taxi	task	2026-12-03	00:00	-	-	-	-	4	nudge	-	0	-	-
 QF69	M1	fr	taxi ce soir 1h30	taxi	task	2026-12-03	01:30	-	-	-	-	4	nudge	-	0	-	-
@@ -180,3 +180,105 @@ QF75	M1	fr	visite vendredi le 4	visite	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
 QA96	M1	en	dentist friday, december 4th at 9am	dentist	task	2026-12-04	09:00	-	-	-	-	4	nudge	-	0	-	-
 QA97	M1	en	dentist on friday 4/12	dentist	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
 QA98	M1	en	call Sam friday 2027-01-15	call Sam	task	2027-01-15	-	-	-	-	-	4	nudge	-	-	-	-
+QF76	M1	fr	sortir le gâteau dans 1h	sortir le gâteau	task	2026-12-02	11:00	-	-	-	-	4	nudge	-	0	-	-
+QF77	M1	fr	bouger la voiture dans 1h30	bouger la voiture	task	2026-12-02	11:30	-	-	-	-	4	nudge	-	0	-	-
+QF78	M1	fr	appeler Paul dans 45min	appeler Paul	task	2026-12-02	10:45	-	-	-	-	4	nudge	-	0	-	-
+QF79	M1	fr	rappeler dans une heure	rappeler	task	2026-12-02	11:00	-	-	-	-	4	nudge	-	0	-	-
+QF80	M1	fr	sortir le pain dans une demi-heure	sortir le pain	task	2026-12-02	10:30	-	-	-	-	4	nudge	-	0	-	-
+QF81	M1	fr	éteindre le four dans un quart d'heure	éteindre le four	task	2026-12-02	10:15	-	-	-	-	4	nudge	-	0	-	-
+QA99	M1	en	move the car in 2h	move the car	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-	-
+QA100	M1	en	stretch in 30m	stretch	task	2026-12-02	10:30	-	-	-	-	4	nudge	-	0	-	-
+QA101	M1	en	check the oven in 10 mins	check the oven	task	2026-12-02	10:10	-	-	-	-	4	nudge	-	0	-	-
+QA102	M1	en	call Sam in an hour	call Sam	task	2026-12-02	11:00	-	-	-	-	4	nudge	-	0	-	-
+QA103	M1	en	call Sam in half an hour	call Sam	task	2026-12-02	10:30	-	-	-	-	4	nudge	-	0	-	-
+QF82	M1	fr	dîner à 8h demain soir	dîner	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QF83	M1	fr	réveil 6h30 demain matin	réveil	task	2026-12-03	06:30	-	-	-	-	4	nudge	-	0	-	-
+QF84	M1	fr	dîner chez Paul à 20h samedi soir	dîner chez Paul	task	2026-12-05	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA104	M1	en	dinner at 8 tomorrow evening	dinner	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA105	M1	en	gym at 6 tomorrow morning	gym	task	2026-12-03	06:00	-	-	-	-	4	nudge	-	0	-	-
+QA106	M1	en	call Bob at 4 tomorrow afternoon	call Bob	task	2026-12-03	16:00	-	-	-	-	4	nudge	-	0	-	-
+QA107	M1	en	take pills at 8 in the evening	take pills	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA108	M1	en	tomorrow evening call mum at 8	call mum	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA109	M1	en	dinner at 8 with mum tomorrow evening	dinner with mum	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA110	M1	en	morning run at 8	morning run	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QA111	M1	en	call mum at 9 p.m.	call mum	task	2026-12-02	21:00	-	-	-	-	4	nudge	-	0	-	-
+QA112	M1	en	taxi tomorrow at 9 p.m.	taxi	task	2026-12-03	21:00	-	-	-	-	4	nudge	-	0	-	-
+QA113	M1	en	flight at 5 a.m.	flight	task	2026-12-03	05:00	-	-	-	-	4	nudge	-	0	-	-
+QA114	M1	en	flight friday 5:15 a.m.	flight	task	2026-12-04	05:15	-	-	-	-	4	nudge	-	0	-	-
+QF85	M1	fr	réunion demain à 15 h 30	réunion	task	2026-12-03	15:30	-	-	-	-	4	nudge	-	0	-	-
+QF86	M1	fr	réunion demain 15 h	réunion	task	2026-12-03	15:00	-	-	-	-	4	nudge	-	0	-	-
+QF87	M1	fr	appeler le notaire à 10 heures 30	appeler le notaire	task	2026-12-02	10:30	-	-	-	-	4	nudge	-	0	-	-
+QF88	M1	fr	petit déjeuner à 8h et demie	petit déjeuner	task	2026-12-03	08:30	-	-	-	-	4	nudge	-	0	-	-
+QF89	M1	fr	déjeuner midi et demi	déjeuner	task	2026-12-02	12:30	-	-	-	-	4	nudge	-	0	-	-
+QF90	M1	fr	train demain à 9h moins le quart	train	task	2026-12-03	08:45	-	-	-	-	4	nudge	-	0	-	-
+QF91	M1	fr	dîner à 8 heures du soir	dîner	task	2026-12-02	20:00	-	-	-	-	4	nudge	-	0	-	-
+QF92	M1	fr	taxi à 6 h du matin demain	taxi	task	2026-12-03	06:00	-	-	-	-	4	nudge	-	0	-	-
+QF93	M1	fr	médicament à 8 heures	médicament	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QA115	M1	en	team call at 5 o'clock	team call	task	2026-12-02	17:00	-	-	-	-	4	nudge	-	0	-	-
+QA116	M1	en	call Sam the day after tomorrow	call Sam	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
+QF94	M1	fr	rendre la clé après demain	rendre la clé	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
+QA117	M1	en	movie friday night at 8	movie	task	2026-12-04	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA118	M1	en	dinner tomorrow night 8:30	dinner	task	2026-12-03	20:30	-	-	-	-	4	nudge	-	0	-	-
+QA119	M1	en	dinner tomorrow night	dinner	task	2026-12-03	20:00	-	-	-	-	4	nudge	-	0	-	-
+QA120	M1	en	taxi friday night 1:30	taxi	task	2026-12-05	01:30	-	-	-	-	4	nudge	-	0	-	-
+QA121	M1	en	movie night at 8	movie night	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QF95	M1	fr	médecin lundi 14 à 9h	médecin	task	2026-12-14	09:00	-	-	-	-	4	nudge	-	0	-	-
+QF96	M1	fr	conseil de classe jeudi 17 à 18h	conseil de classe	task	2026-12-17	18:00	-	-	-	-	4	nudge	-	0	-	-
+QF97	M1	fr	lundi 14 rdv médecin	rdv médecin	task	2026-12-14	-	-	-	-	-	4	nudge	-	-	-	-
+QF98	M1	fr	médecin mardi 15	médecin	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA122	M1	en	haircut friday 11th	haircut	task	2026-12-11	-	-	-	-	-	4	nudge	-	-	-	-
+QA123	M1	en	haircut on friday the 11th at 3	haircut	task	2026-12-11	15:00	-	-	-	-	4	nudge	-	0	-	-
+QF99	M1	fr	acheter samedi 3 baguettes	acheter 3 baguettes	task	2026-12-05	-	-	-	-	-	4	nudge	-	-	-	-
+QA124	M1	en	report tuesday next week	report	task	2026-12-08	-	-	-	-	-	4	nudge	-	-	-	-
+QF100	M1	fr	rapport mardi de la semaine prochaine	rapport	task	2026-12-08	-	-	-	-	-	4	nudge	-	-	-	-
+QF101	M1	fr	rapport la semaine prochaine	rapport	task	2026-12-07	-	-	-	-	-	4	nudge	-	-	-	-
+QF102	M1	fr	loyer le 3 du mois prochain	loyer	task	2027-01-03	-	-	-	-	-	4	nudge	-	-	-	-
+QA125	M1	en	call the bank this afternoon	call the bank	task	2026-12-02	14:00	-	-	-	-	4	nudge	-	0	-	-
+QF103	M1	fr	appeler la banque cet après-midi	appeler la banque	task	2026-12-02	14:00	-	-	-	-	4	nudge	-	0	-	-
+QF104	M1	fr	appeler la banque ce matin	appeler la banque	task	2026-12-02	09:00	-	-	-	-	4	nudge	-	0	-	-
+QA126	M1	en	pay rent this friday	pay rent	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
+QF105	M1	fr	payer le loyer ce vendredi	payer le loyer	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
+QF106	M1	fr	déjeuner ce midi	déjeuner	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-	-
+QF107	M1	fr	visite 15 déc. 2027	visite	task	2027-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA127	M1	en	visa Dec. 15	visa	task	2026-12-15	-	-	-	-	-	4	nudge	-	-	-	-
+QF108	M1	fr	impôts 15 fév	impôts	task	2027-02-15	-	-	-	-	-	4	nudge	-	-	-	-
+QA128	M1	en	dentist sept 15	dentist	task	2027-09-15	-	-	-	-	-	4	nudge	-	-	-	-
+QF109	M1	fr	acheter un jeu pour Léo	acheter un jeu pour Léo	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF110	M1	fr	réserver un hôtel à la mer	réserver un hôtel à la mer	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF111	M1	fr	piscine mer 17h	piscine	task	2026-12-09	17:00	-	-	-	-	4	nudge	-	0	-	-
+QF112	M1	fr	piscine jeu	piscine	task	2026-12-03	-	-	-	-	-	4	nudge	-	-	-	-
+QA129	M1	en	buy sun cream	buy sun cream	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA130	M1	en	put the plants in the sun	put the plants in the sun	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA131	M1	en	charge the sat nav	charge the sat nav	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA132	M1	en	gym sat	gym	task	2026-12-05	-	-	-	-	-	4	nudge	-	-	-	-
+QF113	M1	fr	appeler le 06 12 34 56 78	appeler le 06 12 34 56 78	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF114	M1	fr	acheter un cadeau à 20 euros	acheter un cadeau à 20 euros	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF115	M1	fr	baisser le chauffage à 19 degrés	baisser le chauffage à 19 degrés	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA133	M1	en	look at 3 flats	look at 3 flats	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA134	M1	en	arrive at 12 Main Street	arrive at 12 Main Street	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA135	M1	en	lunch at 12 with Bob	lunch with Bob	task	2026-12-02	12:00	-	-	-	-	4	nudge	-	0	-	-
+QF116	M1	fr	à 8 appeler Paul	appeler Paul	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QA136	M1	en	buy 1/2 lb of butter	buy 1/2 lb of butter	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA137	M1	en	set up 24/7 support	set up 24/7 support	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF117	M1	fr	dentiste 3/4 à 9h	dentiste	task	2027-04-03	09:00	-	-	-	-	4	nudge	-	0	-	-
+QF118	M1	fr	faire 1h de sport	faire 1h de sport	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF119	M1	fr	réviser 2h	réviser 2h	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF120	M1	fr	cuire le rôti 1h30 dimanche	cuire le rôti 1h30	task	2026-12-06	-	-	-	-	-	4	nudge	-	-	-	-
+QA138	M1	en	walk 2h with the dog on sunday	walk 2h with the dog	task	2026-12-06	-	-	-	-	-	4	nudge	-	-	-	-
+QF121	M1	fr	travailler 8 heures	travailler 8 heures	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QF122	M1	fr	train demain 4h30	train	task	2026-12-03	04:30	-	-	-	-	4	nudge	-	0	-	-
+QF123	M1	fr	réunion demain de 14h à 16h	réunion de 14h à 16h	task	2026-12-03	14:00	-	-	-	-	4	nudge	-	0	-	-
+QF124	M1	fr	livraison entre 8h et 12h	livraison entre 8h et 12h	task	2026-12-03	08:00	-	-	-	-	4	nudge	-	0	-	-
+QF125	M1	fr	réunion demain 14h-16h	réunion 14h-16h	task	2026-12-03	14:00	-	-	-	-	4	nudge	-	0	-	-
+QF126	M1	fr	poser congés du 3/8 au 17/8	poser congés du 3/8 au 17/8	task	2027-08-03	-	-	-	-	-	4	nudge	-	-	-	-
+QF127	M1	fr	poser congés du 3 au 17 août	poser congés du 3 au 17 août	task	2027-08-03	-	-	-	-	-	4	nudge	-	-	-	-
+QA139	M1	en	workshop friday from 2pm to 4pm	workshop from 2pm to 4pm	task	2026-12-04	14:00	-	-	-	-	4	nudge	-	0	-	-
+QA140	M1	en	workshop friday from 2 to 4pm	workshop from 2 to 4pm	task	2026-12-04	14:00	-	-	-	-	4	nudge	-	0	-	-
+QA141	M1	en	workshop friday between 11 and 1pm	workshop between 11 and 1pm	task	2026-12-04	11:00	-	-	-	-	4	nudge	-	0	-	-
+QA142	M1	en	on call from monday to friday	on call from monday to friday	task	2026-12-07	-	-	-	-	-	4	nudge	-	-	-	-
+QF128	M1	fr	acheter de 2 à 4 kg de farine	acheter de 2 à 4 kg de farine	task	-	-	-	-	-	-	4	nudge	-	-	-	-
+QA143	M1	en	submit form tomorrow at midnight	submit form	task	2026-12-04	00:00	-	-	-	-	4	nudge	-	0	-	-
+QA144	M1	en	party dec 31 midnight	party	task	2027-01-01	00:00	-	-	-	-	4	nudge	-	0	-	-
+QF129	M1	fr	rendre le devoir vendredi à minuit	rendre le devoir	task	2026-12-05	00:00	-	-	-	-	4	nudge	-	0	-	-
+QF130	M1	fr	payer le loyer avant vendredi	payer le loyer	task	2026-12-04	-	-	-	-	-	4	nudge	-	-	-	-
+QF131	M1	fr	arriver vers 15h	arriver	task	2026-12-02	15:00	-	-	-	-	4	nudge	-	0	-	-
