@@ -487,7 +487,8 @@ def frozen():
             backup()
             if "Freezing" not in (said := sh(f"am freeze --sticky {owner}")):
                 raise RuntimeError(f"the app of the folder was not frozen: {said}")
-            time.sleep(3)
+            # Android keeps the connection of the backup before for some seconds, and would end the lab with that app.
+            time.sleep(12)
             ok, refused, error = backup(**how)
             kind = "with a second try" if wanted else "with one try"
             log(f"{kind}: written {ok}, {refused} refused, {error}")
@@ -575,7 +576,7 @@ def days():
     files = [e for e in events("backup", data) if e["data"]["period"] == "24h" and e["data"]["ok"] and e["data"]["opened_since_boot"] is False]
     refused = [e["data"]["importance"] for e in events("backup_refused", data)]
     log(f"reminders {late} ms late, pages {pages}, {len(files)} daily files, closing notification {shown}")
-    log(f"{len(refused)} calls refused by the frozen app of the folder, at importance {refused}")
+    log(f"{len(refused)} calls that the app of the folder did not answer, at importance {refused}")
     log("files: " + sh("ls /sdcard/Documents"))
     sh("dumpsys deviceidle unforce; dumpsys battery reset; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
     sh("cmd statusbar expand-notifications")

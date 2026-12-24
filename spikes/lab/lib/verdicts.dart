@@ -409,7 +409,7 @@ Verdict backup(Json report) {
     '${daily.length} files of the daily job without opening the app',
     if (helpedCount > 0) '$helpedCount of them within an hour of an alarm',
     '${files('6h').length} of the six-hour job',
-    if (refused > 0) '$refused calls refused by the frozen app of the folder',
+    if (refused > 0) '$refused calls that the app of the folder did not answer',
     if (failures.isNotEmpty) '${failures.length} failures (${_data(failures.last)['error']})',
   ].join(', ');
   // The job comes at least 24 hours after its last run, and later when the phone sleeps.

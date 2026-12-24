@@ -416,13 +416,13 @@ void main() {
       expect(v.text, allOf(contains('0 files of the daily job'), contains('3 of the six-hour job')));
     });
 
-    test('calls that the frozen app of the folder refused are named, and decide nothing', () {
+    test('calls that the app of the folder did not answer are named, and decide nothing', () {
       Json refused(int d, {String period = '24h'}) =>
           _event('backup_refused', {'period': period, 'attempt': 1}, at: noon(d) - 1000);
       final v = judge([refused(20), refused(22), day(22), day(23), refused(24), day(24)], from: 21);
       expect(v.ok, isTrue);
-      expect(v.text, contains('2 calls refused by the frozen app of the folder'));
-      expect(judge([day(22)]).text, isNot(contains('refused')));
+      expect(v.text, contains('2 calls that the app of the folder did not answer'));
+      expect(judge([day(22)]).text, isNot(contains('did not answer')));
       // The emulator freezes that app on purpose, and one of those runs has to fail.
       final onPurpose = judge([
         refused(22, period: 'frozen'),
