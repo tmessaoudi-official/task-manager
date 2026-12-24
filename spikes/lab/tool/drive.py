@@ -150,8 +150,7 @@ def root():
 
 
 def power_cycle():
-    """Restarts as a person does. `adb reboot` skips the orderly end, and what the system or the home screen saved in the
-    last minute is lost: a widget placed just before it was gone afterwards."""
+    """Restarts as a person does. `adb reboot` skips the orderly end, and with it what the system would have saved."""
     before = sh("cat /proc/sys/kernel/random/boot_id")
     sh("sync; svc power reboot", check=False)
     # Without a phone the answer is empty; only another id proves that this is not the old boot, still going down.
@@ -209,6 +208,10 @@ def place_widget():
     send("ui", test="pin")
     tap("add automatically|add to home screen|add")
     wait_for("widget placed", lambda: report()["condition"]["widget_count"] > 0, 30)
+    # The home screen saves the widget when it is next shown; one that it has not saved is thrown away at a restart.
+    sh("input keyevent KEYCODE_HOME")
+    time.sleep(8)
+    shot("widget-placed")
     open_app()
 
 

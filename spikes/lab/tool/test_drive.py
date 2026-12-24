@@ -19,11 +19,13 @@ DAY = 86_400_000
 
 
 class Phone:
-    """Answers adb. Its clock is also the one of the driver: sleeping moves it on."""
+    """Answers adb. Its clock is also the one of the driver: sleeping moves it on. Its home screen saves a new widget when it
+    is next shown, and forgets one that it has not saved when the phone restarts (seen on API 31 and 36, run 51410402667)."""
 
     def __init__(self, gestures=99, removable=True, restarts=True, widget=True, jobs=True):
         self.now, self.boot, self.going_down = 1_800_000_000.0, 1, 0
-        self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, widget, jobs
+        self.gestures, self.removable, self.restarts, self.widget, self.jobs = gestures, removable, restarts, False, jobs
+        self.home_works, self.saved_widget = widget, False
         self.recent, self.awake, self.charging, self.offset, self.pin = True, True, True, 0, False
         self.test, self.plan, self.turns, self.began = "", [], [], 0
         self.fired, self.pages, self.files, self.unlocked, self.commands = set(), set(), 0, True, []
@@ -59,6 +61,7 @@ class Phone:
             return f"boot-{self.boot}"
         if command == "svc power reboot" and self.restarts:
             self.boot, self.going_down, self.unlocked = self.boot + 1, self.now + 40, not self.pin
+            self.widget = self.saved_widget
         elif command == "getprop sys.boot_completed":
             return "1"
         elif command == "wm size":
@@ -70,6 +73,8 @@ class Phone:
             self.recent = False
         elif command == "dumpsys activity recents":
             return "* Recent #0: Task{cfc8839 #9 type=standard A=10216:app.nagdone.lab}" if self.recent else "Recent tasks"
+        elif command == "input keyevent KEYCODE_HOME":
+            self.saved_widget = self.widget and self.home_works
         elif command.startswith("locksettings"):
             self.pin = "set-pin" in command
         elif command == "getprop sys.user.0.ce_available":
@@ -95,6 +100,8 @@ class Phone:
                 self.test = re.search(r"--es test (\w+)", command).group(1)
                 count, first, gap = (int(re.search(rf"--ei {name} (\d+)", command).group(1)) for name in ("n", "first", "gap"))
                 self.plan = [self.wall() + (first + gap * n) * 1000 for n in range(count)]
+            elif "--es test pin" in command:
+                self.widget = True
             elif "--es test widget_restart" in command:
                 self.turns = [self.wall() + 630_000]
             elif "--es cmd backup" in command:
@@ -133,7 +140,7 @@ class Steps(unittest.TestCase):
     def play(self, step, **how):
         phone, out = Phone(**how), io.StringIO()
         drive.time, drive.adb = phone, phone.adb
-        drive.place_widget = drive.choose_folder = lambda: None
+        drive.choose_folder, drive.tap = lambda: None, lambda *_: None
         drive.tap_step = phone.start_days
         with contextlib.redirect_stdout(out):
             try:
