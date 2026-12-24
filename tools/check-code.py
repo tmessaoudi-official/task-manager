@@ -5,11 +5,13 @@
   files         Kotlin never names the app database, Dart never names the native store (DAT-006)
   channels      no hand-written platform channel outside generated files (AND-005)
   strings       no text in widget code (PRD-006): a string literal holds values only, or stands where nobody reads it,
-                or its line says `// not shown: why`
-  translations  English and French have the same entries (PRD-006)
-  clock         the time is read in one file only (QLT-005)
-  dependencies  no resolved package asks for the network or has the name of a known collector (SAF-011), and chapter
-                15 pins every direct one, so that adding one is a decision (QLT-013)
+                or its line says `// not shown: why`; none in the calls that fill a notification in Kotlin
+  translations  English and French have the same entries with the same values in them, and plurals that suit French
+                (PRD-006); an entry that reads the same in both says `"x-same": true` in its English details
+  clock         the time is read in one file only, and domain and data code builds no time in the zone of the device
+                (QLT-005)
+  dependencies  no resolved package asks for the network or has the name of a known collector (SAF-011), and the app
+                and the plugin name exactly the versions of chapter 15, so that adding one is a decision (QLT-013)
   permissions   the release package declares exactly the list of AND-002; only with --permissions FILE
 
 Usage: python3 tools/check-code.py [--permissions FILE]
@@ -153,8 +155,12 @@ def check_layers():
 CHANNEL = re.compile(
     r"\b(Optional)?(Method|Event|BasicMessage)Channel\s*[<(]|[bB]inaryMessenger\s*[?!]*\.\s*(send|setMessageHandler)\b"
 )
-CLOCK_READ = re.compile(r"\b(TZ)?DateTime\s*\.\s*(now|timestamp)\b")
-DEVICE_ZONE = re.compile(r"\.toLocal\(|\.timeZone(Offset|Name)\b|\btz\.local\b|package:clock/")
+CLOCK_READ = re.compile(r"\b((TZ)?DateTime\s*\.\s*(now|timestamp)|TimeOfDay\s*\.\s*now)\b|\.v[17]\(\s*\)")
+DEVICE_ZONE = re.compile(
+    r"\.toLocal\(|\.timeZone(Offset|Name)\b|\btz\.local\b|package:clock/|(?<![\w.])DateTime\s*\(|\bDateTime\.(try)?[pP]arse\(|"
+    r"\bDateTime\.from(Milli|Micro)secondsSinceEpoch\((?![^;]*isUtc:\s*true)"
+)
+NOTIFICATION_TEXT = re.compile(r"\.\s*(setContent(Title|Text)|setSubText|setTicker|addAction|bigText)\s*\([^)]*\"[^\"]*[A-Za-z]")
 
 
 def check_text():
@@ -166,6 +172,7 @@ def check_text():
     for path in sources(".kt"):
         report("files", path, path.read_text(), re.compile(r"nagdone\.db"), "native code opens only the native store")
         report("channels", path, path.read_text(), CHANNEL, "channels are generated")
+        report("strings", path, path.read_text(), NOTIFICATION_TEXT, "texts come from the resources")
     for path in sources(".dart"):
         report("files", path, path.read_text(), re.compile(r"native\.db"), "Dart opens only the app database")
         report("channels", path, path.read_text(), CHANNEL, "channels are generated")
@@ -181,6 +188,9 @@ NAME = re.compile(r"(Key(<[^()]*>)?\(|\b(path|debugLabel|restorationId):|\.(go|p
 
 
 def check_strings():
+    for path in sorted((LIB / "l10n").glob("*.dart")):
+        if ".g." not in path.name:
+            fail("strings", path, 0, "only generated code belongs in lib/l10n")
     for path in [LIB / "main.dart", *sorted((LIB / "ui").rglob("*.dart"))]:
         if ".g." in path.name:
             continue
@@ -193,21 +203,72 @@ def check_strings():
                     fail("strings", path, line, f"{text.strip()[:60]!r} belongs in lib/l10n")
 
 
+def values_in(text):
+    """The names of the values that a message shows or counts."""
+    branches = re.sub(r"(\b(zero|one|two|few|many|other)|=\d+)\s*\{", "<", text)
+    return set(re.findall(r"\{\s*(\w+)\s*[,}]", branches))
+
+
 def check_translations():
-    english, french = ({k for k in json.loads((LIB / f"l10n/app_{l}.arb").read_text()) if k[0] != "@"} for l in ("en", "fr"))
-    for key in sorted(english ^ french):
+    english, french = (json.loads((LIB / f"l10n/app_{language}.arb").read_text()) for language in ("en", "fr"))
+    names = [{key for key in texts if key[0] != "@"} for texts in (english, french)]
+    for key in sorted(names[0] ^ names[1]):
         fail("translations", LIB / f"l10n/app_{'fr' if key in english else 'en'}.arb", 0, f"{key} is missing")
+    for key in sorted(names[0] & names[1]):
+        path = LIB / "l10n/app_fr.arb"
+        if not english[key].strip() or not french[key].strip():
+            fail("translations", path, 0, f"{key} is empty")
+        elif english[key] == french[key] and not english.get(f"@{key}", {}).get("x-same"):
+            fail("translations", path, 0, f"{key} is still in English")
+        if values_in(english[key]) != values_in(french[key]):
+            fail("translations", path, 0, f"{key} does not show the same values as in English")
+        for text in (english[key], french[key]):
+            # French counts 0 as one, so a branch for exactly 1 hides the number that is shown.
+            if re.search(r",\s*plural\s*,", text) and ("=1{" in text.replace(" ", "") or not re.search(r"\bone\s*\{", text)):
+                fail("translations", path, 0, f"{key} needs a branch one{{...}}, not =1{{...}}")
+
+
+def pinned_versions():
+    """Package name to version, from the tables of sections 15.1 and 15.2."""
+    pins = {}
+    for line in (ROOT / "docs/spec/15-pins.md").read_text().split("\n## 15.3 ")[0].splitlines():
+        cells = [cell.strip() for cell in line.split("|")[1:3]]
+        if len(cells) == 2 and cells[0].startswith("`"):
+            pins.update(zip(re.findall(r"`(\w+)`", cells[0]), cells[1].split(" / ")))
+        elif len(cells) == 2 and (named := re.match(r"`(\w+)` ([\w.+-]+)", cells[1])):
+            pins[named[1]] = named[2]
+    return pins
+
+
+def check_versions(pubspec, pins):
+    text = pubspec.read_text()
+    if re.search(r"^dependency_overrides:", text, re.M):
+        fail("dependencies", pubspec, 0, "overrides a dependency")
+    for section, exact in (("dependencies", True), ("dev_dependencies", False)):
+        block = re.search(rf"^{section}:\n((?:[ \t]+.*\n|[ \t]*#.*\n|\n)*)", text + "\n", re.M)
+        for name, version, nested in re.findall(r"^  (\w+):[ \t]*(.*)\n((?:    .*\n)*)", block[1] if block else "", re.M):
+            if nested.strip() in ("sdk: flutter", "path: ../packages/nagdone_native"):
+                continue
+            version = version.strip("'\" ")
+            if name in pins or exact:
+                if version != pins.get(name):
+                    fail("dependencies", pubspec, 0, f"{name} {version or '(no version)'}: chapter 15 (docs/spec/15-pins.md) "
+                         f"says {pins.get(name, 'nothing about it')}")
+            elif not re.fullmatch(r"\^?\d+\.\d+\.\d+[\w.+-]*", version):
+                fail("dependencies", pubspec, 0, f"{name} needs a version from pub.dev")
 
 
 def check_dependencies():
     config = APP / ".dart_tool/package_config.json"
     if not config.exists():
         sys.exit("run `flutter pub get` in app/ first")
-    pins = (ROOT / "docs/spec/15-pins.md").read_text().split("\n## 15.3 ")[0]
-    direct = re.search(r"^dependencies:\n(.*?)^\w", (APP / "pubspec.yaml").read_text() + "\nend", re.M | re.S).group(1)
-    for name in re.findall(r"^  (\w+): *[\d^\"']", direct, re.M):
-        if f"`{name}`" not in pins:
-            fail("dependencies", APP / "pubspec.yaml", 0, f"{name} is not pinned in chapter 15 (docs/spec/15-pins.md)")
+    pins = pinned_versions()
+    for pubspec in (APP / "pubspec.yaml", ROOT / "packages/nagdone_native/pubspec.yaml"):
+        check_versions(pubspec, pins)
+    for path in sources(".gradle.kts"):
+        for name in re.findall(r"[\"']([\w.-]+:[\w.-]+):[\w.+-]+[\"']", path.read_text()):
+            if COLLECTORS.search(name):
+                fail("dependencies", path, 0, f"{name} is a package that collects data")
     for package in json.loads(config.read_text())["packages"]:
         if COLLECTORS.search(package["name"]):
             fail("dependencies", APP / "pubspec.yaml", 0, f"{package['name']} is a package that collects data")

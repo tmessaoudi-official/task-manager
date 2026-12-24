@@ -37,10 +37,24 @@ def package(name, permission=None, manifest="src/main"):
     return change
 
 
-def dependency(name):
+def dependency(name, version="1.0.0", where="app", section="dependencies"):
     def change(root):
-        path = root / "app/pubspec.yaml"
-        path.write_text(path.read_text().replace("dependencies:\n", f"dependencies:\n  {name}: 1.0.0\n", 1))
+        path = root / where / "pubspec.yaml"
+        text = path.read_text()
+        assert f"\n{section}:\n" in text
+        path.write_text(text.replace(f"\n{section}:\n", f"\n{section}:\n  {name}: {version}\n", 1))
+    return change
+
+
+def translate(english, french, **details):
+    """One entry more, in both languages."""
+    def change(root):
+        for language, value in (("en", english), ("fr", french)):
+            path = root / f"app/lib/l10n/app_{language}.arb"
+            data = json.loads(path.read_text()) | {"extra": value}
+            if language == "en":
+                data["@extra"] = details
+            path.write_text(json.dumps(data))
     return change
 
 
@@ -119,7 +133,38 @@ CASES = [
         'fun f(b: B) = b.binaryMessenger.setMessageHandler("x") { m, r -> r.reply(null) }\n'), "channels"),
     ("a dependency that chapter 15 does not name", dependency("statsig"), "dependencies"),
     ("a dependency that chapter 15 turned down", dependency("home_widget"), "dependencies"),
-    ("a dependency that chapter 15 names", dependency("go_router"), None),
+    ("a dependency in the version of chapter 15", dependency("go_router", "18.2.1"), None),
+    ("a dependency in another version", dependency("go_router"), "dependencies"),
+    ("a dependency in any version", dependency("go_router", "any"), "dependencies"),
+    ("a dependency with no version", dependency("go_router", ""), "dependencies"),
+    ("a dependency in a range of versions", dependency("go_router", "^18.2.1"), "dependencies"),
+    ("a dependency from a git address", dependency("go_router", "\n    git: https://example.org/x.git"), "dependencies"),
+    ("a dependency of the plugin", dependency("statsig", where="packages/nagdone_native"), "dependencies"),
+    ("a development package from a git address", dependency("lints", "\n    git: https://example.org/x.git",
+        section="dev_dependencies"), "dependencies"),
+    ("an overridden dependency", lambda root: (root / "app/pubspec.yaml").write_text(
+        (root / "app/pubspec.yaml").read_text() + "\ndependency_overrides:\n  intl: 0.20.3\n"), "dependencies"),
+    ("a collector in the plugin's Gradle file", lambda root: (root / "packages/nagdone_native/android/extra.gradle.kts").write_text(
+        'dependencies { implementation("com.google.firebase:firebase-analytics:1.0") }\n'), "dependencies"),
+    ("a French text that is empty", translate("Hello", ""), "translations"),
+    ("a French text that is still English", translate("Good morning", "Good morning"), "translations"),
+    ("a word that is the same in French", translate("Notes", "Notes", **{"x-same": True}), None),
+    ("a French text that lost its value", translate("Hello {who}", "Bonjour"), "translations"),
+    ("a French plural for one only", translate("{n, plural, one{1 task} other{{n} tasks}}",
+        "{n, plural, =1{1 tâche} other{{n} tâches}}"), "translations"),
+    ("a plural in both languages", translate("{n, plural, one{{n} task} other{{n} tasks}}",
+        "{n, plural, one{{n} tâche} other{{n} tâches}}"), None),
+    ("hand-written code among the translations", dart("l10n/labels.dart", "const hello = 'Hello';"), "strings"),
+    ("text in a notification", add(KOTLIN, 'fun f(b: B) = b.setContentTitle("Reminder")\n'), "strings"),
+    ("text on a notification button", add(KOTLIN, 'fun f(b: B) = b.addAction(0, "Snooze 10 min", intent)\n'), "strings"),
+    ("a notification text from the resources", add(KOTLIN, "fun f(b: B) = b.setContentTitle(context.getString(R.string.reminder))\n"), None),
+    ("a local time built by domain code", dart("domain/x.dart", "final a = DateTime(2027, 3, 28, 9);"), "clock"),
+    ("a local time read from text", dart("domain/x.dart", "final a = DateTime.parse(text);"), "clock"),
+    ("a local time from a number", dart("data/x.dart", "final a = DateTime.fromMillisecondsSinceEpoch(at);"), "clock"),
+    ("an instant from a number", dart("data/x.dart", "final a = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true);",
+        "final b = DateTime.utc(2027, 3, 28);"), None),
+    ("the time of day of the device", dart("ui/x.dart", "final a = TimeOfDay.now();"), "clock"),
+    ("an id that reads the clock itself", dart("data/x.dart", "final a = const Uuid().v7();"), "clock"),
 ]
 
 
