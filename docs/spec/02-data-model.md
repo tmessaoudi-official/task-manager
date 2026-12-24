@@ -87,7 +87,7 @@ The full-text index `items_fts` is derived from `items` by triggers and is rebui
 - `reminders.once` marks a Moment reminder added by the "At a Moment" snooze; it is soft-deleted when the task is completed, skipped or dropped (ADP-012).
 - No fire instant is stored on a reminder. The instant is computed (REM-002) and stored on the run as `reminder_runs.scheduled_at`. This resolves the contradiction in the research report, which stored a UTC fire time next to a rule forbidding it.
 - `reminder_runs.occurrence_key` identifies the occurrence: the scheduled local date-time for timed runs, `m:<epoch ms>` for Moment runs. The pair (reminder, occurrence) is unique, which makes run creation idempotent; a row that ended as `cancelled` goes live again when its occurrence is needed again (REM-003).
-- `reminder_runs.outcome` is the ledger result (NAG-013). `reminder_runs.in_ledger` is 0 for whisper-level runs and for runs on notes.
+- `reminder_runs.outcome` is the ledger result (NAG-013). `reminder_runs.in_ledger` is 1 when the run makes a promise and 0 otherwise: for whisper-level runs, for runs on notes, and for reminders other than the one that stands for the due (NAG-018).
 - The scheduler's working copy of a live run is its `run_state` row in the native store (section 2.4).
 - A `snoozed` event records the choice taken in `item_events.to_value` and where it was taken in `item_events.from_value` (ADP-010).
 

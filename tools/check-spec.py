@@ -12,7 +12,8 @@ It proves form, not product quality:
   5. relative Markdown links resolve;
   6. docs/spec/schema.sql executes in SQLite, follows the sync-readiness rules, and passes a smoke test;
   7. every `table.column` named in a chapter exists in the schema, and every table is documented;
-  8. the corpus files are well formed, the nag-plan vectors match tools/nag_plan.py, and the
+  8. the corpus files are well formed, the nag-plan vectors match tools/nag_plan.py, the outcome rows match
+     tools/promises.py, and the
      adaptive-rule vectors match tools/adapt_rules.py, with every rule named in chapter 16;
      the recurrence rows use rules of REC-002 and carry the instants of REM-002;
   9. no chapter plans a paid or hosted AI service (ruling R8);
@@ -38,7 +39,7 @@ REQUIRED = [
     "05-tasks-notes.md", "06-moments.md", "07-insight.md", "08-screens.md", "09-android.md",
     "10-iphone.md", "11-data-safety.md", "12-quality.md", "13-milestones.md", "14-later-phases.md",
     "15-pins.md", "16-adaptive.md", "schema.sql", "schema-native.sql",
-    "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv", "corpus/adaptive.tsv",
+    "corpus/quick-add.tsv", "corpus/commitments.tsv", "corpus/nag-plan.tsv", "corpus/adaptive.tsv", "corpus/outcomes.tsv",
     "corpus/recurrence.tsv",
 ]
 PREFIXES = "PRD DAT REM NAG CAP TSK NTE REC MOM INS UIX AND IOS SAF QLT SPK LTR ADP".split()
@@ -72,6 +73,7 @@ PAID_AI = [
     (re.compile(r"\b(Anthropic|OpenAI|ChatGPT|Claude|Haiku)\b"), "AI vendor or model name"),
     (re.compile(r"paid option for [^.]*\bAI\b"), "AI in a paid option"),
 ]
+OUTCOMES_HEADER = "id since repeat due reminders level start actions until alerts runs card note".split()
 ADAPTIVE_HEADER = ["id", "rule", "since", "input", "expected", "note"]
 # One owner per database file (DAT-006): the app database is opened by Dart only, the native store by native code only.
 APP_REQUIRED_TABLES = {"backup_log", "applied_actions"}
@@ -390,7 +392,7 @@ def smoke(db):
 
 
 # The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.
-CORPUS_ROWS = {"quick-add.tsv": 128, "commitments.tsv": 36, "nag-plan.tsv": 13, "adaptive.tsv": 77, "recurrence.tsv": 142}
+CORPUS_ROWS = {"quick-add.tsv": 128, "commitments.tsv": 36, "nag-plan.tsv": 13, "outcomes.tsv": 46, "adaptive.tsv": 77, "recurrence.tsv": 142}
 
 
 def is_date(text):
@@ -523,9 +525,42 @@ def check_corpus():
             fail("docs/spec/corpus/nag-plan.tsv row %d (%s)" % (number, row_id), "expected plan differs from tools/nag_plan.py: %s" % actual)
     if levels != set(nag_plan.OFFSETS):
         fail("docs/spec/corpus/nag-plan.tsv", "must cover every level: %s" % ", ".join(sorted(nag_plan.OFFSETS)))
+    counts["outcomes"] = check_outcomes()
     counts["adaptive"] = check_adaptive()
     counts["recurrence"] = check_recurrence()
     return counts
+
+
+def check_outcomes():
+    """Every row of outcomes.tsv must equal the reference, and every outcome must appear with and without a promise."""
+    where = "docs/spec/corpus/outcomes.tsv"
+    header, rows = read_tsv("outcomes.tsv")
+    if header != OUTCOMES_HEADER:
+        fail(where, "header must be: %s" % " ".join(OUTCOMES_HEADER))
+        return len(rows)
+    spec = importlib.util.spec_from_file_location("promises", ROOT / "tools" / "promises.py")
+    promises = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(promises)
+    if len({row[0] for row in rows}) != len(rows):
+        fail(where, "duplicate row id")
+    seen = set()
+    for number, row in enumerate(rows, 2):
+        at = "%s row %d (%s)" % (where, number, row[0])
+        if row[1] not in ("M1", "M2"):
+            fail(at, "unknown milestone '%s'" % row[1])
+        try:
+            actual = promises.play(*row[1:9])
+        except Exception as error:  # a malformed input cell is a finding, not a crash
+            fail(at, "tools/promises.py cannot read the input: %s" % error)
+            continue
+        for name, expected, found in zip(OUTCOMES_HEADER[9:12], row[9:12], actual):
+            if expected != found:
+                fail(at, "expected %s differ from tools/promises.py: %s" % (name, found))
+        seen.update(re.findall(r"[a-z]+(?:/info)?(?=,|$)", row[10]))
+    for outcome in ("kept", "late", "broken", "moved", "released", "cancelled"):
+        if outcome not in {result.split("/")[0] for result in seen}:
+            fail(where, "no row ends as '%s'" % outcome)
+    return len(rows)
 
 
 def check_adaptive():

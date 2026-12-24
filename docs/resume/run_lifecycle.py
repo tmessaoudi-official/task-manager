@@ -1,4 +1,4 @@
-"""REM-003 and UIX-010 on the real schema: every path that ends an unfired run must name what brings it back."""
+"""REM-003, REC-010 and UIX-010 on the real schema: every path that ends an unfired run must name what brings it back."""
 import itertools, pathlib, sqlite3, sys
 from datetime import datetime as D, timedelta as T
 SCHEMA=(pathlib.Path(__file__).resolve().parents[1]/'spec'/'schema.sql').read_text(encoding='utf-8')
@@ -36,7 +36,9 @@ class App:
             if not ahead:
                 allday=s.db.execute("SELECT due_kind FROM items").fetchone()[0]=='date'
                 late=k>s.edited and (s.old or not allday or k>s.setting_at)
-                if late and not s.db.execute('SELECT 1 FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone() and s.edited: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,ms(k)))
+                row=s.db.execute('SELECT id,outcome FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone()
+                if late and s.edited and row and not s.old and row[0] not in s.posted and row[1] in ('kept','cancelled'): s.live(row[0],k)   # ended before its time, and no pass ran until after it
+                if late and not row and s.edited: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,ms(k)))
                 continue
             old=s.db.execute('SELECT id,outcome FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone()
             if old:
@@ -145,5 +147,14 @@ for n,f in [('undo when the task had no run',undo_without_run('written')),('undo
 for n,f in [('counted from completion, same key',after_completion_same_key(False)),('reopened after its reminder was removed',reopen_without_reminder(False)),('setting moved past fired reminders',setting_makes_past_run(False)),('run never made is caught up',never_made),('undo of a reschedule after the fire',undo_after_fire)]: t(n,f)
 for n,f in [('counted from completion, same key',after_completion_same_key(True)),('reopened after its reminder was removed',reopen_without_reminder(True)),('setting moved past fired reminders',setting_makes_past_run(True))]:
     good,rows=f(); res.append(not good); print('OLD RULE', 'fails as reported' if not good else 'UNEXPECTEDLY PASSES', n, rows)
+def ring_then(what, pass_at):     # REC-010: Monday ignored, its run closed, Tuesday's ring waits; then Done or Skip on Tuesday at 08:00
+    def f():
+        a=App(); a.edited='2026-12-01T00:00'; a.rem(); a.item(due_date='2026-12-07',due_time='09:00'); a.now='2026-12-07T08:00'; a.run_pass()
+        a.now='2026-12-08T04:00'; a.end(a.db.execute("SELECT id FROM reminder_runs").fetchone()[0],'broken'); a.item(due_date='2026-12-08'); a.run_pass()   # the ring has the key of Tuesday
+        a.now='2026-12-08T08:00'; a.end_all(what); a.edited=a.now; a.now=pass_at; a.run_pass()                  # the due moves on to Tuesday: the same key
+        return a.rows()==[('2026-12-07T09:00','broken'),('2026-12-08T09:00','live')],a.rows()
+    return f
+for n,f in [('Done before the ring',ring_then('kept','2026-12-08T08:01')),('Skip before the ring',ring_then('cancelled','2026-12-08T08:01')),
+ ('Done before the ring, pass after it',ring_then('kept','2026-12-08T09:30')),('Skip before the ring, pass after it',ring_then('cancelled','2026-12-08T09:30'))]: t(n,f)
 ok,rows=recurring(True)(); print('CONTROL reviving any outcome wrongly rings:', not ok, rows)
 sys.exit(not all(res) or ok)

@@ -23,7 +23,7 @@ This is the implementation spec for Nagdone: a phone app for tasks and notes who
 | 14 | [Later phases](14-later-phases.md) | Phases 2 to 4 at interface level |
 | 15 | [Version pins](15-pins.md) | Every version number, with its source |
 | 16 | [Adaptive behaviour](16-adaptive.md) | The rules by which the app adjusts to its user, and what each may do by itself |
-| — | `corpus/` | Test data that defines expected behaviour: `quick-add.tsv`, `commitments.tsv`, `nag-plan.tsv`, `adaptive.tsv`, `recurrence.tsv` |
+| — | `corpus/` | Test data that defines expected behaviour: `quick-add.tsv`, `commitments.tsv`, `nag-plan.tsv`, `outcomes.tsv`, `adaptive.tsv`, `recurrence.tsv` |
 
 Suggested reading order for a developer starting M1: 1, 2, 3, then 4 and 5 (tasks, and the notes requirements tagged M1), 8, 9, 12, 13. Chapter 16 is not needed before M2.
 
@@ -50,7 +50,7 @@ python3 tools/check-spec.py            # structure, cross-references, schemas, c
 python3 tools/check-spec.py --list M1  # the requirements of one milestone
 ```
 
-The checker verifies that every requirement has the form above, that every ID referenced exists, that no placeholder wording remains, that links resolve, that both schema files execute and keep their rules (text ids, deferrable foreign keys, one owner per file), that every table and column named in a chapter exists, that the corpora are well formed, that `nag-plan.tsv` matches the reference implementation `tools/nag_plan.py` and `adaptive.tsv` matches `tools/adapt_rules.py`, and that no chapter plans a paid AI service (ruling R8). It checks form, not sense: it cannot tell whether a requirement is right.
+The checker verifies that every requirement has the form above, that every ID referenced exists, that no placeholder wording remains, that links resolve, that both schema files execute and keep their rules (text ids, deferrable foreign keys, one owner per file), that every table and column named in a chapter exists, that the corpora are well formed, that `nag-plan.tsv` matches the reference implementation `tools/nag_plan.py`, `outcomes.tsv` matches `tools/promises.py` and `adaptive.tsv` matches `tools/adapt_rules.py`, and that no chapter plans a paid AI service (ruling R8). It checks form, not sense: it cannot tell whether a requirement is right.
 
 ## Glossary
 
@@ -58,7 +58,7 @@ The checker verifies that every requirement has the form above, that every ID re
 |---|---|
 | Item | A task or a note. |
 | Reminder | A rule for when to alert about an item. |
-| Run | One occurrence of a reminder playing out; also one promise in the ledger. |
+| Run | One occurrence of a reminder playing out; at most one for each due is also a promise in the ledger (NAG-018). |
 | Chain, step, fire | The ordered alerts of a run; one position in it; one alert actually posted. |
 | Level | How hard a run insists: whisper, nudge, nag, alarm. |
 | Pass | A full recomputation of what should be armed. |
