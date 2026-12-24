@@ -52,7 +52,7 @@ The order below differs from the order in the app; the second column says in whi
 | 11 | 2 | Restart with restricted battery use | Leave battery use restricted. **Start**, restart the phone at once and unlock it. Leave the lab closed for 17 minutes, then open it. Now **set battery use back as it was**. | 17 min |
 | 12 | 3 | App closed | **Start**, close the app. Use your phone for other things meanwhile. | 35 min |
 | 13 | 4 | Connect and disconnect | **Start**, close the app. Switch headphones, a speaker or a watch **off and on again twelve times**, about 20 seconds apart, and count. Watch the lab's silent notification: it is always the same one, and its text changes. Does it follow within about two seconds of the phone showing the device as connected or disconnected? Then open the app, tap **Stop** and answer. | 10 min |
-| 14 | 5 | Put the widget on the home screen | **Add**, then confirm. **Leave it there** until the end of the three days. | |
+| 14 | 5 | Put the widget on the home screen | **Add**, then confirm. **Go to the home screen and see the widget there**: a phone that restarts before that can lose it. **Leave it there** until the end of the three days. | |
 | 15 | 5 | Tick and page turn | **Start**, close the app, tick two rows on the widget and watch whether each is struck through within about a second. Wait until it shows "Next day". Open the app and tap **Answer** next to **What you saw**. | 5 min |
 | 16 | 2 | Restricted bucket | **Only if you have a computer with `adb`**; otherwise skip it. See below. | 24 min |
 
