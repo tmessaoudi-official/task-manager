@@ -392,7 +392,7 @@ def smoke(db):
 
 
 # The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.
-CORPUS_ROWS = {"quick-add.tsv": 275, "commitments.tsv": 36, "nag-plan.tsv": 13, "outcomes.tsv": 46, "adaptive.tsv": 77, "recurrence.tsv": 142}
+CORPUS_ROWS = {"quick-add.tsv": 276, "commitments.tsv": 36, "nag-plan.tsv": 14, "outcomes.tsv": 46, "adaptive.tsv": 77, "recurrence.tsv": 142}
 
 
 def is_date(text):
@@ -432,8 +432,8 @@ def read_tsv(name):
             fail("docs/spec/corpus/%s row %d" % (name, number), "%d cells, header has %d" % (len(row), len(header)))
         elif any(not cell.strip() for cell in row):
             fail("docs/spec/corpus/%s row %d" % (name, number), "empty cell (write '-' for none)")
-    if len(body) < CORPUS_ROWS[name]:
-        fail("docs/spec/corpus/" + name, "has %d rows, needs at least %d" % (len(body), CORPUS_ROWS[name]))
+    if len(body) != CORPUS_ROWS[name]:   # exactly: a lowest number would fall behind the rows without a word
+        fail("docs/spec/corpus/" + name, "has %d rows, but CORPUS_ROWS says %d" % (len(body), CORPUS_ROWS[name]))
     return header, [row for row in body if len(row) == len(header)]
 
 
