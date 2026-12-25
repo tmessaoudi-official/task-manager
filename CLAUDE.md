@@ -11,7 +11,7 @@ The spec decides what the app does: [`docs/spec/`](docs/spec/README.md). Where t
 - **What the user can see is the user's choice.** A choice made without asking is logged as `ASSUMED (review)` in the plan and listed under its "Needs input".
 - **No AI service, paid or hosted, in any phase.** Phase 1 has no network permission. A new package needs a row in chapter 15 first.
 - **The repository is public.** Never commit a phone report, a device name, or anything about a person.
-- **Frozen from the hand-over of the rebuilt lab until its phone report is read** (the rebuild of 2026-12-23 is under way):
+- **Frozen from the hand-over of the rebuilt lab until its phone report is read** (handed over on 2026-12-25):
   `spikes/lab/`, `spikes/toolchain.sh`, `.github/workflows/lab.yml`, `docs/spec/schema.sql`, `docs/spec/schema-native.sql`.
   A push that touches one rebuilds the package that is being tested, about 40 minutes on twenty emulators.
 - **Before that report**, only the pure rules in `app/lib/domain/` and the example app may be written: screens that keep their data in

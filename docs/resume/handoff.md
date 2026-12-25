@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-23, in Phase 0.
+Updated 2026-12-25, in Phase 0.
 
 ## State
 The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audited against published practice on 2026-12-23. Phase 0 is running; its plan with the status of each step is
@@ -25,9 +25,10 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 `python3 tools/test_domain.py` and `python3 tools/test_promises.py`.
 
 ## Next
-0. The lab package to test is the artifact `lab` of the last run of the workflow "Phase 0 lab" whose twenty emulator jobs are green.
-   When it is handed over, its run and SHA-256 are written here and the files named in `CLAUDE.md` are frozen. The package of
-   2026-12-22 (run 50948079544) is replaced: do not use it.
+0. The lab package to test is the artifact `lab` of run 51666432561 (commit 7383759, version 0.2.0, kept until 2027-03-24): twenty
+   emulator jobs green, one of them at the second try (Known issues of the plan). SHA-256 of `app-release.apk`:
+   `e69e08da8241c28c533e9609e75e5e6c7cbb3823043f8073a3f20c03b60316fa`.
+   It is handed over since 2026-12-25, so the files named in `CLAUDE.md` are frozen. Do not use an older package.
    The example app (`app/`, plan row 16) is a second package and can be tried at any time: it keeps nothing and never rings.
    Build it with `flutter build apk --release --target-platform android-arm64`. What the user says about it comes first; then plan row 17.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
