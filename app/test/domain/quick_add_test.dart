@@ -149,6 +149,7 @@ void main() {
       ('en', 'dentist friday 15 people', false),
       ('en', 'dentist friday 12th', true),
       ('fr', 'dentiste vendredi 12', true),
+      ('fr', 'dentiste mercredi 2', false),
       ('en', 'dentist friday 11th', false),
       ('en', 'dentist', false),
       ('en', 'dentist 9:00', false),
@@ -477,6 +478,7 @@ void main() {
   check('CAP-005', 'lunch tomorrow noon', 'lunch', due: '2026-12-03 12:00');
   check('CAP-005', 'book a 5pm slot', 'book a slot', due: '2026-12-02 17:00');
   check('CAP-005', 'call 9:60pm', 'call 9:60pm');
+  check('CAP-003', 'call on next friday', 'call', due: '2026-12-11');
   check('CAP-004', 'visit in 2 weeks', 'visit', due: '2026-12-16');
   check('CAP-004', 'visite dans 1 semaine', 'visite', language: 'fr', due: '2026-12-09');
   check('CAP-004', 'dentist dec 15, 2026', 'dentist', due: '2026-12-15');
