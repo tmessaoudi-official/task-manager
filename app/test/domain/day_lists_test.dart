@@ -57,7 +57,7 @@ void main() {
     paris = getLocation('Europe/Paris');
   });
 
-  test('TSK-001: a task whose priority is not said has none', () {
+  test('TSK-008: a task whose priority is not said is listed as one without', () {
     expect(const ListedTask(id: 'a', sortKey: 'a0').priority, 4);
   });
 
