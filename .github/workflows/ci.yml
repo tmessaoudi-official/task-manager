@@ -35,7 +35,8 @@ jobs:
       - name: The reminder rules hold in random order, and each dropped rule breaks them
         run: |
           pids=()
-          for variant in spec old_done insert_anyway no_ahead_rule late_alarm no_ring no_safety drop_answered drop_ring; do
+          for variant in spec old_done insert_anyway no_ahead_rule late_alarm no_ring no_safety drop_answered drop_ring \
+            stay_hidden hidden_by_snooze ignore_swipe any_other orphans snooze_again; do
             python3 docs/resume/reminder_model.py "$variant" & pids+=($!)
           done
           for pid in "${pids[@]}"; do wait "$pid"; done
