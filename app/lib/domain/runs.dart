@@ -198,8 +198,10 @@ class RunRules {
           : run,
   ];
 
-  /// "This time has passed: no reminder will come" (UIX-006, TSK-010): the task as saved now has reminders, all past.
-  bool get timeHasPassed {
+  /// "This time has passed: no reminder will come" (UIX-006, TSK-010): the open task as saved now has reminders, all past,
+  /// and none of its [runs] is live, for a snoozed one still rings.
+  bool timeHasPassed(List<Run> runs) {
+    if (!task.open || runs.any((run) => run.isLive)) return false;
     final times = [
       for (final reminder in task.reminders)
         if (reminder.enabled) ?_step0(reminder)?.at,

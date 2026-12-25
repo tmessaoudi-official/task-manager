@@ -72,6 +72,19 @@ void main() {
     expect(desk.runs.where((run) => run.isLive).single.scheduledAt, at(2, 21));
   });
 
+  test('TSK-007: a new due changes nothing else of the task', () {
+    final before = RemindedTask(updatedAt: day(1), level: NagLevel.alarm, open: false);
+    final (after, _) = TaskEdit(before, const [], zone: _paris, now: at(2, 8)).due(day(3), 60);
+    expect((after.level, after.open), (NagLevel.alarm, false));
+  });
+
+  test('REM-020: a reminder at the same clock time in another zone is another time', () {
+    final there = TimedReminder.absolute('own', own.wall!, updatedAt: day(1), zone: getLocation('America/New_York'));
+    final desk = Desk(task(reminders: [own]), at(2, 8))..pass(at(2, 12, 5));
+    desk.apply(desk.edit.reminders([there]));
+    expect(desk.outcomes.first, ('2026-12-02T12:00', RunOutcome.moved));
+  });
+
   test('REM-004: a due time brings a reminder when there was none, once, and only while the setting is on', () {
     List<int?> offsets(RemindedTask from, DateTime? date, int? minute, {String? automatic = 'a'}) => [
       for (final reminder in TaskEdit(

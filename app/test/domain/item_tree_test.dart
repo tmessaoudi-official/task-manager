@@ -56,6 +56,18 @@ void main() {
       expect(family.moveTo('open', 'garden'), isEmpty);
     });
 
+    test('a parent and its sub-task moved together stay together, in whatever order they were selected', () {
+      for (final ids in [
+        ['p', 'open'],
+        ['open', 'p'],
+      ]) {
+        expect(show(family.moveAllTo(ids, 'house')), '!gone<p:house done<p:house open<p:house p:house', reason: '$ids');
+      }
+      expect(show(family.moveAllTo(['open', 'other'], 'house')), 'open:house other:house');
+      expect(show(family.moveAllTo(['open', 'open'], 'house')), 'open:house');
+      expect(family.moveAllTo(['open', 'p'], 'garden'), isEmpty);
+    });
+
     test('restoring a sub-task: detached while its parent is deleted, else back under it', () {
       final deleted = family.after(family.delete('p', _day2));
       expect(show(deleted.restore('open')), 'open:garden');

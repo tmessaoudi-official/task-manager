@@ -11,13 +11,12 @@ class ReminderWithoutDue implements Exception {
 ///
 /// Where nothing changes, the very objects given come back, and nothing is to be recorded.
 class TaskEdit {
-  const TaskEdit(this.task, this.runs, {required this.zone, required this.now, this.settings = const RunSettings()});
+  const TaskEdit(this.task, this.runs, {required this.zone, required this.now});
 
   final RemindedTask task;
   final List<Run> runs;
   final Location zone;
   final DateTime now;
-  final RunSettings settings;
 
   /// Another due, or none (TSK-007). [automatic] is the id for the reminder that comes with a due time (REM-004); null
   /// while the setting is off.
@@ -73,5 +72,5 @@ class TaskEdit {
   }
 
   List<Run> _end(Set<String> reminders) =>
-      RunRules(task, zone: zone, now: now, settings: settings).end(runs, RunEnd.changed, reminders: reminders);
+      RunRules(task, zone: zone, now: now).end(runs, RunEnd.changed, reminders: reminders);
 }

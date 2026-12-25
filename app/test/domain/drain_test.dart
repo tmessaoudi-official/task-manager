@@ -57,6 +57,27 @@ void main() {
       }
     });
 
+    test('keeps an all-day promise until the day of the user ends, whatever else was pending', () {
+      final allDay = DrainedItem(
+        task: RemindedTask(
+          dueDate: DateTime.utc(2026, 12, 3),
+          updatedAt: _edited,
+          reminders: [TimedReminder.relative('r', 0, updatedAt: _edited)],
+        ),
+        runs: [run('run')],
+      );
+      for (final (minutes, outcome) in [(18 * 60 + 59, RunOutcome.kept), (19 * 60, RunOutcome.late)]) {
+        final before = Drain(
+          {'a': allDay},
+          zone: paris,
+          settings: const RunSettings(dayStart: 4 * 60),
+        );
+        final signalled = before.adopt([]).apply(InboxAction.signal('0', at: at(0))).$1;
+        final (after, _) = signalled.apply(InboxAction.done('1', at: at(minutes), item: 'a', run: 'run'));
+        expect(after.items['a']!.runs.single.outcome, outcome, reason: '$minutes minutes after 09:00');
+      }
+    });
+
     test('neither moves the stamp of a later edit back, nor is judged by it', () {
       final (after, _) = drain({'a': task(updatedAt: at(90))}).apply(InboxAction.done('1', at: at(5), item: 'a'));
       final item = after.items['a']!;
@@ -123,6 +144,12 @@ void main() {
       expect(state.items['a']!.task.updatedAt, _edited);
     });
 
+    test('of a task that is no longer open is refused, also while a run of it is still live', () {
+      final before = drain({'a': task(open: false)});
+      final (after, effect) = before.apply(InboxAction.snooze('1', at: at(5), run: 'run', until: at(15)));
+      expect((effect, after.items, after.applied.single), (DrainEffect.refused, before.items, '1'));
+    });
+
     test('of a run that ended or is unknown is refused', () {
       final before = drain({
         'a': task(runs: [run('run', outcome: RunOutcome.moved)]),
@@ -160,6 +187,11 @@ void main() {
       final after = state.adopt([NativeRun('run', step0: at(15), snoozeCount: count)]);
       expect(after.items['a']!.runs.single.scheduledAt, _nine);
     }
+  });
+
+  test('REM-011: reading what native code knows leaves a completed task as it was', () {
+    final done = DrainedItem(task: task(open: false).task, runs: const [], completedAt: at(5));
+    expect(drain({'a': done}).adopt(const []).items['a']!.completedAt, at(5));
   });
 
   test('REM-011: a crash after any commit applies each of ten actions exactly once', () {

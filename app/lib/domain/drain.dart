@@ -106,14 +106,12 @@ class Drain {
 
   (Map<String, DrainedItem>, DrainEffect) _snooze(InboxAction action) {
     for (final MapEntry(:key, value: item) in items.entries) {
+      if (!item.task.open) continue;
       final index = item.runs.indexWhere((run) => run.id == action.run && run.isLive);
       if (index < 0) continue;
       final run = item.runs[index];
       final runs = [...item.runs]..[index] = run.copyWith(chainStart: action.until, snoozeCount: run.snoozeCount + 1);
-      return (
-        {...items, key: DrainedItem(task: item.task, completedAt: item.completedAt, runs: runs)},
-        DrainEffect.snoozed,
-      );
+      return ({...items, key: DrainedItem(task: item.task, runs: runs)}, DrainEffect.snoozed);
     }
     return (items, DrainEffect.refused);
   }

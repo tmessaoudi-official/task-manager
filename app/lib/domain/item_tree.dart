@@ -89,12 +89,19 @@ class ItemTree {
   }
 
   /// Into another project, or the Inbox when [projectId] is null. A sub-task moved alone leaves its parent.
-  List<TreeItem> moveTo(String id, String? projectId) => this[id].projectId == projectId
-      ? const []
-      : [
+  List<TreeItem> moveTo(String id, String? projectId) => moveAllTo([id], projectId);
+
+  /// The same for several selected items (TSK-010). A sub-task selected with its parent stays under it.
+  List<TreeItem> moveAllTo(Iterable<String> ids, String? projectId) {
+    final selected = ids.toSet();
+    return [
+      for (final id in selected)
+        if (this[id].projectId != projectId && !selected.contains(this[id].parentId)) ...[
           this[id]._under(null, projectId: projectId),
           for (final sub in _subtasks(id)) sub._under(id, projectId: projectId),
-        ];
+        ],
+    ];
+  }
 
   /// Makes [id] a sub-task of [parentId]. Sub-tasks that [id] still has in Trash let go of it.
   List<TreeItem> attach(String id, String parentId) {

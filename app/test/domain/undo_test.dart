@@ -113,7 +113,7 @@ void main() {
     expect(outcomes(world), [('2026-12-02T15:00', RunOutcome.moved), ('2026-12-03T15:00', null)]);
     world.undo(undo);
     expect(outcomes(world), [('2026-12-02T15:00', null), ('2026-12-03T15:00', RunOutcome.cancelled)]);
-    expect(world.task.dueDate, day(2));
+    expect((world.task.dueDate, world.runs.last.endedAt), (day(2), at(2, 15, 20)));
   });
 
   test('UIX-010: undoing the move of a task whose due time had passed before it was captured leaves no run', () {

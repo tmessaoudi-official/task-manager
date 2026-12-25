@@ -185,6 +185,32 @@ void main() {
       expect(at('2026-12-04 09:00').pass(ended).single.outcome, RunOutcome.kept);
     });
 
+    test('NAG-013: a reminder that makes no promise is late after an hour too, unless it is early', () {
+      for (final (reminders, key) in [('0!whisper', '2026-12-04T09:00'), ('0,2026-12-04 18:00', '2026-12-04T18:00')]) {
+        RunRules at(String now) =>
+            RunRules(taskOf('2026-12-04 09:00', reminders), zone: paris, now: toInstant(wall(now), paris));
+        final ended = at('2026-12-04 19:01').end(at('2026-12-04 08:00').pass([]), RunEnd.done);
+        final run = ended.singleWhere((run) => run.key == key);
+        expect((run.promise, run.outcome, run.snoozeCount), (false, RunOutcome.late, 0), reason: reminders);
+      }
+    });
+
+    test('REM-003: a pass withdraws the run of a disabled reminder and leaves that of another one alone', () {
+      final task = taskOf('2026-12-04 09:00', '0,-60');
+      RunRules rules(RemindedTask task) => RunRules(task, zone: paris, now: toInstant(wall('2026-12-04 07:00'), paris));
+      final off = task.copyWith(
+        reminders: [
+          TimedReminder.relative(task.reminders.first.id, 0, enabled: false, updatedAt: _saved),
+          task.reminders.last,
+        ],
+      );
+      final after = rules(off).pass(rules(task).pass([]));
+      expect(
+        [for (final run in after) (run.key, run.outcome)],
+        [('2026-12-04T09:00', RunOutcome.cancelled), ('2026-12-04T08:00', null)],
+      );
+    });
+
     test('UIX-006, TSK-010: the time has passed when no enabled reminder lies ahead, and only when there is one', () {
       for (final (due, reminders, passed) in [
         ('2026-12-04 09:00', '0', true), // exactly now
@@ -196,13 +222,26 @@ void main() {
         ('-', '0', false),
       ]) {
         final rules = RunRules(taskOf(due, reminders), zone: paris, now: toInstant(wall('2026-12-04 09:00'), paris));
-        expect(rules.timeHasPassed, passed, reason: '$due $reminders');
+        expect(rules.timeHasPassed(const []), passed, reason: '$due $reminders');
       }
       final disabled = taskOf(
         '2026-12-04 08:00',
         '0',
       ).copyWith(reminders: [TimedReminder.relative('r0', 0, enabled: false, updatedAt: _saved)]);
-      expect(RunRules(disabled, zone: paris, now: toInstant(wall('2026-12-04 09:00'), paris)).timeHasPassed, isFalse);
+      expect(
+        RunRules(disabled, zone: paris, now: toInstant(wall('2026-12-04 09:00'), paris)).timeHasPassed([]),
+        isFalse,
+      );
+    });
+
+    test('UIX-006: the time has not passed while a snoozed reminder will still ring, or one waits for an answer', () {
+      final task = taskOf('2026-12-04 08:00', '0');
+      RunRules at(String now) => RunRules(task, zone: paris, now: toInstant(wall(now), paris));
+      final waiting = at('2026-12-03 10:00').pass([]), rules = at('2026-12-04 09:00');
+      final snoozed = [waiting.single.copyWith(chainStart: toInstant(wall('2026-12-04 09:10'), paris), snoozeCount: 1)];
+      expect((rules.timeHasPassed(waiting), rules.timeHasPassed(snoozed)), (false, false));
+      expect(rules.timeHasPassed(rules.end(snoozed, RunEnd.changed)), isTrue);
+      expect(RunRules(task.copyWith(open: false), zone: paris, now: rules.now).timeHasPassed([]), isFalse);
     });
 
     test('"1 day before" added two hours before the due creates no run', () {

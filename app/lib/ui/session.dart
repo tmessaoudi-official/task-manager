@@ -146,7 +146,8 @@ class Session extends ChangeNotifier {
   List<UpcomingGroup> get upcoming => days.upcoming(_tasks);
 
   List<Entry> _sorted(bool Function(Entry) test) =>
-      _present.where(test).toList()..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+      _present.where(test).toList()
+        ..sort((a, b) => a.sortKey == b.sortKey ? a.id.compareTo(b.id) : a.sortKey.compareTo(b.sortKey));
 
   /// Newest first (TSK-009). A sub-task whose parent is closed is listed as an ordinary row (TSK-004).
   List<Entry> get inbox => [
@@ -164,8 +165,7 @@ class Session extends ChangeNotifier {
   RunRules _rules(Entry entry) => RunRules(entry.task, zone: zone, now: now, settings: _runSettings);
 
   /// Nothing will ring any more for a task that has reminders (UIX-006).
-  bool timeHasPassed(Entry entry) =>
-      entry.isOpen && !entry.runs.any((run) => run.isLive) && _rules(entry).timeHasPassed;
+  bool timeHasPassed(Entry entry) => _rules(entry).timeHasPassed(entry.runs);
 
   Draft parse(String text, {bool pasted = false}) => (pasted ? parsePastedLine : parseQuickAdd)(
     text,
@@ -207,7 +207,7 @@ class Session extends ChangeNotifier {
 
   /// Whether all reminders of the draft lie in the past (CAP-011).
   bool draftHasPassed(Draft draft) =>
-      RunRules(_taskOf(draft), zone: zone, now: now, settings: _runSettings).timeHasPassed;
+      RunRules(_taskOf(draft), zone: zone, now: now, settings: _runSettings).timeHasPassed(const []);
 
   RemindedTask _taskOf(Draft draft) => RemindedTask(
     updatedAt: now,
@@ -397,7 +397,7 @@ class Session extends ChangeNotifier {
     setDue(id, days.dueDateOn(day, listed(entry)), entry.task.dueMinute);
   }
 
-  TaskEdit _edit(Entry entry) => TaskEdit(entry.task, entry.runs, zone: zone, now: now, settings: _runSettings);
+  TaskEdit _edit(Entry entry) => TaskEdit(entry.task, entry.runs, zone: zone, now: now);
 
   void addReminder(String id, int offsetMin) =>
       _setReminders(id, (reminders) => [...reminders, TimedReminder.relative(_nextId(), offsetMin, updatedAt: now)]);

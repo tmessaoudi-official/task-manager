@@ -241,6 +241,22 @@ CASES = [
     ("sort_key", "from Z to a", "'Z' when by > 0 => 'a',", ""),
     ("sort_key", "equal neighbours", "before.compareTo(after) >= 0", "before.compareTo(after) > 0"),
     ("sort_key", "room for a digit", "if (to - from > 1)", "if (to - from > 0)"),
+    ("drain", "settings lost at a done", "now: at, settings: settings)", "now: at)"),
+    ("drain", "settings lost between actions", "Drain(items, zone: zone, settings: settings,", "Drain(items, zone: zone,"),
+    ("drain", "snooze of a closed task", "      if (!item.task.open) continue;\n", ""),
+    ("drain", "completion forgotten by the zone", "          completedAt: item.completedAt,\n", ""),
+    ("undo", "stamp", "before.copyWith(open: false, updatedAt: task.updatedAt) : before", "before.copyWith(open: false, updatedAt: task.updatedAt) : before.copyWith(updatedAt: now)"),
+    ("undo", "an earlier end", "copyWith(outcome: RunOutcome.cancelled, endedAt: now) : run;", "copyWith(outcome: RunOutcome.cancelled) : run;"),
+    ("task_edit", "level lost with the due", "        level: task.level,\n", ""),
+    ("task_edit", "zone lost with the due", "        dueZone: dueZone,\n", ""),
+    ("task_edit", "closed task opened by a due", "        open: task.open,\n", ""),
+    ("task_edit", "phone zone", "before.zone == reminder.zone", "true"),
+    ("runs", "a snoozed reminder has passed", "!task.open || runs.any((run) => run.isLive)", "!task.open"),
+    ("runs", "a closed task has passed", "!task.open || runs.any((run) => run.isLive)", "runs.any((run) => run.isLive)"),
+    ("item_tree", "a selected sub-task leaves its selected parent", " && !selected.contains(this[id].parentId)", ""),
+    ("sort_key", "equal rows after it stay", "for (final row in [from, ...equal])", "for (final row in [from])"),
+    ("sort_key", "every row after it written", ".takeWhile((row) => keys[row] == before)", ".takeWhile((row) => true)"),
+    ("sort_key", "dropped on itself", "  if (from == to) return const {};\n", ""),
 ]
 
 

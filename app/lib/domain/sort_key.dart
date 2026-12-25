@@ -29,6 +29,27 @@ String keyBetween(String? before, String? after) {
   return next.compareTo(after) < 0 ? next : number + _middle(fraction, null);
 }
 
+/// The keys to write when the row at [from] of a list is dropped so that it then stands at [to]; [keys] are those of the
+/// list as it is shown. Only that row gets one, unless its new neighbours have equal keys: then the equal rows after it do
+/// too (DAT-009), because nothing fits between them.
+Map<int, String> keysAfterMove(List<String> keys, int from, int to) {
+  if (from == to) return const {};
+  final others = [
+    for (var row = 0; row < keys.length; row++)
+      if (row != from) row,
+  ];
+  final before = to == 0 ? null : keys[others[to - 1]];
+  final equal = [for (final row in others.skip(to).takeWhile((row) => keys[row] == before)) row];
+  final next = to + equal.length;
+  final after = next == others.length ? null : keys[others[next]];
+  final written = <int, String>{};
+  var last = before;
+  for (final row in [from, ...equal]) {
+    last = written[row] = keyBetween(last, after);
+  }
+  return written;
+}
+
 void _check(String key) {
   final sound =
       RegExp(r'^[A-Za-z][0-9A-Za-z]+$').hasMatch(key) &&
