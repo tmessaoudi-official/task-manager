@@ -64,14 +64,21 @@ CASES = [
     ("runs", "day end by the clock", "toInstant(task.dueDate!.add(Duration(days: 1, minutes: settings.dayStart)), _dueZone)", "toInstant(task.dueDate!, _dueZone).add(Duration(days: 1, minutes: settings.dayStart))"),
     ("runs", "snoozed is left alone", "if (run.chainStart != null) return run;", ""),
     ("runs", "new key past", "return step0.at.isAfter(now) ? _cancelled(run) : run;", "return _cancelled(run);"),
-    ("runs", "cancelled returns", "run.outcome == RunOutcome.cancelled ||", ""),
-    ("runs", "early kept returns", "run.outcome == RunOutcome.kept && run.endedAt!.isBefore(run.scheduledAt)", "false"),
-    ("runs", "late kept returns", "run.outcome == RunOutcome.kept && run.endedAt!.isBefore(run.scheduledAt)", "run.outcome == RunOutcome.kept"),
-    ("runs", "played out", "same != null && !_canReturn(same.$2) || ", ""),
+    ("runs", "cancelled returns", "return outcome == RunOutcome.cancelled || outcome == RunOutcome.kept;", "return outcome == RunOutcome.kept;"),
+    ("runs", "early kept returns", "return outcome == RunOutcome.cancelled || outcome == RunOutcome.kept;", "return outcome == RunOutcome.cancelled;"),
+    ("runs", "late kept returns", "if (ended.isBefore(run.scheduledAt)) return", "if (ended.isBefore(run.scheduledAt) || outcome == RunOutcome.kept) return"),
+    ("runs", "played out", "same != null && !_canReturn(same.$2, reminder) || ", ""),
     ("runs", "one live run", "if (own.any((entry) => entry.$2.isLive)) continue;", ""),
     ("runs", "14 days", "!at.isAfter(now.add(_ahead))", "true"),
-    ("runs", "written after its time", "].nonNulls.every(at.isAfter);", "].isNotEmpty;"),
-    ("runs", "setting changed after its time", "if (task.dueMinute == null) settings.allDayReminderChanged,", ""),
+    ("runs", "written after its time", "_written(reminder).every(at.isAfter)", "true"),
+    ("runs", "setting changed after its time", ", if (task.dueMinute == null) settings.allDayReminderChanged]", "]"),
+    ("runs", "a flight alone brings it back", "_written(reminder).any((written) => !written.isBefore(ended))", "true"),
+    ("runs", "set again after it rang", "(outcome == RunOutcome.cancelled || outcome == RunOutcome.moved)", "outcome == RunOutcome.cancelled"),
+    ("runs", "an early one set again after it rang", "(outcome == RunOutcome.cancelled || outcome == RunOutcome.moved)", "outcome == RunOutcome.moved"),
+    ("runs", "a completed one set again after it rang", "(outcome == RunOutcome.cancelled || outcome == RunOutcome.moved)", "true"),
+    ("runs", "ended and set in one write", "!written.isBefore(ended)", "written.isAfter(ended)"),
+    ("runs", "over for that time, and nothing says so", "step0.at.isAfter(now) && (same == null || _canReturn(same, reminder))", "step0.at.isAfter(now)"),
+    ("runs", "withdrawn, and said to be over", "(same == null || _canReturn(same, reminder))", "same == null"),
     ("runs", "own zone of a reminder", "reminder.zone ?? zone", "zone"),
     ("runs", "own zone of a due", "task.dueZone ?? zone", "zone"),
     ("runs", "cancelled before step 0", "if (run.scheduledAt.isAfter(now)) return RunOutcome.cancelled;", ""),
@@ -105,10 +112,10 @@ CASES = [
     ("day_lists", "chosen day by the calendar", "    final start = toInstant(day.add(Duration(minutes: dayStart)), zone);", "    final start = toInstant(day, zone);"),
     ("day_lists", "chosen day from the day itself", "var date = day.subtract(const Duration(days: 1));", "var date = day;"),
     ("day_lists", "chosen day in the zone of the task", "    final start = toInstant(day.add(Duration(minutes: dayStart)), zone);", "    final start = toInstant(day.add(Duration(minutes: dayStart)), task.dueZone ?? zone);"),
-    ("runs", "passed without a reminder", "times.isNotEmpty && ", ""),
-    ("runs", "passed at the minute", "!times.any((at) => at.isAfter(now))", "!times.any((at) => !at.isBefore(now))"),
-    ("runs", "one of two reminders ahead", "!times.any((at) => at.isAfter(now))", "!times.every((at) => at.isAfter(now))"),
-    ("runs", "a disabled reminder passed", "        if (reminder.enabled) ?_step0(reminder)?.at,", "        ?_step0(reminder)?.at,"),
+    ("runs", "passed without a reminder", "    return timed;\n", "    return true;\n"),
+    ("runs", "passed at the minute", "if (step0.at.isAfter(now) && (same", "if (!step0.at.isBefore(now) && (same"),
+    ("runs", "one of two reminders ahead", "_canReturn(same, reminder))) return false;\n", "_canReturn(same, reminder))) continue;\n"),
+    ("runs", "a disabled reminder passed", "      if (step0 == null || !reminder.enabled) continue;\n      final same", "      if (step0 == null) continue;\n      final same"),
     ("settings", "a default", "'day_start', '00:00'", "'day_start', '05:00'"),
     ("settings", "scope", "'theme', 'system', _oneOf(ThemeChoice.values), perDevice: true", "'theme', 'system', _oneOf(ThemeChoice.values)"),
     ("settings", "a key left out", "    lastSelfTestBuild, theme,", "    lastSelfTestBuild,"),
@@ -147,7 +154,7 @@ CASES = [
     ("drain", "moved counts as answered", "run.outcome == RunOutcome.kept || run.outcome == RunOutcome.late", "!run.isLive"),
     ("drain", "closed task completed again", "!item.task.open || ", ""),
     ("drain", "snoozed run that ended", "run.id == action.run && run.isLive", "run.id == action.run"),
-    ("drain", "snooze not counted", ", snoozeCount: run.snoozeCount + 1", ""),
+    ("drain", "snooze not counted", "          snoozeCount: run.snoozeCount + 1,\n", ""),
     ("drain", "snooze from the press", "chainStart: action.until", "chainStart: action.at"),
     ("drain", "plan of a snooze taken as the time", "        if (state.snoozeCount == 0) state.id", "        state.id"),
     ("drain", "plan after an applied snooze", "run.isLive && run.chainStart == null ?", "run.isLive ?"),
@@ -244,6 +251,8 @@ CASES = [
     ("drain", "settings lost at a done", "now: at, settings: settings)", "now: at)"),
     ("drain", "settings lost between actions", "Drain(items, zone: zone, settings: settings,", "Drain(items, zone: zone,"),
     ("drain", "snooze of a closed task", "      if (!item.task.open) continue;\n", ""),
+    ("drain", "snooze forgets when it rang", "scheduledAt: run.chainStart == null ? action.step0 : null", "scheduledAt: null"),
+    ("drain", "a later snooze says when it rang", "run.chainStart == null ? action.step0 : null", "action.step0"),
     ("drain", "completion forgotten by the zone", "          completedAt: item.completedAt,\n", ""),
     ("undo", "stamp", "before.copyWith(open: false, updatedAt: task.updatedAt) : before", "before.copyWith(open: false, updatedAt: task.updatedAt) : before.copyWith(updatedAt: now)"),
     ("undo", "an earlier end", "copyWith(outcome: RunOutcome.cancelled, endedAt: now) : run;", "copyWith(outcome: RunOutcome.cancelled) : run;"),
@@ -267,6 +276,17 @@ TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), (
             ("task_edit", "a deleted reminder alone goes unsaved")]
 
 
+# An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
+AT_LEAST = 252
+
+
+def too_few():
+    counts = {file.stem: sum(case[0] == file.stem for case in CASES) for file in (ROOT / "app/lib/domain").glob("*.dart")}
+    lines = {name: len((ROOT / f"app/lib/domain/{name}.dart").read_text().splitlines()) for name in counts}
+    thin = [f"{name}.dart has {counts[name]} planted errors for {lines[name]} lines" for name in sorted(counts) if counts[name] < lines[name] // 25]
+    return thin + ([f"{len(CASES)} planted errors are listed, not {AT_LEAST} or more"] if len(CASES) < AT_LEAST else [])
+
+
 def plant(app, number, name, old, new):
     """A copy of the file with the error, and a copy of its test that reads it; or what is wrong with the entry."""
     text = (app / f"lib/domain/{name}.dart").read_text()
@@ -282,7 +302,8 @@ def plant(app, number, name, old, new):
 
 def verdicts(app, suites):
     """What the test of each file name in [suites] said. One run for all, so that the compiler starts only once."""
-    command = ["timeout", "300", "flutter", "test", "--no-pub", "--reporter", "json", *(f"test/domain/{s}" for s in suites)]
+    limit = str(120 + 3 * len(suites))   # an error can make a test run for ever; CI needs less than one second for each
+    command = ["timeout", limit, "flutter", "test", "--no-pub", "--reporter", "json", *(f"test/domain/{s}" for s in suites)]
     done = subprocess.run(command, cwd=app, capture_output=True, text=True)
     names, tests, failed, ended = {}, {}, {}, set()
     for line in done.stdout.splitlines():
@@ -303,7 +324,7 @@ def verdicts(app, suites):
         if any(name.startswith("loading ") for name in failed.get(suite, [])):
             result[suite] = "the test did not compile"
         elif suite not in ended:
-            result[suite] = "no result" + (" after 300 seconds" if done.returncode == 124 else "")
+            result[suite] = "no result" + (f" after {limit} seconds" if done.returncode == 124 else "")
         else:
             # The time limit of CAP-013 can fail on a busy machine: alone it proves nothing.
             proof = [name for name in failed.get(suite, []) if "CAP-013" not in name]
@@ -327,6 +348,8 @@ def main():
     cases = [(n, *case) for n, case in enumerate(CASES) if len(sys.argv) < 2 or sys.argv[1] in f"{case[0]}: {case[1]}"]
     if not cases and sys.argv[1] != "whole_life":
         sys.exit(f"no planted error is called {sys.argv[1]}")
+    if few := too_few():
+        sys.exit("\n".join(few))
     with tempfile.TemporaryDirectory() as tmp:
         app = pathlib.Path(tmp) / "app"
         shutil.copytree(ROOT / "app", app, ignore=shutil.ignore_patterns("build", "android"), symlinks=True)

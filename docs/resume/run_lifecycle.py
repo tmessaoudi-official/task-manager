@@ -5,9 +5,9 @@ SCHEMA=(pathlib.Path(__file__).resolve().parents[1]/'spec'/'schema.sql').read_te
 seq=itertools.count()
 ms=lambda s:int((D.fromisoformat(s)-D(1970,1,1)).total_seconds()*1000)
 class App:
-    def __init__(s, revive_any=False, old=False):
+    def __init__(s, revive_any=False, old=False, no_zone_rule=False):
         s.db=sqlite3.connect(':memory:',isolation_level=None); s.db.executescript(SCHEMA); s.db.execute('PRAGMA foreign_keys=ON')
-        s.now='2026-12-02T08:00'; s.allday='09:00'; s.posted=set(); s.revive_any=revive_any; s.old=old; s.setting_at=''; s.edited=''
+        s.now='2026-12-02T08:00'; s.allday='09:00'; s.posted=set(); s.revive_any=revive_any; s.old=old; s.no_zone_rule=no_zone_rule; s.setting_at=''; s.edited=''; s.west=0; s.written=0
         s.db.execute("INSERT INTO items(id,kind,title,status,due_kind,due_date,due_time,sort_key,created_at,updated_at) VALUES('t','task','x','open','datetime','2026-12-02','15:00','a',0,0)")
     def rem(s,kind='relative',date=None,time=None,offset=0):
         i=f'r{next(seq)}'; s.db.execute("INSERT INTO reminders(id,item_id,kind,at_date,at_time,offset_min,created_at,updated_at) VALUES(?,?,?,?,?,?,0,0)",(i,'t',kind,date,time,offset if kind=='relative' else None)); return i
@@ -22,8 +22,15 @@ class App:
     def over(s,r):   # an early reminder whose due has come has nothing more to tell (REM-003, NAG-018)
         dk,d,t=s.db.execute("SELECT due_kind,due_date,due_time FROM items").fetchone()
         return dk!='none' and s.key(r)<d+'T'+(t if dk=='datetime' else s.allday)<=s.now
-    def live(s,id,k): s.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL,chain_start_at=NULL,snooze_count=0,slip_reason=NULL,scheduled_at=? WHERE id=?",(ms(k),id))
-    def end(s,id,o): s.db.execute("UPDATE reminder_runs SET outcome=?,ended_at=1 WHERE id=?",(o,id))
+    def at(s,k): return ms(k)+s.west*3600000   # the instant of a clock time, s.west hours west of the first zone
+    def fly(s,hours,now): s.west=hours; s.now=now
+    def write(s): s.written=s.at(s.now); s.edited=s.now
+    def returns(s,row):   # rule 2: ended before its time; or its time came and the user has set it again since
+        out,ended,at=s.db.execute('SELECT outcome,ended_at,scheduled_at FROM reminder_runs WHERE id=?',(row,)).fetchone()
+        if s.no_zone_rule: return out=='cancelled' or out=='kept' and ended<at
+        return out in ('cancelled','kept') if ended<at else out in ('cancelled','moved') and s.written>=ended
+    def live(s,id,k): s.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL,chain_start_at=NULL,snooze_count=0,slip_reason=NULL,scheduled_at=? WHERE id=?",(s.at(k),id))
+    def end(s,id,o): s.db.execute("UPDATE reminder_runs SET outcome=?,ended_at=? WHERE id=?",(o,s.at(s.now),id))
     def run_pass(s):
         for r,en,rd,st,idl in s.db.execute("SELECT r.id,r.enabled,r.deleted_at,i.status,i.deleted_at FROM reminders r JOIN items i ON i.id=r.item_id").fetchall():
             k=s.key(r); lv=s.db.execute("SELECT id,occurrence_key FROM reminder_runs WHERE reminder_id=? AND outcome='live'",(r,)).fetchone()
@@ -33,7 +40,7 @@ class App:
                 continue
             ahead=k>s.now
             if lv:
-                if lv[1]==k: s.db.execute('UPDATE reminder_runs SET scheduled_at=? WHERE id=?',(ms(k),lv[0])) if lv[0] not in s.posted else 0; continue
+                if lv[1]==k: s.db.execute('UPDATE reminder_runs SET scheduled_at=? WHERE id=?',(s.at(k),lv[0])) if lv[0] not in s.posted else 0; continue
                 if lv[0] in s.posted or not ahead: continue
                 s.end(lv[0],'cancelled')
             if not ahead:
@@ -41,15 +48,15 @@ class App:
                 late=k>s.edited and (s.old or not allday or k>s.setting_at)
                 late=late and (s.old or not s.over(r))
                 row=s.db.execute('SELECT id,outcome FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone()
-                if late and s.edited and row and not s.old and row[0] not in s.posted and row[1] in ('kept','cancelled'): s.live(row[0],k)   # ended before its time, and no pass ran until after it
-                if late and not row and s.edited: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,ms(k)))
+                if late and s.edited and row and not s.old and row[0] not in s.posted and s.returns(row[0]): s.live(row[0],k)   # ended before its time, and no pass ran until after it
+                if late and not row and s.edited: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,s.at(k)))
                 continue
             old=s.db.execute('SELECT id,outcome FROM reminder_runs WHERE reminder_id=? AND occurrence_key=?',(r,k)).fetchone()
             if old:
-                if old[1]=='cancelled' or (old[1]=='kept' and not s.old and old[0] not in s.posted) or s.revive_any: s.live(old[0],k)
-            else: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,ms(k)))
+                if (old[1]=='cancelled' if s.old else s.returns(old[0])) or s.revive_any: s.live(old[0],k); s.posted.discard(old[0])
+            else: s.db.execute("INSERT INTO reminder_runs(id,reminder_id,item_id,occurrence_key,scheduled_at,level,created_at,updated_at) VALUES(?,?,'t',?,?,'nudge',0,0)",(f'u{next(seq)}',r,k,s.at(k)))
     def end_all(s,early):   # user stopped it; early outcome when step 0 not fired
-        for i,at in s.db.execute("SELECT id,scheduled_at FROM reminder_runs WHERE outcome='live'").fetchall(): s.end(i,early if at>ms(s.now) else {'kept':'late','cancelled':'moved'}[early])
+        for i,at in s.db.execute("SELECT id,scheduled_at FROM reminder_runs WHERE outcome='live'").fetchall(): s.end(i,early if at>s.at(s.now) else {'kept':'late','cancelled':'moved'}[early])
     def item(s,**k):
         s.db.execute('UPDATE items SET '+','.join(f'{c}=?' for c in k),tuple(k.values()))
     def reopen(s):
@@ -174,5 +181,19 @@ def early_ended(now,out):   # completed before the early reminder, reopened at o
 t('early run ended before its time, due ahead',early_ended('2026-12-02T14:30','live'))
 t('early run ended before its time, due has come',early_ended('2026-12-02T15:00','kept'))
 good,rows=early_never_made(True,'2026-12-02T15:00',['15:00'])(); res.append(not good); print('OLD RULE','fails as reported' if not good else 'UNEXPECTEDLY PASSES','early reminder never made, due has come',rows)
+def west(kind, old=False):   # rang at 09:00, then five hours west, where 09:00 lies ahead again
+    def f():
+        a=App(no_zone_rule=old); a.now='2026-12-02T07:00'; a.write(); a.item(due_time='09:00'); a.rem(); a.rem(offset=-60) if kind=='early' else 0; a.run_pass(); a.posted=live_ids(a); a.now='2026-12-02T09:20'
+        if kind=='early':     # the early one closes at the due; nobody writes anything
+            a.end(a.db.execute("SELECT id FROM reminder_runs WHERE occurrence_key='2026-12-02T08:00'").fetchone()[0],'cancelled'); a.fly(5,'2026-12-02T04:20'); a.run_pass()
+            return a.rows()==[('2026-12-02T08:00','cancelled'),('2026-12-02T09:00','live')],a.rows()
+        if kind=='done':      # completed there, reopened here: that time is over
+            a.end_all('kept'); a.fly(5,'2026-12-02T04:20'); a.write(); a.run_pass(); return a.rows()==[('2026-12-02T09:00','late')],a.rows()
+        a.end_all('cancelled'); a.item(due_date='2026-12-03'); a.write(); a.run_pass(); a.end_all('cancelled'); a.fly(5,'2026-12-02T04:20'); a.item(due_date='2026-12-02'); a.write(); a.run_pass()
+        return a.rows()==[('2026-12-02T09:00','live'),('2026-12-03T09:00','cancelled')],a.rows()
+    return f
+t('flown west, an early reminder that rang',west('early')); t('flown west, completed there and reopened here',west('done')); t('flown west, due moved away and back',west('back'))
+for n,k in [('flown west, an early reminder that rang','early'),('flown west, due moved away and back','back')]:
+    good,rows=west(k,True)(); res.append(not good); print('OLD RULE','fails as reported' if not good else 'UNEXPECTEDLY PASSES',n,rows)
 ok,rows=recurring(True)(); print('CONTROL reviving any outcome wrongly rings:', not ok, rows)
 sys.exit(not all(res) or ok)

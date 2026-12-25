@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/domain/nag_plan.dart';
 import 'package:nagdone/domain/runs.dart';
@@ -241,6 +243,8 @@ void main() {
       final snoozed = [waiting.single.copyWith(chainStart: toInstant(wall('2026-12-04 09:10'), paris), snoozeCount: 1)];
       expect((rules.timeHasPassed(waiting), rules.timeHasPassed(snoozed)), (false, false));
       expect(rules.timeHasPassed(rules.end(snoozed, RunEnd.changed)), isTrue);
+      final early = at('2026-12-03 10:00');
+      expect(early.timeHasPassed(early.end(waiting, RunEnd.changed)), isFalse); // the next pass brings it back
       expect(RunRules(task.copyWith(open: false), zone: paris, now: rules.now).timeHasPassed([]), isFalse);
     });
 
@@ -381,6 +385,113 @@ void main() {
       final there = RunRules(open, zone: getLocation('America/New_York'), now: phone.now);
       expect(there.pass(phone.runs).single.outcome, RunOutcome.kept);
     });
+
+    group('after a flight west, where a time that has passed lies ahead again,', () {
+      final newYork = getLocation('America/New_York');
+      RunRules there(RemindedTask task, String now) =>
+          RunRules(task, zone: newYork, now: toInstant(wall(now), newYork));
+
+      test('an early reminder that rang does not ring again', () {
+        final phone = due9('2026-12-04 07:00', reminders: '0,-60')..until('2026-12-04 09:01');
+        expect(phone.runs.last.outcome, RunOutcome.cancelled);
+        expect(there(phone.task, '2026-12-04 04:00').pass(phone.runs).last.outcome, RunOutcome.cancelled);
+      });
+
+      test('it does after an edit of the task, for nothing says which field was written', () {
+        final phone = due9('2026-12-04 07:00', reminders: '0,-60')..until('2026-12-04 09:01');
+        final rules = there(phone.task.copyWith(updatedAt: phone.now), '2026-12-04 04:00');
+        expect(rules.pass(phone.runs).last.outcome, isNull);
+      });
+
+      test('a due that is moved away and back to the same clock time rings', () {
+        final phone = due9('2026-12-04 08:00')..until('2026-12-04 09:20');
+        final moved = phone.rules.end(phone.runs, RunEnd.changed);
+        expect(moved.single.outcome, RunOutcome.moved);
+        final back = there(phone.task.copyWith(updatedAt: phone.now.add(_minute)), '2026-12-04 04:00');
+        final run = back.pass(moved).single;
+        expect((run.outcome, run.scheduledAt, run.endedAt), (null, DateTime.utc(2026, 12, 4, 14), null));
+        expect(run.id, moved.single.id);
+        // No pass ran between the edit and that time: the reminder is made up for.
+        final late = there(back.task, '2026-12-04 09:30').pass(moved).single;
+        expect((late.outcome, late.scheduledAt), (null, DateTime.utc(2026, 12, 4, 14)));
+      });
+
+      test('a task completed there and reopened here has no reminder, and the app says so', () {
+        final phone = due9('2026-12-04 08:00')..until('2026-12-04 10:30');
+        for (final (now, outcome) in [('2026-12-04 09:05', RunOutcome.kept), ('2026-12-04 10:30', RunOutcome.late)]) {
+          final done = (phone..now = phone.at(now)).rules.end(phone.runs, RunEnd.done);
+          final rules = there(phone.task.copyWith(updatedAt: phone.now), '2026-12-04 05:00');
+          expect(rules.pass(done).single.outcome, outcome);
+          expect(rules.timeHasPassed(done), isTrue);
+        }
+      });
+    });
+
+    test('a reminder that rang and is set to the same clock time in another zone rings there', () {
+      final task = taskOf('-', '2026-12-04 09:00');
+      final phone = Phone(task, '2026-12-04 08:00', paris)..until('2026-12-04 09:20');
+      final zone = getLocation('America/New_York');
+      phone.end(
+        RunEnd.changed,
+        becomes: task.copyWith(
+          updatedAt: phone.now,
+          reminders: [TimedReminder.absolute('r0', wall('2026-12-04 09:00'), zone: zone, updatedAt: phone.now)],
+        ),
+      );
+      expectOneLive(phone, '2026-12-04 15:00');
+    });
+
+    test(
+      'UIX-006: whatever the user does and wherever they fly, a reminder waits or the app says that none will come',
+      () {
+        final zones = [paris, getLocation('America/New_York'), getLocation('Asia/Tokyo')];
+        final random = Random(7);
+        var silent = 0;
+        for (var round = 0; round < 4000; round++) {
+          final phone = Phone(taskOf('2026-12-04 09:00', '0,-60'), '2026-12-03 20:00', paris);
+          var zone = paris;
+          final log = <String>[];
+          for (var step = 0; step < 8; step++) {
+            phone.now = phone.now.add(Duration(minutes: random.nextInt(400)));
+            final rules = RunRules(phone.task, zone: zone, now: phone.now);
+            switch (random.nextInt(5)) {
+              case 0:
+                zone = zones[random.nextInt(3)];
+                log.add('fly to ${zone.name}');
+              case 1:
+                final due = ['2026-12-04 09:00', '2026-12-04 20:00', '2026-12-05 09:00'][random.nextInt(3)];
+                phone.runs = rules.end(phone.runs, RunEnd.changed);
+                phone.task = taskOf(due, '0,-60').copyWith(updatedAt: phone.now);
+                log.add('due $due');
+              case 2:
+                phone.runs = rules.end(phone.runs, RunEnd.done);
+                phone.task = phone.task.copyWith(updatedAt: phone.now);
+                log.add('done and reopened');
+              case _:
+                log.add('wait');
+            }
+            final now = RunRules(phone.task, zone: zone, now: phone.now);
+            phone.runs = [
+              for (final (index, run) in now.pass(phone.runs).indexed)
+                run.id == null
+                    ? Run(
+                        id: '$index',
+                        reminder: run.reminder,
+                        key: run.key,
+                        scheduledAt: run.scheduledAt,
+                        level: run.level,
+                        promise: run.promise,
+                      )
+                    : run,
+            ];
+            final live = phone.runs.any((run) => run.isLive);
+            expect(now.timeHasPassed(phone.runs), !live, reason: '$log');
+            silent += live ? 0 : 1;
+          }
+        }
+        expect(silent, greaterThan(1000));
+      },
+    );
 
     test('a new all-day time that is already past today: a waiting run stays, and none is made', () {
       final phone = due9('2026-12-03 10:00', due: '2026-12-04')..now = DateTime.utc(2026, 12, 4, 7, 30);

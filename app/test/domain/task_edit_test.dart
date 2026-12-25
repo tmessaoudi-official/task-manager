@@ -82,7 +82,8 @@ void main() {
     final there = TimedReminder.absolute('own', own.wall!, updatedAt: day(1), zone: getLocation('America/New_York'));
     final desk = Desk(task(reminders: [own]), at(2, 8))..pass(at(2, 12, 5));
     desk.apply(desk.edit.reminders([there]));
-    expect(desk.outcomes.first, ('2026-12-02T12:00', RunOutcome.moved));
+    expect(desk.outcomes, [('2026-12-02T12:00', null)]);
+    expect(desk.runs.single.scheduledAt, at(2, 18));
   });
 
   test('REM-004: a due time brings a reminder when there was none, once, and only while the setting is on', () {

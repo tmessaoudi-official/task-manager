@@ -183,7 +183,7 @@ class RunRules {
       ];
       if (own.any((entry) => entry.$2.isLive)) continue;
       final same = own.where((entry) => entry.$2.key == step0.key).firstOrNull;
-      if (same != null && !_canReturn(same.$2) || !_isWanted(reminder, step0.at)) continue;
+      if (same != null && !_canReturn(same.$2, reminder) || !_isWanted(reminder, step0.at)) continue;
       final run = _runOf(reminder, step0, id: same?.$2.id);
       same == null ? runs.add(run) : runs[same.$1] = run;
     }
@@ -198,15 +198,19 @@ class RunRules {
           : run,
   ];
 
-  /// "This time has passed: no reminder will come" (UIX-006, TSK-010): the open task as saved now has reminders, all past,
-  /// and none of its [runs] is live, for a snoozed one still rings.
+  /// "This time has passed: no reminder will come" (UIX-006, TSK-010): the open task as saved now has reminders, all past
+  /// or over for that time, and none of its [runs] is live, for a snoozed one still rings.
   bool timeHasPassed(List<Run> runs) {
     if (!task.open || runs.any((run) => run.isLive)) return false;
-    final times = [
-      for (final reminder in task.reminders)
-        if (reminder.enabled) ?_step0(reminder)?.at,
-    ];
-    return times.isNotEmpty && !times.any((at) => at.isAfter(now));
+    var timed = false;
+    for (final reminder in task.reminders) {
+      final step0 = _step0(reminder);
+      if (step0 == null || !reminder.enabled) continue;
+      final same = runs.where((run) => run.reminder == reminder.id && run.key == step0.key).firstOrNull;
+      if (step0.at.isAfter(now) && (same == null || _canReturn(same, reminder))) return false;
+      timed = true;
+    }
+    return timed;
   }
 
   RunOutcome _outcome(Run run, RunEnd end) {
@@ -252,19 +256,24 @@ class RunRules {
     posted: posted,
   );
 
-  /// A run that was withdrawn, or completed before its time, and whose task is open again.
-  bool _canReturn(Run run) =>
-      run.outcome == RunOutcome.cancelled || run.outcome == RunOutcome.kept && run.endedAt!.isBefore(run.scheduledAt);
+  /// Whether the ended [run] may go live again now that its reminder is wanted at the same clock time: it ended before its
+  /// time; or its time came and the user has set it again since, which only another zone can put ahead of now.
+  bool _canReturn(Run run, TimedReminder reminder) {
+    final outcome = run.outcome, ended = run.endedAt!;
+    if (ended.isBefore(run.scheduledAt)) return outcome == RunOutcome.cancelled || outcome == RunOutcome.kept;
+    return (outcome == RunOutcome.cancelled || outcome == RunOutcome.moved) &&
+        _written(reminder).any((written) => !written.isBefore(ended));
+  }
+
+  /// When what decides about the time of [reminder] was last saved.
+  Iterable<DateTime> _written(TimedReminder reminder) =>
+      [reminder.updatedAt, task.updatedAt, if (task.dueMinute == null) settings.allDayReminderChanged].nonNulls;
 
   /// Whether step 0 lies within the next 14 days, or passed unseen because no pass has run since it was set.
   bool _isWanted(TimedReminder reminder, DateTime at) {
     if (at.isAfter(now)) return !at.isAfter(now.add(_ahead));
     if (_due != null && at.isBefore(_due) && !now.isBefore(_due)) return false; // early, and the due has come
-    return [
-      reminder.updatedAt,
-      task.updatedAt,
-      if (task.dueMinute == null) settings.allDayReminderChanged,
-    ].nonNulls.every(at.isAfter);
+    return _written(reminder).every(at.isAfter);
   }
 
   NagLevel _level(TimedReminder reminder) => reminder.level ?? task.level;

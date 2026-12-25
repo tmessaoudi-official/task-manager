@@ -9,14 +9,25 @@ class InboxAction {
   /// From a notification, or from the widget, which names no [run].
   const InboxAction.done(this.id, {required this.at, required String this.item, this.run})
     : _kind = _Kind.done,
-      until = null;
+      until = null,
+      step0 = null;
 
-  const InboxAction.snooze(this.id, {required this.at, required String this.run, required DateTime this.until})
-    : _kind = _Kind.snooze,
-      item = null;
+  const InboxAction.snooze(
+    this.id, {
+    required this.at,
+    required String this.run,
+    required DateTime this.until,
+    this.step0,
+  }) : _kind = _Kind.snooze,
+       item = null;
 
   /// `chain_ended` and `pass_needed`, which only ask for the pass that follows every drain.
-  const InboxAction.signal(this.id, {required this.at}) : _kind = _Kind.signal, item = null, run = null, until = null;
+  const InboxAction.signal(this.id, {required this.at})
+    : _kind = _Kind.signal,
+      item = null,
+      run = null,
+      until = null,
+      step0 = null;
 
   final _Kind _kind;
   final String id;
@@ -25,6 +36,9 @@ class InboxAction {
   final DateTime at;
   final String? item, run;
   final DateTime? until;
+
+  /// With the first snooze of a run, the time at which it rang: the plan that held it is replaced (REM-010).
+  final DateTime? step0;
 }
 
 /// What native code knows of a run: a row of `run_state`.
@@ -110,7 +124,12 @@ class Drain {
       final index = item.runs.indexWhere((run) => run.id == action.run && run.isLive);
       if (index < 0) continue;
       final run = item.runs[index];
-      final runs = [...item.runs]..[index] = run.copyWith(chainStart: action.until, snoozeCount: run.snoozeCount + 1);
+      final runs = [...item.runs]
+        ..[index] = run.copyWith(
+          scheduledAt: run.chainStart == null ? action.step0 : null,
+          chainStart: action.until,
+          snoozeCount: run.snoozeCount + 1,
+        );
       return ({...items, key: DrainedItem(task: item.task, runs: runs)}, DrainEffect.snoozed);
     }
     return (items, DrainEffect.refused);

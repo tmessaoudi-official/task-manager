@@ -189,6 +189,30 @@ void main() {
     }
   });
 
+  test(
+    'REM-011: a reminder that native code moved to a new zone and the user snoozed is judged by the time it fired',
+    () {
+      final fired = at(6 * 60); // 09:00 in New York
+      DateTime after(int minutes) => fired.add(Duration(minutes: minutes));
+      InboxAction snooze(String id, int press, {DateTime? step0}) =>
+          InboxAction.snooze(id, at: after(press), run: 'run', until: after(press + 10), step0: step0);
+      for (final (minutes, outcome) in [(12, RunOutcome.kept), (60, RunOutcome.kept), (61, RunOutcome.late)]) {
+        final state = drain(
+          {'a': task()},
+          zone: newYork,
+        ).adopt([NativeRun('run', step0: after(11), snoozeCount: 1)]).apply(snooze('1', 1, step0: fired)).$1;
+        expect(state.items['a']!.runs.single.scheduledAt, fired);
+        final (done, _) = state.apply(InboxAction.done('2', at: after(minutes), item: 'a', run: 'run'));
+        expect(done.items['a']!.runs.single.outcome, outcome, reason: 'done $minutes minutes after it rang');
+      }
+
+      // A store that was rebuilt after a snooze counts from 0 again, and its plan starts at that snooze.
+      final snoozed = drain({'a': task()}).apply(InboxAction.snooze('1', at: at(5), run: 'run', until: at(15))).$1;
+      final again = snoozed.apply(InboxAction.snooze('2', at: at(16), run: 'run', until: at(26), step0: at(15))).$1;
+      expect(again.items['a']!.runs.single.scheduledAt, _nine);
+    },
+  );
+
   test('REM-011: reading what native code knows leaves a completed task as it was', () {
     final done = DrainedItem(task: task(open: false).task, runs: const [], completedAt: at(5));
     expect(drain({'a': done}).adopt(const []).items['a']!.completedAt, at(5));
