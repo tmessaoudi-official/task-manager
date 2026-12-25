@@ -148,7 +148,7 @@ After step 17: implementation starts with Phase 0 (the eight experiments in `doc
 ### Needs research
 - LTR-011: whether any phone offers a suitable on-phone model at no cost (Phase 3 spec, not before).
 ### Fragile
-- Chapters 6, 7, 10, 14 and 16 had no cold read of their own; only what they share with the M1 chapters was checked. M2 to M6 rules were checked where M1 changes touch them.
+- Chapters 6, 7, 10, 14 and 16 had no cold read of their own; only what they share with the M1 chapters was checked. (Since then: the reviewers of 2026-12-23 touched some of their rules, and the author of the code read all five on 2026-12-26; see "Needs input" of the Phase 0 plan. Still no reader who did not write them.) M2 to M6 rules were checked where M1 changes touch them.
 ### Known issues
 - The reminder rules are checked by models and readers, not by running code: the models leave out zones, chains of several steps and two engines at once. The facts about Android that nobody could verify here are tied to SPK-001 to SPK-008.
 - To settle before M3 to M6 are built (older gaps, found 2026-12-22): no control is named for pinning a note or giving it a reminder (UIX-008, NTE-010); whether the shortcut "New note" opens quick-add or the note screen (CAP-017); MOM-008 speaks of a due date on a note; the Inbox sort offers Schedule and Drop on notes (ADP-032); no list shows an archived note (ADP-042).
