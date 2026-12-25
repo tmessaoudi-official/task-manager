@@ -27,7 +27,7 @@ From the repository root. The Dart ones need `bash spikes/toolchain.sh` once and
 | Spec, and proof of its checker and corpus | `python3 tools/check-spec.py`, `python3 docs/resume/sabotage.py .`, `python3 tools/test_promises.py` |
 | Reminder rules in random order, run lifecycle | `python3 docs/resume/reminder_model.py spec`, `python3 docs/resume/run_lifecycle.py .` |
 | Code rules, and proof of their checker | `python3 tools/check-code.py`, `python3 tools/test_check_code.py` (after `flutter pub get` in `app/`) |
-| Dart, and proof of the domain tests | in `app/`: `flutter analyze`, `flutter test`, `dart format .`; then `python3 tools/test_domain.py`; `python3 tools/mutate_domain.py FILE` looks for errors that no test sees |
+| Dart, and proof of the domain tests | in `app/`: `flutter analyze`, `flutter test`, `dart format .`; then `python3 tools/test_domain.py`; `python3 tools/mutate_domain.py FILE` looks for errors that no test sees; after `flutter test --coverage`, `python3 tools/check-lines.py` |
 
 CI (`.github/workflows/ci.yml`) runs all of them, plus the recurrence cross-check, a release build and its permission list.
 

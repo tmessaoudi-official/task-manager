@@ -54,6 +54,51 @@ void main() {
     });
   }
 
+  /// The rule of REM-002 without its arithmetic: look at the clock of [zone] every five minutes and take the first instant at
+  /// which it shows a time. A time that it never shows lies in a gap and moves on by the length of the gap.
+  Map<DateTime, DateTime> firstShown(Location zone, DateTime around) {
+    final shown = <DateTime, DateTime>{};
+    for (var minutes = -4 * 1440; minutes <= 4 * 1440; minutes += 5) {
+      final instant = around.add(Duration(minutes: minutes));
+      shown.putIfAbsent(instant.add(zone.timeZone(instant.millisecondsSinceEpoch).offset), () => instant);
+    }
+    return shown;
+  }
+
+  test('REM-002: in every zone of the package, on both sides of every clock change until 2030', () {
+    final from = DateTime.utc(2026, 12), until = DateTime.utc(2030);
+    final seen = <String>{};
+    var gaps = 0, changes = 0;
+    for (final zone in timeZoneDatabase.locations.values) {
+      for (final at in zone.transitionAt) {
+        final change = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true);
+        if (change.isBefore(from) || !change.isBefore(until)) continue;
+        final before = zone.timeZone(at - 1).offset, after = zone.timeZone(at).offset;
+        if (before == after || !seen.add('$change $before $after')) continue; // only the name or another zone's change
+        changes++;
+        final shown = firstShown(zone, change);
+        for (var minutes = -36 * 60; minutes <= 36 * 60; minutes += 5) {
+          final wall = change.add(before).add(Duration(minutes: minutes));
+          final reason = '$wall in ${zone.name}';
+          final first = shown[wall];
+          if (first == null) gaps++;
+          final expected = first ?? shown[wall.add(after - before)];
+          expect(toInstant(wall, zone), expected, reason: reason);
+          // A day before keeps the time of day, unless that time is in the gap.
+          final eve = wall.subtract(const Duration(days: 1));
+          expect(
+            relativeInstant(wall, -1440, zone),
+            shown[eve] ?? shown[eve.add(after - before)],
+            reason: 'the day before $reason',
+          );
+        }
+      }
+    }
+    expect(seen.any((change) => change.startsWith('2027-09-25')), isTrue, reason: 'New Zealand');
+    expect(changes, greaterThan(150));
+    expect(gaps, greaterThan(1000));
+  });
+
   test('REM-002: the zone data knows the names that phones report', () {
     for (final name in ['Europe/Amsterdam', 'Europe/Stockholm', 'UTC', 'GMT']) {
       expect(getLocation(name).name, name);

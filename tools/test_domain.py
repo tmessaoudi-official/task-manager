@@ -43,6 +43,8 @@ CASES = [
     ("zone", "gap", "return wall.subtract(before);", "return wall.subtract(after);"),
     ("zone", "day start", "return instant.isBefore(start) ? date.subtract(const Duration(days: 1)) : date;", "return date;"),
     ("zone", "a day before", "due.add(Duration(days: offsetMin ~/ _day))", "due"),
+    ("zone", "looks back too short for New Zealand", "_offsetAt(wall.subtract(const Duration(days: 1)), zone)", "_offsetAt(wall.subtract(const Duration(hours: 12)), zone)"),
+    ("zone", "looks ahead too short for America", "_offsetAt(wall.add(const Duration(days: 1)), zone)", "_offsetAt(wall.add(const Duration(hours: 3)), zone)"),
     ("runs", "promise only at the due", "at.isBefore(due)) continue;", "false) continue;"),
     ("runs", "first promise", "at.isBefore(_step0(first)!.at)", "_step0(first)!.at.isBefore(at)"),
     ("runs", "tie of two promises", "at.isBefore(_step0(first)!.at)", "!at.isAfter(_step0(first)!.at)"),
@@ -62,6 +64,7 @@ CASES = [
     ("runs", "no row counts as posted", "run.posted ?? !run.scheduledAt.isAfter(now)", "run.posted ?? false"),
     ("runs", "closed task", "reminder == null || !task.open", "reminder == null"),
     ("runs", "day end by the clock", "toInstant(task.dueDate!.add(Duration(days: 1, minutes: settings.dayStart)), _dueZone)", "toInstant(task.dueDate!, _dueZone).add(Duration(days: 1, minutes: settings.dayStart))"),
+    ("runs", "day end in the zone of the phone", "settings.dayStart)), _dueZone);", "settings.dayStart)), zone);"),
     ("runs", "snoozed is left alone", "if (run.chainStart != null) return run;", ""),
     ("runs", "new key past", "return step0.at.isAfter(now) ? _cancelled(run) : run;", "return _cancelled(run);"),
     ("runs", "cancelled returns", "return outcome == RunOutcome.cancelled || outcome == RunOutcome.kept;", "return outcome == RunOutcome.kept;"),
@@ -277,7 +280,7 @@ TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), (
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 252
+AT_LEAST = 255
 
 
 def too_few():

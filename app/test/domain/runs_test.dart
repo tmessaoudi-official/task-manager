@@ -633,6 +633,21 @@ void main() {
       }
     });
 
+    test('a whole day with a zone of its own ends there, wherever the phone is', () {
+      final task = RemindedTask(
+        updatedAt: _saved,
+        dueDate: DateTime.utc(2026, 12, 4),
+        dueZone: getLocation('America/New_York'),
+        reminders: [TimedReminder.relative('r0', 0, updatedAt: _saved)],
+      );
+      final phone = Phone(task, '2026-12-04 08:00', paris)..until('2026-12-04 15:01');
+      expect(phone.alerts, ['12-04 15:00 gentle']); // 09:00 in New York
+      for (final (minute, outcome) in [(59, RunOutcome.kept), (60, RunOutcome.late)]) {
+        phone.now = DateTime.utc(2026, 12, 5, 8, minute); // 03:59 and 04:00 in New York
+        expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, outcome);
+      }
+    });
+
     test('a whole day reminded late in its day still has 60 minutes', () {
       final phone = Phone(taskOf('2026-12-04', '2026-12-05 03:30'), '2026-12-04 08:00', paris)
         ..until('2026-12-05 04:20');

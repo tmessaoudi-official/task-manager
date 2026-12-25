@@ -94,7 +94,14 @@ jobs:
       - name: Dart tests
         run: |
           . var/toolchain/env.sh
-          cd app && flutter test
+          cd app && flutter test --coverage
+      - name: The tests run the lines of the domain
+        run: python3 tools/check-lines.py && python3 tools/check-lines.py --prove
+      - name: The domain tests pass wherever the machine is
+        run: |
+          . var/toolchain/env.sh
+          cd app
+          for zone in Europe/Paris America/New_York Australia/Lord_Howe Europe/Amsterdam; do TZ=$zone flutter test test/domain; done
       - name: The domain tests catch planted errors
         run: |
           . var/toolchain/env.sh

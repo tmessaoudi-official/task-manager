@@ -450,15 +450,20 @@ void main() {
     }
   });
 
-  test('CAP-013: a 200-character text parses quickly on this machine', () {
+  test('CAP-013: a 200-character text parses in 5 ms at the median and 20 ms at the 99th percentile, here if not on a phone', () {
     final inputs = [for (final row in rows) row['input']!.padRight(200, ' word')];
-    for (final input in inputs) {
-      parse(input);
+    expect(inputs.length, greaterThan(100)); // fewer have no 99th percentile
+    final fastest = List.filled(inputs.length, const Duration(days: 1));
+    // The fastest of five rounds: what else the machine does is not the parser's time.
+    for (var round = 0; round < 5; round++) {
+      for (final (index, input) in inputs.indexed) {
+        final watch = Stopwatch()..start();
+        parse(input);
+        if (watch.elapsed < fastest[index]) fastest[index] = watch.elapsed;
+      }
     }
-    final watch = Stopwatch()..start();
-    for (final input in inputs) {
-      parse(input);
-    }
-    expect(watch.elapsedMilliseconds / inputs.length, lessThan(20));
+    fastest.sort();
+    expect(fastest[inputs.length ~/ 2], lessThan(const Duration(milliseconds: 5)));
+    expect(fastest[(inputs.length * 0.99).ceil() - 1], lessThan(const Duration(milliseconds: 20)));
   });
 }
