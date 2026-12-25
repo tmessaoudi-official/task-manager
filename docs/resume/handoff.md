@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-25, in Phase 0.
+Updated 2026-12-26, in Phase 0.
 
 ## State
 The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audited against published practice on 2026-12-23. Phase 0 is running; its plan with the status of each step is

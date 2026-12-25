@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Rows that both database files must accept or refuse, and the proof that these rows watch every rule of the schemas.
 
-The lists below are written by hand from chapter 2, not read from the schemas. Then each rule of docs/spec/schema.sql and
+The lists below were written by hand after reading both files: they show that every rule in the files is watched, not that the
+files hold all that chapter 2 asks for. Then each rule of docs/spec/schema.sql and
 schema-native.sql is weakened, one at a time: a value left out, a bound moved, a condition dropped. A weaker schema must
 accept or refuse at least one row differently. Plain indexes are not watched: they change the speed, not the content.
 
