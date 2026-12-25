@@ -22,7 +22,7 @@ The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audit
 Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 docs/resume/sabotage.py .`;
 `python3 docs/resume/reminder_model.py spec`; `python3 docs/resume/run_lifecycle.py .`; `python3 tools/check-code.py` and
 `python3 tools/test_check_code.py` (after `flutter pub get` in `app/`); in `app/`, `flutter analyze` and `flutter test`;
-`python3 tools/test_domain.py` and `python3 tools/test_promises.py`.
+`python3 tools/test_domain.py` (some minutes, on a quiet machine) and `python3 tools/test_promises.py`; after `flutter test --coverage`, `python3 tools/check-lines.py`.
 
 ## Next
 0. The lab package to test is the artifact `lab` of run 51666432561 (commit 7383759, version 0.2.0, kept until 2027-03-24): twenty
@@ -30,11 +30,11 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
    `e69e08da8241c28c533e9609e75e5e6c7cbb3823043f8073a3f20c03b60316fa`.
    It is handed over since 2026-12-25, so the files named in `CLAUDE.md` are frozen. Do not use an older package.
    The example app (`app/`, plan row 16) is a second package and can be tried at any time: it keeps nothing and never rings.
-   Build it with `flutter build apk --release --target-platform android-arm64`. What the user says about it comes first; then plan row 17.
+   Build it with `flutter build apk --release --target-platform android-arm64`. What the user says about it comes first. Plan row 17 (the findings of the reviewers) is done.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
    Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.
 2. Write SPK-001, 002, 003, 007 and 008 from it, apply a fallback where an acceptance fails, then close Phase 0 and start M1.
-3. The user confirms or changes the picks marked `ASSUMED (review)`: those of 2026-12-22 and 2026-12-23 under "Needs input" of the Phase 0 plan;
+3. The user confirms or changes the picks marked `ASSUMED (review)`: those of 2026-12-22, 2026-12-23 and 2026-12-25 under "Needs input" of the Phase 0 plan;
    in the exploration plan the technical picks and thresholds of 2026-11-29, the engine rules and the backup format of
    2026-12-21 (the backup format before M1).
 
