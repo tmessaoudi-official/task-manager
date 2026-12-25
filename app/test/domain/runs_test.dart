@@ -648,6 +648,18 @@ void main() {
       }
     });
 
+    test('a whole day lasts to its last millisecond', () {
+      final phone = Phone(taskOf('2026-12-04', '0'), '2026-12-04 08:00', paris)..until('2026-12-04 09:01');
+      final end = DateTime.utc(2026, 12, 5, 3); // 04:00
+      for (final (at, outcome) in [
+        (end.subtract(const Duration(milliseconds: 1)), RunOutcome.kept),
+        (end, RunOutcome.late),
+      ]) {
+        phone.now = at;
+        expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, outcome);
+      }
+    });
+
     test('a whole day reminded late in its day still has 60 minutes', () {
       final phone = Phone(taskOf('2026-12-04', '2026-12-05 03:30'), '2026-12-04 08:00', paris)
         ..until('2026-12-05 04:20');

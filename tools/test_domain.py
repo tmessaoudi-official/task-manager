@@ -4,6 +4,7 @@
 Usage: python3 tools/test_domain.py [part of a file or error name]        needs Flutter and `flutter pub get` in app/
 """
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -54,6 +55,7 @@ CASES = [
     ("runs", "60 minutes", "_grace = Duration(minutes: 60)", "_grace = Duration(minutes: 59)"),
     ("runs", "whole day", "if (!run.promise || task.dueDate == null || task.dueMinute != null) return hour;", "return hour;"),
     ("runs", "whole day ends exclusive", "dayEnd.subtract(const Duration(milliseconds: 1))", "dayEnd"),
+    ("runs", "a whole day ends a millisecond early", "Duration(milliseconds: 1)", "Duration(milliseconds: 2)"),
     ("runs", "whole day or an hour", "last.isAfter(hour) ? last : hour", "last"),
     ("runs", "early is kept", "_isEarly(run) || !now", "!now"),
     ("runs", "early closes", "if (_isEarly(run) && !now.isBefore(_due!) && run.start.isBefore(_due)) return _cancelled(run);", ""),
@@ -269,6 +271,7 @@ CASES = [
     ("sort_key", "equal rows after it stay", "for (final row in [from, ...equal])", "for (final row in [from])"),
     ("sort_key", "every row after it written", ".takeWhile((row) => keys[row] == before)", ".takeWhile((row) => true)"),
     ("sort_key", "dropped on itself", "  if (from == to) return const {};\n", ""),
+    ("sort_key", "the wrong digit of a longer neighbour", "high.length > 1) return high[0]", "high.length > 1) return high[1]"),
 ]
 
 
@@ -280,7 +283,7 @@ TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), (
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 255
+AT_LEAST = 257
 
 
 def too_few():
@@ -303,11 +306,11 @@ def plant(app, number, name, old, new):
     return None
 
 
-def verdicts(app, suites):
+def verdicts(app, suites, machine=None):
     """What the test of each file name in [suites] said. One run for all, so that the compiler starts only once."""
     limit = str(120 + 3 * len(suites))   # an error can make a test run for ever; CI needs less than one second for each
     command = ["timeout", limit, "flutter", "test", "--no-pub", "--reporter", "json", *(f"test/domain/{s}" for s in suites)]
-    done = subprocess.run(command, cwd=app, capture_output=True, text=True)
+    done = subprocess.run(command, cwd=app, capture_output=True, text=True, env={**os.environ, **({"TZ": machine} if machine else {})})
     names, tests, failed, ended = {}, {}, {}, set()
     for line in done.stdout.splitlines():
         event = json.loads(line) if line.startswith("{") else {}
@@ -347,6 +350,14 @@ def together(app, name, label):
         file.write_text(text)
 
 
+def elsewhere(app):
+    """A time in the zone of the machine, written so that check-code.py does not see it, must fail where the machine is not in UTC (QLT-005)."""
+    wrong = plant(app, "machine", "zone", "instant.isBefore(start)", "instant.isBefore(start.copyWith(isUtc: false))")
+    suite = "zone_machine_test.dart"
+    here, there = [wrong or verdicts(app, [suite], zone)[suite] for zone in ("UTC", "Australia/Lord_Howe")]
+    return there if here == "MISSED" else f"in UTC, where nothing can see it: {here}"
+
+
 def main():
     cases = [(n, *case) for n, case in enumerate(CASES) if len(sys.argv) < 2 or sys.argv[1] in f"{case[0]}: {case[1]}"]
     if not cases and sys.argv[1] != "whole_life":
@@ -363,6 +374,7 @@ def main():
         suites = [f"{name}_{n}_test.dart" for n, name, *_ in cases if not wrong[n]]
         found = verdicts(app, files + suites) if suites else {}   # without names, Flutter would run every test
         whole = {pair: together(app, *pair) for pair in TOGETHER if len(sys.argv) < 2 or sys.argv[1] in ("whole_life", pair[0])}
+        machine = [elsewhere(app)] if len(sys.argv) < 2 or sys.argv[1] == "zone" else []
     caught = 0
     for n, name, label, *_ in cases:
         result = wrong[n] or found[f"{name}_{n}_test.dart"]
@@ -370,12 +382,15 @@ def main():
         print(f"{name}: {label}: {result}")
     for (name, label), result in whole.items():
         print(f"whole_life, {name}: {label}: {result}")
+    for result in machine:
+        print(f"zone: the zone of the machine: {result}")
     unsound = [name for name in files if found[name] != "MISSED"]
     if unsound:
         sys.exit("without a planted error these fail too: " + ", ".join(unsound))
-    caught += sum(result.startswith("caught") for result in whole.values())
-    print(f"{caught} of {len(cases) + len(whole)} planted errors caught")
-    sys.exit(0 if caught == len(cases) + len(whole) else 1)
+    caught += sum(result.startswith("caught") for result in [*whole.values(), *machine])
+    planted = len(cases) + len(whole) + len(machine)
+    print(f"{caught} of {planted} planted errors caught")
+    sys.exit(0 if caught == planted else 1)
 
 
 if __name__ == "__main__":

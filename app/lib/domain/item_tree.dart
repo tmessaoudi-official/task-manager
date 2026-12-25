@@ -16,8 +16,8 @@ class TreeItem {
     required this.id,
     this.parentId,
     this.projectId,
-    this.isOpen = true,
-    this.isNote = false,
+    required this.isOpen,
+    required this.isNote,
     this.deletedAt,
   });
 
