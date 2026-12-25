@@ -494,8 +494,9 @@ void main() {
   check('CAP-006', 'call friday 9:00', 'call', due: '2026-12-04 09:00', now: DateTime.utc(2026, 12, 3, 0, 30));
   check('CAP-003', 'a tonight show', 'a show', due: '2026-12-02 20:00');
   check('CAP-008', 'dîner 8h dem soir', 'dîner dem soir', due: '2026-12-03 08:00');
-  // A range whose first day does not exist or comes last is none; its last day is a date of its own.
+  // As it is today: a range that runs backwards is due on its last day. The user has not decided it (plan, "Needs input").
   check('CAP-004', 'x du 9 au 5 août', 'x du 9 au', language: 'fr', due: '2027-08-05');
+  // A range whose first day does not exist is none; its last day is a date of its own.
   check('CAP-004', 'x du 0 au 5 août', 'x du 0 au', language: 'fr', due: '2027-08-05');
   check('CAP-004', 'from next friday to monday', 'from next friday to monday', due: '2026-12-11');
 
