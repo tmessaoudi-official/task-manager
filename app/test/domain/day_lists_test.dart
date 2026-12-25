@@ -57,6 +57,10 @@ void main() {
     paris = getLocation('Europe/Paris');
   });
 
+  test('TSK-001: a task whose priority is not said has none', () {
+    expect(const ListedTask(id: 'a', sortKey: 'a0').priority, 4);
+  });
+
   test('UIX-016: yesterday, today and tomorrow count from the logical day', () {
     List<DayWord?> words(String now) => [
       for (final date in ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])

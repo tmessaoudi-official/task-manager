@@ -608,8 +608,9 @@ class _Parser {
       return (end: last?.end ?? lastNumber!.end, value: _When(date: begun ? today : from, stays: true));
     }
     if (to == null || !(last!.value as _When).named) return null;
-    final from = DateTime.utc(to.year, to.month, int.parse(number![1]!));
-    if (from.isAfter(to) || from.day == 0) return null;
+    final day = int.parse(number![1]!);
+    if (day < 1 || day > to.day) return null;
+    final from = DateTime.utc(to.year, to.month, day);
     return (end: last.end, value: _When(date: from.isBefore(today) ? today : from, stays: true));
   }
 
@@ -683,7 +684,7 @@ class _Parser {
     };
     if (word != null) {
       final midnight = word == 'midnight' || word == 'minuit';
-      return _Clock((midnight ? 0 : 12 * 60) + more, half: true, midnight: midnight && more >= 0);
+      return _Clock(((midnight ? 0 : 12 * 60) + more) % 1440, half: true, midnight: midnight && more >= 0);
     }
     final digits = match.namedGroup('hour')!, form = match.namedGroup('form'), minutes = match.namedGroup('minute');
     final hour = int.parse(digits), minute = int.parse(minutes ?? '0');

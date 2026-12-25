@@ -38,6 +38,7 @@ CASES = [
     ("quick_add", "2000 steps", "int.parse(year!) < today.year", "false"),
     ("quick_add", "comma before the year", "[_dayMonthEn, _monthDayEn, _monthDayYearEn]", "[_dayMonthEn, _monthDayEn]"),
     ("nag_plan", "quiet end", "minute >= start || minute < end;", "minute >= start || minute <= end;"),
+    ("nag_plan", "quiet end by day", "minute < end : minute", "minute <= end : minute"),
     ("nag_plan", "alarm ignores quiet", "if (level != NagLevel.alarm) at", "at"),
     ("nag_plan", "repeated hour", "held.isBefore(at) ?", "false ?"),
     ("zone", "first of two", "in {before, after}", "in {after, before}"),
@@ -129,6 +130,7 @@ CASES = [
     ("settings", "24:00", "2[0-3]", "2[0-4]"),
     ("settings", "smallest number", "value >= min", "value >= 0"),
     ("settings", "largest number", " && value <= max", ""),
+    ("settings", "the largest is too large", "value <= max", "value < max"),
     ("settings", "unknown weekday", "days.contains(-1) ? null : ", ""),
     ("settings", "empty name", "names.contains('') ? null : ", ""),
     ("settings", "empty means none", "text == none ? (null,) : codec.read(text)", "codec.read(text)"),
@@ -208,6 +210,7 @@ CASES = [
     ("pasted_text", "fifty is too long", "lines.length > 50", "lines.length >= 50"),
     ("pasted_text", "a trailing line asks", "lines.length > 1", "_all.length > 1"),
     ("pasted_text", "the first line twice", "      .skip(1)\n", ""),
+    ("pasted_text", "the second line is lost", ".skip(1)", ".skip(2)"),
     ("pasted_text", "empty lines before the first", "      .skipWhile((line) => line.trim().isEmpty)\n", ""),
     ("pasted_text", "a gap before the body", "      .replaceFirst(RegExp(r'^(\\s*\\n)+'), '')\n", ""),
     ("pasted_text", "a gap after the body", ".join('\\n')\n      .replaceFirst(RegExp(r'^(\\s*\\n)+'), '')\n      .trimRight()", ".join('\\n')\n      .replaceFirst(RegExp(r'^(\\s*\\n)+'), '')"),
@@ -247,6 +250,17 @@ CASES = [
     ("quick_add", "from 11 to 1pm", "start.half && start.minute > end.minute", "false"),
     ("quick_add", "a range that has begun", "from.isBefore(today) ? today : from", "from"),
     ("quick_add", "in 30 m", "unit == 'm' &&", "false &&"),
+    ("quick_add", "du 0 au 5 août", "if (day < 1 || day > to.day) return null;", "if (day > to.day) return null;"),
+    ("quick_add", "minuit moins le quart", "((midnight ? 0 : 12 * 60) + more) % 1440", "(midnight ? 0 : 12 * 60) + more"),
+    ("quick_add", "noon is of the day after", "midnight: midnight && more >= 0", "midnight: midnight || more >= 0"),
+    ("quick_add", "at 1", "minute >= 60 && minute < 7 * 60", "minute > 60 && minute < 7 * 60"),
+    ("quick_add", "a minute ahead", "now.add(const Duration(minutes: 1))) ?", "now.add(const Duration(minutes: 2))) ?"),
+    ("quick_add", "a grave accent of its own", "unit >= 0x300", "unit > 0x300"),
+    ("quick_add", "an estimate of a whole day", "minutes <= 1440 &&", "minutes < 1440 &&"),
+    ("quick_add", "a reminder 28 days before", "minutes <= 28 * 1440", "minutes < 28 * 1440"),
+    ("quick_add", "the closing quote opens again", "literals.add((at, close + 1));", "literals.add((at, close));"),
+    ("quick_add", "a short range is a time", "doubt: short ? _Doubt.length : null", "doubt: null"),
+    ("quick_add", "tonight 4:30", "hour >= 1 && hour < 4", "hour >= 1 && hour < 5"),
     ("sort_key", "limit of a fraction", "number + _middle(fraction, after.substring(number.length))", "number + _middle(fraction, null)"),
     ("sort_key", "next number", "return next.compareTo(after) < 0 ? next : number + _middle(fraction, null);", "return next;"),
     ("sort_key", "carry", "digits[at--] = empty;", "at--;"),
@@ -283,7 +297,7 @@ TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), (
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 257
+AT_LEAST = 271
 
 
 def too_few():

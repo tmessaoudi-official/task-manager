@@ -17,6 +17,7 @@ void main() {
     final text = PastedText('\nTrip\r\n\r\n- tent\r\n  - pegs\r\n\r\nBook the ferry\n\n');
     expect(text.firstLine, 'Trip');
     expect(text.rest, '- tent\n  - pegs\n\nBook the ferry');
+    expect(PastedText('Trip\ntent\npegs').rest, 'tent\npegs');
   });
 
   test('CAP-014: fifty lines can be saved, one more cannot', () {

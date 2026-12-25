@@ -61,8 +61,8 @@ void main() {
     (Setting.autoReminderTimed, ['1', 'True', '']),
     (Setting.defaultEstimate, ['0', '1441', '-5', '3.5', '', '0x1E', ' 30', '+30', '030']),
     (Setting.workBreak, ['-1', '1441']),
-    (Setting.backupKeep, ['0', '']),
-    (Setting.lastSelfTestAt, ['2026-12-02', '-1', '99999999999999999']),
+    (Setting.backupKeep, ['0', '10000', '']),
+    (Setting.lastSelfTestAt, ['2026-12-02', '-1', '253402300800000', '99999999999999999']),
     (Setting.theme, ['blue']),
     (Setting.adaptiveOff, [',', 'a,', 'a,a']),
   ]) {
@@ -76,6 +76,20 @@ void main() {
       }
     });
   }
+
+  test('DAT-011: the smallest and the largest number of each setting', () {
+    for (final (setting, values) in <(Setting<Object?>, List<String>)>[
+      (Setting.workBreak, ['0', '1440']),
+      (Setting.defaultEstimate, ['1', '1440']),
+      (Setting.backupKeep, ['1', '9999']),
+      (Setting.lastBackupAt, ['0', '253402300799999']),
+      (Setting.lastSelfTestLateMs, ['0', '253402300799999']),
+    ]) {
+      for (final value in values) {
+        expect('${(setting as dynamic).write(setting.read(value))}', value, reason: setting.key);
+      }
+    }
+  });
 
   test('DAT-011: a value that could not be read again is not written', () {
     expect(() => Setting.quietStart.write(1440), throwsA(isA<InvalidSetting>()));

@@ -59,6 +59,7 @@ void main() {
     for (final (text, title) in [('tomorrow', 'tomorrow'), ('!1  @home', '!1 @home'), ('//', '//')]) {
       final draft = line(text);
       expect((draft.title, draft.isNote, draft.dueDate, draft.priority), (title, false, null, 4));
+      expect((draft.reminderNeedsDate, draft.weekdayDiffers), (false, false));
       expect([...draft.tags, ...draft.reminders, ...draft.tokens, draft.level], [NagLevel.nag]);
     }
     expect((line('milk tomorrow').title, line('milk tomorrow').dueDate), ('milk', DateTime.utc(2026, 12, 3)));
@@ -93,8 +94,26 @@ void main() {
     });
   }
 
-  test('DAT-008: the day starts at midnight unless the caller says otherwise, as the setting does', () {
-    expect(const QuickAddSettings().dayStart, Setting.dayStart.read(null));
+  test('DAT-011: what the caller does not say is as in the table of settings', () {
+    const settings = QuickAddSettings();
+    expect(
+      [
+        settings.dayStart,
+        settings.weekStart,
+        settings.morning,
+        settings.afternoon,
+        settings.evening,
+        settings.night, //
+        settings.defaultLevel, settings.autoReminderTimed,
+      ],
+      [
+        for (final setting in <Setting<Object?>>[
+          Setting.dayStart, Setting.weekStart, Setting.morning, Setting.afternoon, Setting.evening, Setting.night, //
+          Setting.defaultLevel, Setting.autoReminderTimed,
+        ])
+          setting.read(null),
+      ],
+    );
   });
 
   test('DAT-008: with a day that starts at midnight, a line typed at half past midnight counts from the new day', () {
@@ -128,6 +147,11 @@ void main() {
       ('en', 'dentist next friday 15 dec', true),
       ('fr', 'dentiste mardi prochain 15/12', false),
       ('en', 'dentist friday 15 people', false),
+      ('en', 'dentist friday 12th', true),
+      ('fr', 'dentiste vendredi 12', true),
+      ('en', 'dentist friday 11th', false),
+      ('en', 'dentist', false),
+      ('en', 'dentist 9:00', false),
       ('en', 'dentist friday 15 dec then 16 dec', false),
     ]) {
       expect(parse(input, language: language).weekdayDiffers, differs, reason: input);
@@ -164,6 +188,12 @@ void main() {
       expect(date(parse('dentist $fraction')), isNotNull, reason: fraction);
       expect(date(parse('dentist on $fraction then lunch')), isNotNull, reason: fraction);
     }
+    for (final word in ['by', 'before', 'pour', 'avant', "d'ici"]) {
+      final draft = parse('cake 3/4 $word 9:00', language: 'fr');
+      expect((draft.title, date(draft), time(draft)), ('cake', '2027-04-03', '09:00'), reason: word);
+      expect(parse('cake $word vendredi', language: 'fr').title, 'cake', reason: word);
+    }
+    expect(date(parse('gâteau 3/4 le soir', language: 'fr')), '2027-04-03');
     expect(parse('support 24/7').title, 'support 24/7');
     expect(date(parse('party 24/7 15:00')), '2027-07-24');
     expect(date(parse('party on 24/7')), '2027-07-24');
@@ -309,13 +339,19 @@ void main() {
       ('en', 'from 2:00 to 4:00', '2026-12-02 14:00'),
       ('en', 'from 10am until 4pm', '2026-12-03 10:00'),
       ('en', 'from sunday to thursday', '2026-12-06'),
+      ('fr', 'de 22h à 23h', '2026-12-02 22:00'),
+      ('fr', 'de 20h59 à 21h59', '2026-12-02 20:59'),
+      ('fr', '5h-7h', '2026-12-03 05:00'),
+      ('en', '2:00-4:00', '2026-12-02 14:00'),
+      ('en', 'from 02:00 to 04:00', '2026-12-03 02:00'),
     ]) {
       final draft = parse('x $input', language: language);
       final stays = input.contains('deux') ? 'x entre et deux' : 'x $input';
       expect((draft.title, [date(draft), time(draft)].nonNulls.join(' ')), (stays, due), reason: input);
     }
     for (final input in ['de 2 à 4', 'de 9:60 à 11:70', 'de 25h à 26h', '1h-2h', '7-8h', '10-12', 'du 3 au 5']) {
-      expect(parse('x $input y', language: 'fr').title, 'x $input y', reason: input);
+      final draft = parse('x $input y', language: 'fr');
+      expect((draft.title, draft.dueDate, draft.dueMinute), ('x $input y', null, null), reason: input);
     }
     expect(time(parse('x demain 9-10h', language: 'fr')), '09:00');
   });
@@ -392,6 +428,90 @@ void main() {
   check('CAP-009', r'watch \next friday', 'watch next friday');
   check('CAP-009', r'path C:\dir', r'path C:\dir');
   check('CAP-009', 'a 5" pipe', 'a 5" pipe');
+  check('CAP-009', '"milk " tomorrow "', 'milk "', due: '2026-12-03');
+  check('CAP-009', r'"a" "b \tomorrow c"', r'a b \tomorrow c');
+
+  // Values at the edge of a rule, and forms that differ from a token by one thing.
+  check('CAP-003', '14 dec 15', '15', due: '2026-12-14');
+  check('CAP-003', '5 dec 15, 2027', '5', due: '2027-12-15');
+  check('CAP-003', 'a\u0300 9h payer', 'payer', language: 'fr', due: '2026-12-03 09:00');
+  check('CAP-003', 'gâteau 3/4 à 9', 'gâteau', language: 'fr', due: '2027-04-03 09:00');
+  check('CAP-003', 'cake 3/4 before 9:00', 'cake', due: '2027-04-03 09:00');
+  check('CAP-003', 'look at friday', 'look at', due: '2026-12-04');
+  check('CAP-003', 'party at tonight', 'party', due: '2026-12-02 20:00');
+  check('CAP-003', 'dîner à demain', 'dîner à', language: 'fr', due: '2026-12-03');
+  check('CAP-003', 'dîner à ce soir', 'dîner', due: '2026-12-02 20:00');
+  check('CAP-003', 'watch a tonight show', 'watch a show', due: '2026-12-02 20:00');
+  check('CAP-003', 'courir le matin', 'courir', language: 'fr', due: '2026-12-03 09:00');
+  check('CAP-003', 'acheter le 15:00', 'acheter le', language: 'fr', due: '2026-12-02 15:00');
+  check('CAP-003', 'x @"two words"', 'x @"two words"');
+  check('CAP-005', 'call at 1', 'call', due: '2026-12-02 13:00');
+  check('CAP-005', 'x de 9h60 à 10h', 'x de 9h60', language: 'fr', due: '2026-12-03 10:00');
+  check('CAP-005', 'x de 24h à 2h', 'x de 24h', language: 'fr', due: '2026-12-03 02:00');
+  check('CAP-005', 'x de 9: à 10h', 'x de 9:', language: 'fr', due: '2026-12-03 10:00');
+  check('CAP-005', 'taxi tonight 3:30', 'taxi', due: '2026-12-03 03:30');
+  check('CAP-005', 'taxi tonight 4:30', 'taxi', due: '2026-12-02 16:30');
+  check('CAP-005', 'call tomorrow afternoon at 12', 'call', due: '2026-12-03 12:00');
+  check('CAP-005', 'call tomorrow afternoon at 1', 'call', due: '2026-12-03 13:00');
+  check('CAP-005', 'taxi tomorrow evening 3:59am', 'taxi', due: '2026-12-04 03:59');
+  check('CAP-005', 'taxi tomorrow evening 4am', 'taxi', due: '2026-12-03 04:00');
+  check('CAP-005', "programme de l'après-midi", "programme de l'après-midi", language: 'fr');
+  check('CAP-006', 'call 10:01', 'call', due: '2026-12-02 10:01');
+  check(
+    'CAP-006',
+    'déjeuner ce midi',
+    'déjeuner',
+    language: 'fr',
+    due: '2026-12-03 12:00',
+    now: DateTime.utc(2026, 12, 3, 0, 30),
+  );
+  check('CAP-006', 'dinner at 8 with mum evening tomorrow', 'dinner with mum', due: '2026-12-03 20:00');
+  check('CAP-006', 'dinner at 8 with evening guests tomorrow', 'dinner with evening guests', due: '2026-12-03 08:00');
+  // The quarter before midnight belongs to the evening that is named.
+  check('CAP-005', 'appeler minuit moins le quart', 'appeler', language: 'fr', due: '2026-12-02 23:45');
+  check('CAP-005', 'appeler demain à minuit moins le quart', 'appeler', language: 'fr', due: '2026-12-03 23:45');
+  check('CAP-005', 'appeler ce soir minuit moins le quart', 'appeler', language: 'fr', due: '2026-12-02 23:45');
+  check('CAP-005', 'appeler demain 0h moins le quart', 'appeler', language: 'fr', due: '2026-12-03 23:45');
+  check('CAP-005', 'call at 03:30', 'call', due: '2026-12-03 03:30');
+  check('CAP-005', 'appeler 8h30 et quart', 'appeler 8h30 et quart', language: 'fr');
+  check('CAP-005', 'lunch tomorrow noon', 'lunch', due: '2026-12-03 12:00');
+  check('CAP-005', 'book a 5pm slot', 'book a slot', due: '2026-12-02 17:00');
+  check('CAP-005', 'call 9:60pm', 'call 9:60pm');
+  check('CAP-004', 'visit in 2 weeks', 'visit', due: '2026-12-16');
+  check('CAP-004', 'visite dans 1 semaine', 'visite', language: 'fr', due: '2026-12-09');
+  check('CAP-004', 'dentist dec 15, 2026', 'dentist', due: '2026-12-15');
+  // No Friday the 12th comes within two months: with "th", or in French, the number counts, and else only the Friday.
+  check('CAP-004', 'dentist friday 12', 'dentist 12', due: '2026-12-04');
+  check('CAP-004', 'dentist on friday 12th', 'dentist', due: '2026-12-12');
+  check('CAP-004', 'dentiste vendredi 12', 'dentiste', language: 'fr', due: '2026-12-12');
+  check('CAP-004', 'acheter vendredi 12 baguettes', 'acheter 12 baguettes', language: 'fr', due: '2026-12-04');
+  check('CAP-004', 'dentist friday 11st', 'dentist 11st', due: '2026-12-04');
+  check('CAP-004', 'réunion mercredi 2', 'réunion', language: 'fr', due: '2026-12-02');
+  check('CAP-004', 'réunion le 2', 'réunion', language: 'fr', due: '2026-12-02');
+  check('CAP-003', 'lunch next Sun', 'lunch next Sun');
+  check('CAP-003', 'lunch next sun', 'lunch', due: '2026-12-13');
+  check('CAP-004', 'x du 5 au 5 août', 'x du 5 au 5 août', language: 'fr', due: '2027-08-05');
+  check('CAP-006', 'call friday 9:00', 'call', due: '2026-12-04 09:00', now: DateTime.utc(2026, 12, 3, 0, 30));
+  check('CAP-003', 'a tonight show', 'a show', due: '2026-12-02 20:00');
+  check('CAP-008', 'dîner 8h dem soir', 'dîner dem soir', due: '2026-12-03 08:00');
+  // A range whose first day does not exist or comes last is none; its last day is a date of its own.
+  check('CAP-004', 'x du 9 au 5 août', 'x du 9 au', language: 'fr', due: '2027-08-05');
+  check('CAP-004', 'x du 0 au 5 août', 'x du 0 au', language: 'fr', due: '2027-08-05');
+  check('CAP-004', 'from next friday to monday', 'from next friday to monday', due: '2026-12-11');
+
+  test('CAP-003: an estimate lasts from a minute to a day, and a reminder comes up to 28 days before', () {
+    for (final (written, minutes) in [('1m', 1), ('1h05', 65), ('1h59', 119), ('24h', 1440), ('1440m', 1440)]) {
+      final draft = parse('x ~$written');
+      expect((draft.title, draft.estimate), ('x', minutes), reason: written);
+    }
+    for (final text in ['x ~0m', 'x ~1h60', 'x ~24h01', 'x ~1441m', 'x ~25h']) {
+      expect((parse(text).title, parse(text).estimate), (text, null), reason: text);
+    }
+    expect(parse('x friday ^2h ^28d').reminders, [-120, -28 * 1440]);
+    for (final written in ['^673h', '^40321m']) {
+      expect(parse('x friday $written').title, 'x $written');
+    }
+  });
 
   test('CAP-005: "in N minutes" is rounded up to the minute', () {
     final draft = parse('tea in 5 min', now: DateTime.utc(2026, 12, 2, 10, 0, 1));
@@ -404,8 +524,57 @@ void main() {
   });
 
   test('CAP-004: next week starts on the day of the setting', () {
-    final draft = parse('plan next week', settings: const QuickAddSettings(weekStart: DateTime.sunday));
-    expect(date(draft), '2026-12-06');
+    for (final (day, due) in [('week', '06'), ('sunday', '06'), ('monday', '07'), ('saturday', '12')]) {
+      final draft = parse('plan next $day', settings: const QuickAddSettings(weekStart: DateTime.sunday));
+      expect(date(draft), '2026-12-$due', reason: day);
+    }
+  });
+
+  test('CAP-003, CAP-004, CAP-005: every other word of the tables', () {
+    for (final (language, input, due) in [
+      ('en', 'today', '2026-12-02'),
+      ('en', 'tod', '2026-12-02'),
+      ('en', 'tomorrow', '2026-12-03'),
+      ('en', 'tmr', '2026-12-03'),
+      ('en', 'day after tomorrow', '2026-12-04'),
+      ('en', 'in 1 day', '2026-12-03'),
+      ('en', 'in 2 months', '2027-02-02'),
+      ('en', 'tuesday 22nd', '2026-12-22'),
+      ('en', 'thursday the 3rd', '2026-12-03'),
+      ('fr', "aujourd'hui", '2026-12-02'),
+      ('fr', 'auj', '2026-12-02'),
+      ('fr', 'demain', '2026-12-03'),
+      ('fr', 'dem', '2026-12-03'),
+      ('fr', 'après-demain', '2026-12-04'),
+      ('fr', 'dans 2 jours', '2026-12-04'),
+      ('fr', 'dans 1 mois', '2027-01-02'),
+      ('fr', 'vers 3pm', '2026-12-02 15:00'),
+    ]) {
+      final draft = parse('x $input', language: language);
+      expect((draft.title, [date(draft), time(draft)].nonNulls.join(' ')), ('x', due), reason: input);
+    }
+    for (final (input, due) in [
+      ('from midnight to 6am', '2026-12-03 00:00'),
+      ('from 2pm till 4pm', '2026-12-02 14:00'),
+    ]) {
+      final draft = parse('x $input');
+      expect((draft.title, '${date(draft)} ${time(draft)}'), ('x $input', due), reason: input);
+    }
+    for (final level in NagLevel.values) {
+      final draft = parse('x !${level.name}', settings: const QuickAddSettings(defaultLevel: NagLevel.whisper));
+      expect((draft.title, draft.level), ('x', level));
+    }
+  });
+
+  test('CAP-004: a day carries its own ordinal ending or none', () {
+    const own = {1: 'st', 2: 'nd', 3: 'rd', 21: 'st', 22: 'nd', 23: 'rd', 31: 'st'};
+    for (var day = 1; day <= 31; day++) {
+      for (final ending in ['st', 'nd', 'rd', 'th']) {
+        final right = ending == (own[day] ?? 'th');
+        final draft = parse('x jan $day$ending');
+        expect(draft.dueDate, right ? DateTime.utc(2027, 1, day) : null, reason: '$day$ending');
+      }
+    }
   });
 
   test('CAP-005: tonight at 1:30 is after midnight also when the day starts at midnight', () {

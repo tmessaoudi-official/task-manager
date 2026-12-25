@@ -67,7 +67,7 @@ Month abbreviations. A dot after one belongs to it: "15 déc. 2027". English: `j
 |---|---|
 | `15:30`, `15h30`, `15h`, `15 h 30`, `15 h`, `9am`, `9 am`, `3:30pm`, `3:30 pm`, `9 p.m.` | That time |
 | `5 o'clock`; `à 10 heures`, `à 10 heures 30` | As `at 5`, `à 10` and `à 10:30` |
-| `8h et demie`, `8h et quart`, `9h moins le quart`, `midi et demi` | Half past, a quarter past, a quarter to |
+| `8h et demie`, `8h et quart`, `9h moins le quart`, `midi et demi` | Half past, a quarter past, a quarter to; `minuit moins le quart` is 23:45 on the day that is named |
 | `at 15`, `at 5` / `à 15`, `à 5` | A bare hour, valid only after `at` or `à`: 1 to 6 means afternoon (13:00 to 18:00), 7 to 23 is taken as written, 0 is midnight |
 | `at 3:30` / `à 3:30` | After `at` or `à`, an hour of 1 to 6 written `H:MM` also means afternoon (15:30). With a leading zero (`03:30`) or in the form `3h30` it is taken as written |
 | `noon` / `midi` | 12:00 |
