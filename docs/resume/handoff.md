@@ -22,7 +22,7 @@ The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audit
 Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 docs/resume/sabotage.py .`;
 `python3 docs/resume/reminder_model.py spec`; `python3 docs/resume/run_lifecycle.py .`; `python3 tools/check-code.py` and
 `python3 tools/test_check_code.py` (after `flutter pub get` in `app/`); in `app/`, `flutter analyze` and `flutter test`;
-`python3 tools/test_domain.py` (some minutes, on a quiet machine) and `python3 tools/test_promises.py`; after `flutter test --coverage`, `python3 tools/check-lines.py`.
+`python3 tools/test_schema.py`; `python3 tools/test_domain.py` (some minutes, on a quiet machine) and `python3 tools/test_promises.py`; after `flutter test --coverage`, `python3 tools/check-lines.py`.
 
 ## Next
 0. The lab package to test is the artifact `lab` of run 51666432561 (commit 7383759, version 0.2.0, kept until 2027-03-24): twenty

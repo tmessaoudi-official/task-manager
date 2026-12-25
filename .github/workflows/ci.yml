@@ -32,6 +32,8 @@ jobs:
         run: python3 docs/resume/sabotage.py .
       - name: The outcome rows catch planted errors in their reference
         run: python3 tools/test_promises.py
+      - name: The database files take and refuse the rows they should, and each weaker rule is noticed
+        run: python3 tools/test_schema.py
       - name: The reminder rules hold in random order, and each dropped rule breaks them
         run: |
           pids=()
