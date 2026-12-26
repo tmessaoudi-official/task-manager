@@ -368,8 +368,14 @@ def smoke(db):
             "UPDATE reminder_runs SET outcome = 'cancelled', ended_at = 5 WHERE id = 'u1'",
             "UPDATE reminder_runs SET outcome = 'live', ended_at = NULL, chain_start_at = NULL, snooze_count = 0 WHERE id = 'u1'"]),
         ("the emptied row of an item whose reminder still counts (DAT-005)", [
+            "INSERT INTO items (id, kind, title, body, sort_key, future_self_msg, created_at, updated_at) VALUES ('t4', 'task', 'Clinic', 'private', 'a7', 'm', 1, 1)",
+            "INSERT INTO reminders (id, item_id, kind, offset_min, created_at, updated_at) VALUES ('r4', 't4', 'relative', 0, 1, 1), ('r5', 't4', 'relative', -5, 1, 1)",
+            "INSERT INTO reminder_runs (id, reminder_id, item_id, occurrence_key, scheduled_at, level, outcome, in_ledger, ended_at, created_at, updated_at)"
+            " VALUES ('u4', 'r4', 't4', '2026-12-03T15:00', 1, 'nudge', 'broken', 1, 2, 1, 1), ('u5', 'r5', 't4', '2026-12-03T14:55', 1, 'nudge', 'cancelled', 0, 2, 1, 1)",
+            "INSERT INTO item_events (id, item_id, at, kind) VALUES ('e4', 't4', 1, 'created')",
+            "DELETE FROM item_events WHERE item_id = 't4'", "DELETE FROM reminder_runs WHERE id = 'u5'", "DELETE FROM reminders WHERE id = 'r5'",
             "UPDATE items SET title = '-', body = '', project_id = NULL, parent_id = NULL, future_self_msg = NULL, first_step_for = NULL,"
-            " rrule = NULL, rrule_mode = NULL, rrule_anchor = NULL, occurrence_key = NULL, deleted_at = 0 WHERE id = 't1'"]),
+            " rrule = NULL, rrule_mode = NULL, rrule_anchor = NULL, occurrence_key = NULL, deleted_at = 0 WHERE id = 't4'"]),
         ("the purge of an item with all that hangs on it (DAT-005)", [
             "INSERT INTO items (id, kind, title, sort_key, parent_id, created_at, updated_at) VALUES ('t3', 'task', 'sub', 'a6', 't1', 1, 1)",
             "INSERT INTO reviews (id, kind, day, started_at, first_step_item_id) VALUES ('w1', 'shutdown', '2026-12-03', 1, 't1')",
@@ -392,6 +398,12 @@ def smoke(db):
         except sqlite3.Error as error:
             db.rollback()
             fail("docs/spec/schema.sql", "smoke test: %s was rejected: %s" % (label, error))
+    left = [db.execute(query).fetchone()[0] for query in (
+        "SELECT count(*) FROM items_fts WHERE items_fts MATCH 'clinic OR private'",
+        "SELECT count(*) FROM reminder_runs WHERE item_id = 't4' AND in_ledger = 1",
+        "SELECT count(*) FROM pragma_foreign_key_check")]
+    if left != [0, 1, 0]:
+        fail("docs/spec/schema.sql", "smoke test: after emptying a row, words found, runs left and broken references are %s, not [0, 1, 0]" % left)
 
 
 # The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.

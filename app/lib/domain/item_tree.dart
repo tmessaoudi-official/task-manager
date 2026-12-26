@@ -140,3 +140,6 @@ int daysLeftInTrash(DateTime deletedAt, DateTime now) {
   final left = deletedAt.add(const Duration(days: 30)).difference(now);
   return (left.inMilliseconds / Duration.millisecondsPerDay).ceil().clamp(0, 30);
 }
+
+/// Whether Trash lists an item and offers Restore for it.
+bool isInTrash(DateTime? deletedAt, DateTime now) => deletedAt != null && daysLeftInTrash(deletedAt, now) > 0;

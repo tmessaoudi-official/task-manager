@@ -160,7 +160,7 @@ class Session extends ChangeNotifier {
       _sorted((entry) => entry.completedAt != null)..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
   List<Entry> ofProject(String id) => _sorted((entry) => entry.projectId == id && entry.isOpen && !_isUnderOpen(entry));
   List<Entry> subtasks(String id) => _sorted((entry) => entry.parentId == id);
-  List<Entry> get trash => _entries.values.where((entry) => entry.deletedAt != null).toList();
+  List<Entry> get trash => _entries.values.where((entry) => isInTrash(entry.deletedAt, now)).toList();
 
   RunRules _rules(Entry entry) => RunRules(entry.task, zone: zone, now: now, settings: _runSettings);
 

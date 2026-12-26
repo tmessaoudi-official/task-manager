@@ -238,6 +238,7 @@ CASES = [
     ("day_lists", "words by the calendar day", "date.difference(_today).inDays", "date.difference(dateOf(toWall(now, zone))).inDays"),
     ("day_lists", "yesterday is tomorrow", "    -1 => DayWord.yesterday", "    -1 => DayWord.tomorrow"),
     ("item_tree", "the running day is not counted", ").ceil()", ").floor()"),
+    ("item_tree", "a row without a day left is listed", "deletedAt != null && daysLeftInTrash(deletedAt, now) > 0", "deletedAt != null"),
     ("item_tree", "31 days in Trash", "Duration(days: 30)", "Duration(days: 31)"),
     ("day_lists", "an archived task that rings cannot be found", "if (!_isListedOpen(task) && !rings) return null;", "if (!_isListedOpen(task)) return null;"),
     ("day_lists", "default start of the day", "this.dayStart = 0, this.weekStart", "this.dayStart = 240, this.weekStart"),
@@ -305,7 +306,7 @@ TOGETHER = [("runs", "cancelled returns"), ("runs", "snooze from the press"), ("
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 279
+AT_LEAST = 280
 
 
 def too_few():

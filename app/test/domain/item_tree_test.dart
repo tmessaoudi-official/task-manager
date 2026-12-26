@@ -126,6 +126,14 @@ void main() {
     });
   });
 
+  test('DAT-005: Trash lists what still has a day left, so neither what the purge may take nor an emptied row', () {
+    expect(isInTrash(null, _day2), isFalse);
+    expect(isInTrash(_day2, _day2), isTrue);
+    expect(isInTrash(_day2, _day2.add(const Duration(days: 30, milliseconds: -1))), isTrue);
+    expect(isInTrash(_day2, _day2.add(const Duration(days: 30))), isFalse);
+    expect(isInTrash(DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), _day2), isFalse);
+  });
+
   test('TSK-014, DAT-005: thirty days in Trash, then the purge', () {
     int left(Duration since) => daysLeftInTrash(_day2, _day2.add(since));
     expect(left(Duration.zero), 30);

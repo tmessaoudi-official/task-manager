@@ -179,7 +179,7 @@ def day_fit(text):
 
 def inbox_sort(text):
     """ADP-032. Input: the age in days of each open Inbox task without a due and without a reminder, days since
-    Later was last chosen on the card, and days since a round of Sort now last ended."""
+    Later was last chosen on the card, and days since Sort now was last chosen."""
     fields = pairs(text)
     waiting = sum(1 for age in items(fields["ages"]) if int(age) > 7)
     if waiting < 5 or within(fields["later"], 7) or within(fields["round"], 7):
