@@ -105,7 +105,9 @@ def label(text):
     """ADP-021. Input: per significant word of the draft, 'word=total/top:name': how many tasks of the last
     180 days contain the word, how many of those carry the most frequent project (or tag), and its name."""
     best = {}
-    for value in pairs(text).values():
+    for word, value in pairs(text).items():
+        if word.isdigit():
+            continue
         counts, name = value.split(":", 1)
         total, top = (int(number) for number in counts.split("/"))
         if total >= 3 and top * 5 >= total * 4:

@@ -38,7 +38,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
    Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.
 2. Write SPK-001, 002, 003, 007 and 008 from it, apply a fallback where an acceptance fails, then close Phase 0 and start M1.
-3. The user confirms or changes the picks marked `ASSUMED (review)`: those of 2026-12-22, 2026-12-23 and 2026-12-25 under "Needs input" of the Phase 0 plan;
+3. The user confirms or changes the picks marked `ASSUMED (review)`: those of 2026-12-22, 2026-12-23, 2026-12-25 and 2026-12-26 under "Needs input" of the Phase 0 plan;
    in the exploration plan the technical picks and thresholds of 2026-11-29, the engine rules and the backup format of
    2026-12-21 (the backup format before M1).
 

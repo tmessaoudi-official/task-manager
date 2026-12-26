@@ -69,7 +69,7 @@ Not checked: every claim about iPhone, PowerSync and Android platforms, screens 
 | F13 | P2 | INS-013 | Nothing stores that a stuck task was handled; corrections count | Known (schema is frozen) |
 | F14 | P2 | ADP-012, REC-010 | "At a Moment" on a repeating task rings the next day | Asked |
 | F15 | P3, was P2 | NAG-008, REM-010 | Ten minutes across the start of a day: snooze or Move | Text corrected: a snooze, as the code and the model have it |
-| F16 | P2 | ADP-020, ADP-022 | "Chapter 1" and "Chapter 2" were one title | Corrected, rows AD3A and AD3B |
+| F16 | P2 | ADP-020, ADP-022 | "Chapter 1" and "Chapter 2" were one title | Corrected, rows AD3A, AD3B and AD48 |
 | F17 | P2 | ADP-031 | "Unblocked" with a second blocker open | Text corrected; the pause of 30 days: Known |
 | F18 | P2 | ADP-042 | No screen shows an archived note | Asked |
 | F19 | P2 | INS-002, DAT-005 | Runs of deleted tasks | Asked |

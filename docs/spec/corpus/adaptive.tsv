@@ -45,6 +45,7 @@ AD44	label	M3	rent=5/4:Home	Home	exactly 80%
 AD45	label	M3	gift=3/3:Family;sam=3/3:Friends	none	two words point to different projects with equal weight
 AD46	label	M3	gift=4/4:Family;sam=3/3:Friends	Family	the word with more tasks wins
 AD47	label	M3	invoice=6/5:Work;client=4/4:Work	Work	two words agree
+AD48	label	M3	chapter=2/2:Study;2=5/4:Study	none	a number points to no project, however often it was used
 AD50	repeat	M3	2026-10-01,2026-11-01,2026-12-01	FREQ=MONTHLY;BYMONTHDAY=1	same day of three months in a row
 AD51	repeat	M3	2026-11-18,2026-11-25,2026-12-02	FREQ=WEEKLY;BYDAY=WE	7 days apart twice
 AD52	repeat	M3	2026-11-04,2026-11-18,2026-12-02	FREQ=WEEKLY;INTERVAL=2;BYDAY=WE	14 days apart twice
