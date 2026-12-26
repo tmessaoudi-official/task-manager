@@ -47,6 +47,13 @@ class Phone {
     pass();
   }
 
+  /// Snooze on the notification that came last.
+  void snooze(int minutes) {
+    final last = runs.lastIndexWhere((run) => run.isLive && run.posted == true);
+    final again = now.add(_minute * minutes);
+    runs[last] = runs[last].snoozed(until: again, at: now).copyWith(posted: false);
+  }
+
   void until(String text, [Map<String, void Function()> actions = const {}]) {
     for (; !now.isAfter(at(text)); now = now.add(_minute)) {
       final clock = toWall(now, zone);
@@ -134,7 +141,9 @@ void main() {
       phone.until(row['until']!, {
         if (row['actions'] != '-')
           for (final [verb, time] in row['actions']!.split(';').map((action) => action.trim().split('@')))
-            time: () => phone.end(RunEnd.values.byName(verb), becomes: phone.task.copyWith(open: false)),
+            time: () => verb == 'snooze'
+                ? phone.snooze(10)
+                : phone.end(RunEnd.values.byName(verb), becomes: phone.task.copyWith(open: false)),
       });
       expect(phone.alerts.isEmpty ? '-' : phone.alerts.join(', '), row['alerts']);
       expect(phone.outcomes.isEmpty ? '-' : phone.outcomes, row['runs']);
@@ -623,6 +632,52 @@ void main() {
       expect(doneAt(DateTime.utc(2026, 12, 4, 9)).outcome, RunOutcome.kept);
       expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).outcome, RunOutcome.late);
       expect(doneAt(DateTime.utc(2026, 12, 4, 9, 0, 1)).endedAt, DateTime.utc(2026, 12, 4, 9, 0, 1));
+    });
+
+    test('snoozed up to 60 minutes after it came, it has 60 minutes from the end of the snooze', () {
+      RunOutcome? doneAfter(Duration press, Duration done) {
+        final phone = rang(), nine = phone.at('2026-12-04 09:00');
+        phone.now = nine.add(press);
+        phone.snooze(60);
+        phone.now = nine.add(press + const Duration(hours: 1) + done);
+        return phone.rules.end(phone.runs, RunEnd.done).single.outcome;
+      }
+
+      const hour = Duration(hours: 1), second = Duration(seconds: 1);
+      expect(doneAfter(const Duration(minutes: 3), second), RunOutcome.kept);
+      expect(doneAfter(hour, hour), RunOutcome.kept);
+      expect(doneAfter(hour, hour + second), RunOutcome.late);
+      expect(doneAfter(hour + second, second), RunOutcome.late);
+    });
+
+    test('the first hour counts from the time at which it really rang, when native code knows better', () {
+      final phone = rang(), rangAt = phone.at('2026-12-04 15:00'); // moved to a new zone by native code
+      final run = phone.runs.single.snoozed(
+        until: phone.at('2026-12-04 16:03'),
+        at: phone.at('2026-12-04 15:03'),
+        rang: rangAt,
+      );
+      phone.now = phone.at('2026-12-04 17:03');
+      final done = phone.rules.end([run], RunEnd.done).single;
+      expect((done.scheduledAt, done.outcome), (rangAt, RunOutcome.kept));
+    });
+
+    test('set again for a zone where its time comes later, it starts with an hour of its own', () {
+      final phone = Phone(taskOf('-', '2026-12-04 09:00'), '2026-12-04 08:00', paris)..until('2026-12-04 09:02');
+      phone.snooze(60); // at 09:03, where the clock of the phone now stands
+      expect((phone.runs.single.chainStart, phone.runs.single.snoozeCount), (phone.at('2026-12-04 10:03'), 1));
+      final there = getLocation('America/New_York');
+      final reminder = TimedReminder.absolute('r0', wall('2026-12-04 09:00'), zone: there, updatedAt: phone.now);
+      phone.end(
+        RunEnd.changed,
+        becomes: RemindedTask(reminders: [reminder], updatedAt: phone.now),
+      );
+      expect((phone.runs.single.isLive, phone.runs.single.chainStart), (true, null));
+      final nine = toInstant(wall('2026-12-04 09:00'), there);
+      for (final (minutes, outcome) in [(60, RunOutcome.kept), (61, RunOutcome.late)]) {
+        phone.now = nine.add(_minute * minutes);
+        expect(phone.rules.end(phone.runs, RunEnd.done).single.outcome, outcome);
+      }
     });
 
     test('a whole day ends at 4 in the morning also in the night that has 23 hours', () {

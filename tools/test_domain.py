@@ -54,6 +54,14 @@ CASES = [
     ("runs", "whisper blocks the promise", " || _level(other) == NagLevel.whisper", ""),
     ("runs", "disabled reminder promises", " || !other.enabled", ""),
     ("runs", "60 minutes", "_grace = Duration(minutes: 60)", "_grace = Duration(minutes: 59)"),
+    ("runs", "a snooze gives no hour", "hourFrom: at.isAfter((rang ?? scheduledAt).add(_grace)) ? null : until,", ""),
+    ("runs", "a late snooze gives an hour", "at.isAfter((rang ?? scheduledAt).add(_grace)) ? null : until", "until"),
+    ("runs", "hour after hour", "at.isAfter((rang ?? scheduledAt).add(_grace))", "at.isAfter((rang ?? hourFrom ?? scheduledAt).add(_grace))"),
+    ("runs", "a snooze in the last minute", "at.isAfter((rang ?? scheduledAt).add(_grace)) ? null : until", "at.isBefore((rang ?? scheduledAt).add(_grace)) ? until : null"),
+    ("runs", "hour from the press", ".add(_grace)) ? null : until", ".add(_grace)) ? null : at"),
+    ("runs", "hour of the time in the plan", "(rang ?? scheduledAt).add", "scheduledAt.add"),
+    ("runs", "snooze not counted", "    snoozeCount: snoozeCount + 1,\n", ""),
+    ("runs", "snooze from the press", "    chainStart: until,\n", "    chainStart: at,\n"),
     ("runs", "whole day", "if (!run.promise || task.dueDate == null || task.dueMinute != null) return hour;", "return hour;"),
     ("runs", "whole day ends exclusive", "dayEnd.subtract(const Duration(milliseconds: 1))", "dayEnd"),
     ("runs", "a whole day ends a millisecond early", "Duration(milliseconds: 1)", "Duration(milliseconds: 2)"),
@@ -161,8 +169,7 @@ CASES = [
     ("drain", "moved counts as answered", "run.outcome == RunOutcome.kept || run.outcome == RunOutcome.late", "!run.isLive"),
     ("drain", "closed task completed again", "!item.task.open || ", ""),
     ("drain", "snoozed run that ended", "run.id == action.run && run.isLive", "run.id == action.run"),
-    ("drain", "snooze not counted", "          snoozeCount: run.snoozeCount + 1,\n", ""),
-    ("drain", "snooze from the press", "chainStart: action.until", "chainStart: action.at"),
+    ("drain", "snooze judged at its end", "at: action.at", "at: action.until!"),
     ("drain", "plan of a snooze taken as the time", "        if (state.snoozeCount == 0) state.id", "        state.id"),
     ("drain", "plan after an applied snooze", "run.isLive && run.chainStart == null ?", "run.isLive ?"),
     ("drain", "an ended run gets a new time", "run.isLive && run.chainStart == null ?", "run.chainStart == null ?"),
@@ -171,7 +178,8 @@ CASES = [
     ("undo", "runs of the undone state stay", "run.isLive ? run.copyWith(outcome: RunOutcome.cancelled, endedAt: now) : run", "run"),
     ("undo", "an old outcome is lost", "      if (!before.isLive) return before;\n", "      if (!before.isLive) return run.isLive ? run.copyWith(outcome: RunOutcome.cancelled, endedAt: now) : run;\n"),
     ("undo", "a completed task gets a live run back", "      if (completedSince) return run.copyWith(level: before.level, promise: before.promise);\n", ""),
-    ("undo", "snooze lost", "before.copyWith(chainStart: run.chainStart, snoozeCount: run.snoozeCount)", "before"),
+    ("undo", "snooze lost", "before.copyWith(chainStart: run.chainStart, hourFrom: run.hourFrom, snoozeCount: run.snoozeCount)", "before"),
+    ("undo", "hour of a snooze lost", "hourFrom: run.hourFrom, ", ""),
     ("undo", "snoozes not counted", ", snoozeCount: run.snoozeCount", ""),
     ("undo", "place in the scores lost", "run.copyWith(level: before.level, promise: before.promise)", "run.copyWith(level: before.level)"),
     ("undo", "level of the undone state", "run.copyWith(level: before.level, promise: before.promise)", "run.copyWith(promise: before.promise)"),
@@ -270,7 +278,7 @@ CASES = [
     ("drain", "settings lost at a done", "now: at, settings: settings)", "now: at)"),
     ("drain", "settings lost between actions", "Drain(items, zone: zone, settings: settings,", "Drain(items, zone: zone,"),
     ("drain", "snooze of a closed task", "      if (!item.task.open) continue;\n", ""),
-    ("drain", "snooze forgets when it rang", "scheduledAt: run.chainStart == null ? action.step0 : null", "scheduledAt: null"),
+    ("drain", "snooze forgets when it rang", "rang: run.chainStart == null ? action.step0 : null", "rang: null"),
     ("drain", "a later snooze says when it rang", "run.chainStart == null ? action.step0 : null", "action.step0"),
     ("drain", "completion forgotten by the zone", "          completedAt: item.completedAt,\n", ""),
     ("undo", "stamp", "before.copyWith(open: false, updatedAt: task.updatedAt) : before", "before.copyWith(open: false, updatedAt: task.updatedAt) : before.copyWith(updatedAt: now)"),
@@ -292,12 +300,12 @@ CASES = [
 # Errors that whole_life_test.dart must see as well, where all rules work together. It does not see the others that concern ringing
 # ("one live run", "played out", "closed task", "new key past", "posted is final", "no row counts as posted"), because its lives never
 # meet them, as it checks at every pass: the setting for all-day tasks stays, an edit ends its runs in the same step, and each pass gives every live run a row.
-TOGETHER = [("runs", "cancelled returns"), ("drain", "snooze from the press"), ("drain", "applied twice"),
+TOGETHER = [("runs", "cancelled returns"), ("runs", "snooze from the press"), ("drain", "applied twice"),
             ("task_edit", "a deleted reminder alone goes unsaved")]
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 271
+AT_LEAST = 279
 
 
 def too_few():

@@ -64,9 +64,7 @@ class World {
 
   void snooze(Set<String> ids) => runs = [
     for (final run in runs)
-      ids.contains(run.id)
-          ? run.copyWith(chainStart: now.add(const Duration(minutes: 10)), snoozeCount: run.snoozeCount + 1)
-          : run,
+      ids.contains(run.id) ? run.snoozed(until: now.add(const Duration(minutes: 10)), at: now) : run,
   ];
 
   void undo(TaskUndo undo) {
@@ -132,12 +130,27 @@ void main() {
     world.pass(at(2, 9, 5));
     final undo = world.act(move(world.task, day(5), 15 * 60), RunEnd.changed, of: {'r'});
     world.runs = [
-      for (final run in world.runs)
-        run.reminder == 'own' ? run.copyWith(chainStart: at(2, 9, 16), snoozeCount: 1) : run,
+      for (final run in world.runs) run.reminder == 'own' ? run.snoozed(until: at(2, 9, 16), at: at(2, 9, 6)) : run,
     ];
     world.undo(undo);
     final own = world.runs.singleWhere((run) => run.reminder == 'own');
     expect((own.outcome, own.chainStart, own.snoozeCount), (null, at(2, 9, 16), 1));
+  });
+
+  test('NAG-013: the new hour that a snooze gave outlives an undo', () {
+    final own = TimedReminder.absolute('own', DateTime.utc(2026, 12, 2, 9), updatedAt: day(1));
+    for (final (minute, outcome) in [(16, RunOutcome.kept), (17, RunOutcome.late)]) {
+      final world = World(due(2, 8 * 60 + 30, reminders: [own]), at(2, 8))..pass();
+      world.pass(at(2, 9, 5));
+      final undo = world.act(move(world.task, day(2), 8 * 60), RunEnd.changed, of: {});
+      world.runs = [world.runs.single.snoozed(until: at(2, 9, 16), at: at(2, 9, 6))];
+      world.undo(undo);
+      expect((world.runs.single.promise, world.runs.single.chainStart), (true, at(2, 9, 16)));
+      world
+        ..now = at(2, 10, minute)
+        ..done();
+      expect(world.runs.single.outcome, outcome, reason: 'done at 10:$minute');
+    }
   });
 
   test('UIX-010: a reminder that fired before the undo takes its level and its place in the scores back', () {

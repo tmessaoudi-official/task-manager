@@ -144,6 +144,22 @@ void main() {
       expect(state.items['a']!.task.updatedAt, _edited);
     });
 
+    test('NAG-013: gives a new hour when it was pressed in the first one, however late it is applied', () {
+      for (final (press, until, done, outcome) in [
+        (3, 63, 64, RunOutcome.kept),
+        (60, 70, 130, RunOutcome.kept),
+        (60, 70, 131, RunOutcome.late),
+        (61, 71, 72, RunOutcome.late),
+      ]) {
+        final state = drain({'a': task()})
+            .apply(InboxAction.snooze('1', at: at(press), run: 'run', until: at(until)))
+            .$1
+            .apply(InboxAction.done('2', at: at(done), item: 'a', run: 'run'))
+            .$1;
+        expect(state.items['a']!.runs.single.outcome, outcome, reason: 'snoozed after $press, done after $done');
+      }
+    });
+
     test('of a task that is no longer open is refused, also while a run of it is still live', () {
       final before = drain({'a': task(open: false)});
       final (after, effect) = before.apply(InboxAction.snooze('1', at: at(5), run: 'run', until: at(15)));
@@ -196,7 +212,7 @@ void main() {
       DateTime after(int minutes) => fired.add(Duration(minutes: minutes));
       InboxAction snooze(String id, int press, {DateTime? step0}) =>
           InboxAction.snooze(id, at: after(press), run: 'run', until: after(press + 10), step0: step0);
-      for (final (minutes, outcome) in [(12, RunOutcome.kept), (60, RunOutcome.kept), (61, RunOutcome.late)]) {
+      for (final (minutes, outcome) in [(12, RunOutcome.kept), (71, RunOutcome.kept), (72, RunOutcome.late)]) {
         final state = drain(
           {'a': task()},
           zone: newYork,

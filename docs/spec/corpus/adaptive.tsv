@@ -64,11 +64,17 @@ AD63	day_fit	M6	task=30;days=355/480	none|tight	one minute above 80% is tight
 AD64	day_fit	M6	task=30;days=450/480,451/480	none|tight,over	exactly 100% is tight; one minute more is over
 AD65	day_fit	M6	task=30;days=0/0,0/0	none|-,-	only days off
 AD66	day_fit	M6	task=200;days=0/240	none|tight	the only task of a day, moved to that day: the caller leaves its own minutes out of the load
-AD70	inbox_sort	M6	ages=9,8,8,10,12,3;later=-	show:5	five items older than 7 days
-AD71	inbox_sort	M6	ages=8,8,8,8,7;later=-	none	an item exactly 7 days old does not count
-AD72	inbox_sort	M6	ages=8,8,8,8,8;later=6	none	Later was chosen 6 days ago
-AD73	inbox_sort	M6	ages=8,8,8,8,8;later=7	show:5	a week has passed since Later was chosen
-AD74	inbox_sort	M6	ages=-;later=-	none	empty Inbox
+AD67	day_fit	M6	task=60;days=100/480-480,0/480-410,0/480-500	none|over,tight,over	meetings take the whole day, or leave 70 minutes, or last longer than the day: a working day always has a label
+AD68	day_fit	M6	task=60;days=300/480-60,300/480	2|tight,fits	an hour of meetings turns fits into tight
+AD69	day_fit	M6	task=0;days=0/480-480,0/0,390/480	1|fits,-,tight	a task timed in the evening takes nothing from any day
+AD70	inbox_sort	M6	ages=9,8,8,10,12,3;later=-;round=-	show:5	five items older than 7 days
+AD71	inbox_sort	M6	ages=8,8,8,8,7;later=-;round=-	none	an item exactly 7 days old does not count
+AD72	inbox_sort	M6	ages=8,8,8,8,8;later=6;round=-	none	Later was chosen 6 days ago
+AD73	inbox_sort	M6	ages=8,8,8,8,8;later=7;round=-	show:5	a week has passed since Later was chosen
+AD74	inbox_sort	M6	ages=-;later=-;round=-	none	empty Inbox
+AD75	inbox_sort	M6	ages=8,8,8,8,8,8;later=-;round=3	none	a round ended 3 days ago, with Keep in Inbox for all
+AD76	inbox_sort	M6	ages=8,8,8,8,8,8;later=-;round=7	show:6	a week after the round
+AD77	inbox_sort	M6	ages=8,8,8,8,8;later=20;round=6	none	the later of the two counts
 AD80	forgotten_list	M6	unchecked=2;idle=14;archived=0;dismissed=-	yes	untouched for 14 days with open boxes
 AD81	forgotten_list	M6	unchecked=2;idle=13;archived=0;dismissed=-	no	13 days is one short
 AD82	forgotten_list	M6	unchecked=0;idle=40;archived=0;dismissed=-	no	no open box

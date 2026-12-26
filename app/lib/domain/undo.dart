@@ -22,7 +22,7 @@ class TaskUndo {
       if (!before.isLive) return before;
       // A pass may have judged the run by the undone state, and it never corrects a run that has fired.
       if (completedSince) return run.copyWith(level: before.level, promise: before.promise);
-      return before.copyWith(chainStart: run.chainStart, snoozeCount: run.snoozeCount);
+      return before.copyWith(chainStart: run.chainStart, hourFrom: run.hourFrom, snoozeCount: run.snoozeCount);
     }
 
     return (

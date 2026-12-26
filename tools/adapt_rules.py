@@ -152,17 +152,20 @@ def repeat(text):
 
 def day_fit(text):
     """ADP-030. Input: the task's minutes (estimate times ratio) and, for each following day starting tomorrow,
-    'planned load/capacity' in minutes, the load without this task. Output: 'first day with room|label per day'."""
+    'planned load/capacity' in minutes, the load without this task, then '-minutes' when the calendar takes some. A day whose
+    capacity is 0 before the calendar has no working hours and no label. Output: 'first day with room|label per day'."""
     fields = pairs(text)
     task = int(fields["task"])
     labels = []
     first = "none"
     for index, cell in enumerate(items(fields["days"]), 1):
-        load, capacity = (int(number) for number in cell.split("/"))
-        if capacity == 0:
+        load, hours = cell.split("/")
+        capacity, _, busy = hours.partition("-")
+        if int(capacity) == 0:
             labels.append("-")
             continue
-        total = load + task
+        capacity = max(int(capacity) - int(busy or 0), 0)
+        total = int(load) + task
         if total * 10 <= capacity * 8:
             labels.append("fits")
             if first == "none":
@@ -175,10 +178,11 @@ def day_fit(text):
 
 
 def inbox_sort(text):
-    """ADP-032. Input: the age in days of each open Inbox item, and days since Later was last chosen on the card."""
+    """ADP-032. Input: the age in days of each open Inbox task without a due and without a reminder, days since
+    Later was last chosen on the card, and days since a round of Sort now last ended."""
     fields = pairs(text)
     waiting = sum(1 for age in items(fields["ages"]) if int(age) > 7)
-    if waiting < 5 or within(fields["later"], 7):
+    if waiting < 5 or within(fields["later"], 7) or within(fields["round"], 7):
         return "none"
     return "show:%d" % waiting
 

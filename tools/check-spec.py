@@ -362,11 +362,14 @@ def smoke(db):
             fail("docs/spec/schema.sql", "smoke test: the schema accepted %s" % label)
         except sqlite3.Error:
             db.rollback()
-    # Two sequences the chapters rely on: REM-003 (a cancelled run goes live again) and DAT-005 (what a purge removes).
+    # Sequences the chapters rely on: REM-003 (a cancelled run goes live again) and DAT-005 (what a purge empties and removes).
     sequences = [
         ("a cancelled run going live again (REM-003)", [
             "UPDATE reminder_runs SET outcome = 'cancelled', ended_at = 5 WHERE id = 'u1'",
             "UPDATE reminder_runs SET outcome = 'live', ended_at = NULL, chain_start_at = NULL, snooze_count = 0 WHERE id = 'u1'"]),
+        ("the emptied row of an item whose reminder still counts (DAT-005)", [
+            "UPDATE items SET title = '-', body = '', project_id = NULL, parent_id = NULL, future_self_msg = NULL, first_step_for = NULL,"
+            " rrule = NULL, rrule_mode = NULL, rrule_anchor = NULL, occurrence_key = NULL, deleted_at = 0 WHERE id = 't1'"]),
         ("the purge of an item with all that hangs on it (DAT-005)", [
             "INSERT INTO items (id, kind, title, sort_key, parent_id, created_at, updated_at) VALUES ('t3', 'task', 'sub', 'a6', 't1', 1, 1)",
             "INSERT INTO reviews (id, kind, day, started_at, first_step_item_id) VALUES ('w1', 'shutdown', '2026-12-03', 1, 't1')",
@@ -392,7 +395,7 @@ def smoke(db):
 
 
 # The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.
-CORPUS_ROWS = {"quick-add.tsv": 276, "commitments.tsv": 36, "nag-plan.tsv": 14, "outcomes.tsv": 46, "adaptive.tsv": 80, "recurrence.tsv": 142}
+CORPUS_ROWS = {"quick-add.tsv": 276, "commitments.tsv": 36, "nag-plan.tsv": 14, "outcomes.tsv": 54, "adaptive.tsv": 86, "recurrence.tsv": 142}
 
 
 def is_date(text):

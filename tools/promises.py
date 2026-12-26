@@ -14,7 +14,8 @@ Cells, '-' for none:
   repeat     daily, weekly, or 'every! day' (counted from completion)
   due        2026-12-07 09:00, or 2026-12-07 for a whole day
   reminders  comma-separated: minutes relative to the due (0, -1440) or a date and time; '!nag' behind it is its own level
-  actions    ';'-separated: done, skip, drop, snooze, card (Did it on the Decide card), move=<due>, nopass, each '@<when>'
+  actions    ';'-separated: done, skip, drop, snooze (10 minutes) or snooze=<minutes>, card (Did it on the Decide card),
+             move=<due>, nopass, each '@<when>'
   alerts     when and on which channel
   runs       one for each reminder that came due or was ended: its time, its outcome, '/info' when it made no promise
 """
@@ -68,6 +69,7 @@ class Run:
     def __init__(self, reminder, at, due, ring):
         self.reminder, self.at, self.due, self.ring = reminder, at, due, ring
         self.outcome, self.ended, self.start, self.promise, self.level = "live", None, None, True, None
+        self.hour = at  # when the 60 minutes for a kept promise start (NAG-013, rule 1)
         self.plan, self.posted, self.last, self.asked = [], 0, None, False
 
     @property
@@ -207,6 +209,7 @@ class Task:
             if run.reminder is reminder and run.at == at:
                 if run.outcome == "cancelled" or (run.outcome == "kept" and run.ended < run.at):
                     run.outcome, run.ended, run.start, run.ring, run.due, run.posted = "live", None, None, ring, due, 0
+                    run.hour = run.at
                 return
         self.runs.append(Run(reminder, at, due, ring))
 
@@ -227,8 +230,8 @@ class Task:
     def in_time(self, run, now):
         """NAG-013, rule 1."""
         if run.due is not None and run.promise and not isinstance(run.due, datetime.datetime):
-            return now < max(next_day_start(instant(run.due)), run.at + HOUR + MINUTE)
-        return now <= run.at + HOUR
+            return now < max(next_day_start(instant(run.due)), run.hour + HOUR + MINUTE)
+        return now <= run.hour + HOUR
 
     def act(self, action, now):
         verb, _, value = action.partition("=")
@@ -236,7 +239,9 @@ class Task:
             self.passes = False
         elif verb == "snooze":
             run = max((r for r in self.live() if r.fired), key=lambda r: r.last)
-            run.start, run.posted = now + 10 * MINUTE, 0
+            run.start, run.posted = now + int(value or 10) * MINUTE, 0
+            if now <= run.at + HOUR:
+                run.hour = run.start
             run.plan = []
             self.replan(run)
         elif verb in ("done", "card"):

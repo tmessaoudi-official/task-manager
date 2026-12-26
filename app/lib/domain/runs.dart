@@ -88,6 +88,9 @@ class RunSettings {
   final DateTime? allDayReminderChanged;
 }
 
+/// How long after its time a Done still keeps a promise.
+const _grace = Duration(minutes: 60);
+
 /// One time at which one reminder comes, and what became of it: a row of `reminder_runs`.
 class Run {
   const Run({
@@ -98,6 +101,7 @@ class Run {
     required this.promise,
     this.id,
     this.chainStart,
+    this.hourFrom,
     this.outcome,
     this.endedAt,
     this.posted,
@@ -114,6 +118,9 @@ class Run {
 
   /// Where the chain started again after a snooze.
   final DateTime? chainStart;
+
+  /// Where the hour for a kept promise starts after a snooze pressed in the first one; null means [scheduledAt].
+  final DateTime? hourFrom;
   final NagLevel level;
 
   /// Whether the run counts in the scores (`in_ledger`).
@@ -130,9 +137,19 @@ class Run {
   bool get isLive => outcome == null;
   DateTime get start => chainStart ?? scheduledAt;
 
+  /// This live run after Snooze was pressed [at] an instant: it comes again [until]. [rang] is the time at which it really
+  /// came, when native code knows better (REM-011). Pressed in the first hour, it gives a new one (NAG-013).
+  Run snoozed({required DateTime until, required DateTime at, DateTime? rang}) => copyWith(
+    scheduledAt: rang,
+    chainStart: until,
+    hourFrom: at.isAfter((rang ?? scheduledAt).add(_grace)) ? null : until,
+    snoozeCount: snoozeCount + 1,
+  );
+
   Run copyWith({
     DateTime? scheduledAt,
     DateTime? chainStart,
+    DateTime? hourFrom,
     RunOutcome? outcome,
     DateTime? endedAt,
     bool? posted,
@@ -147,6 +164,7 @@ class Run {
     level: level ?? this.level,
     promise: promise ?? this.promise,
     chainStart: chainStart ?? this.chainStart,
+    hourFrom: hourFrom ?? this.hourFrom,
     outcome: outcome ?? this.outcome,
     endedAt: endedAt ?? this.endedAt,
     posted: posted ?? this.posted,
@@ -164,7 +182,7 @@ class RunRules {
   final RunSettings settings;
   final DateTime now;
 
-  static const _ahead = Duration(days: 14), _grace = Duration(minutes: 60);
+  static const _ahead = Duration(days: 14);
 
   /// The due instant, which only step 0 of a reminder with offset 0 would have (NAG-018).
   late final DateTime? _due = task.dueDate == null ? null : relativeInstant(_dueWall!, 0, _dueZone);
@@ -221,7 +239,7 @@ class RunRules {
 
   /// The last instant at which a Done keeps the promise. A whole day was promised until its logical day ends.
   DateTime _keptUntil(Run run) {
-    final hour = run.scheduledAt.add(_grace);
+    final hour = (run.hourFrom ?? run.scheduledAt).add(_grace);
     if (!run.promise || task.dueDate == null || task.dueMinute != null) return hour;
     final dayEnd = toInstant(task.dueDate!.add(Duration(days: 1, minutes: settings.dayStart)), _dueZone);
     final last = dayEnd.subtract(const Duration(milliseconds: 1));

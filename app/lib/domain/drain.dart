@@ -124,12 +124,9 @@ class Drain {
       final index = item.runs.indexWhere((run) => run.id == action.run && run.isLive);
       if (index < 0) continue;
       final run = item.runs[index];
-      final runs = [...item.runs]
-        ..[index] = run.copyWith(
-          scheduledAt: run.chainStart == null ? action.step0 : null,
-          chainStart: action.until,
-          snoozeCount: run.snoozeCount + 1,
-        );
+      final runs = [
+        ...item.runs,
+      ]..[index] = run.snoozed(until: action.until!, at: action.at, rang: run.chainStart == null ? action.step0 : null);
       return ({...items, key: DrainedItem(task: item.task, runs: runs)}, DrainEffect.snoozed);
     }
     return (items, DrainEffect.refused);
