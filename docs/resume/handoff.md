@@ -33,7 +33,7 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
    Build it with `flutter build apk --release --target-platform android-arm64`. What the user says about it comes first. Plan row 17 (the findings of the reviewers) is done.
    Since then: `tools/test_schema.py` watches the rules of both database files, and quick-add was searched for errors that no test sees. Two of its readings wait for the user
    ("croissants du matin", and a range of more than two months that has begun): see "Needs input" of the plan.
-   Chapters 6, 7, 10, 14 and 16 were read on 2026-12-26: four texts corrected, seven questions for M4 to M6 under "Needs input". Steps 9 and 16 wait for the user; nothing else in Phase 0 is open.
+   Chapters 6, 7, 10, 14 and 16 were read twice on 2026-12-26, the second time by a reader who did not write them (`cold-read-findings.md`). What is a mistake is corrected; what the user would see is asked in nine questions for M4 to M6 under "Needs input". Steps 9 and 16 wait for the user; nothing else in Phase 0 is open.
    On a busy machine the speed test CAP-013 and `tools/test_domain.py` can fail for want of time: run them alone.
 1. The user runs the lab on the reference phone and sends the report. Never commit the report: the repository is public.
    Read it with `dart run tool/read_report.dart <file>` in `spikes/lab`.

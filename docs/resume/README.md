@@ -11,7 +11,7 @@ and in a dead session's transcript; a cloud session cannot read either. Read `ha
 | `reminder_model.py` | A random model of the pass, Done and Snooze rules of chapter 3 for one-step reminders: with two reminders on some tasks, the notifications that show, swipes and double taps: 60,000 runs in about a minute. `spec` must report 0 violations; the other variants, listed in `ci.yml`, each break one rule and must report some. The rarest silent day is also played as a script, because random order meets it a few times in 60,000 runs. Exit 0 when that holds | written 2026-12-21 during step 17d |
 | `run_lifecycle.py` | Traces of REM-003 (edit, delete, reopen, undo, recurring) on the real `docs/spec/schema.sql`, with controls that use a dropped rule. Exit 0 when all hold | written 2026-12-21 during step 17d |
 | `cold-read-prompt.md` | The prompt of the M1 cold-read agent (step 17c), as it was found. Substitute the two paths listed in the file before launching it | transcript `f84f518e` line 617 |
-| `cold-read-findings.md` | How the 95 findings of the cold read were settled, with the reason where readers disagreed. Row 1 was replaced during step 17d by the rule now in REM-003 | written 2026-12-21 |
+| `cold-read-findings.md` | How the 95 findings of the cold read were settled, with the reason where readers disagreed. Row 1 was replaced during step 17d by the rule now in REM-003; since 2026-12-26 also the 28 findings on chapters 6, 7, 10, 14 and 16 | written 2026-12-21 |
 
 ## In a cloud session
 

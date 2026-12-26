@@ -392,7 +392,7 @@ def smoke(db):
 
 
 # The number of rows each corpus is known to have. Raise it with every added row, so that a lost one is noticed.
-CORPUS_ROWS = {"quick-add.tsv": 276, "commitments.tsv": 36, "nag-plan.tsv": 14, "outcomes.tsv": 46, "adaptive.tsv": 77, "recurrence.tsv": 142}
+CORPUS_ROWS = {"quick-add.tsv": 276, "commitments.tsv": 36, "nag-plan.tsv": 14, "outcomes.tsv": 46, "adaptive.tsv": 79, "recurrence.tsv": 142}
 
 
 def is_date(text):

@@ -32,7 +32,7 @@ All periods are counted in logical days (DAT-008). "Ended runs" means rows of `r
 **INS-008** · M5 · both — Capacity for a day is the working window from the `work_start` to the `work_end` setting, minus the `work_break_min` setting, on days listed in the `work_days` setting; zero on other days. For today, only the part of the window still ahead counts, with the break removed in proportion.
 - Accept: default settings give 480 minutes on a Tuesday and 0 on a Sunday; at 13:30 on a Tuesday the remaining capacity is 240 minutes.
 
-**INS-009** · M5 · differs — When the `calendar_busy` setting is `true` and the calendar read permission is granted, events from the phone's calendars that fall inside the working window are subtracted from capacity. All-day events and events the user declined are ignored; overlapping events count once. The app reads start, end and status only, stores nothing, and never writes to the calendar.
+**INS-009** · M5 · differs — When the `calendar_busy` setting is `true` and the calendar read permission is granted, events from the phone's calendars that fall inside the working window are subtracted from capacity. All-day events and events the user declined are ignored; overlapping events count once; what is left is never less than zero. The app reads start, end and status only, stores nothing, and never writes to the calendar.
 - Accept: two overlapping one-hour meetings 10:00 to 11:00 and 10:30 to 11:30 reduce capacity by 90 minutes; with the permission denied the meter works without calendar data and says so.
 - iPhone: mechanism: EventKit read access to events, same rule. Limit: full-access permission prompt. Fallback: meter without calendar data. [Unverified: EventKit permission model from recall; Phase 2 spike LTR-006]
 

@@ -18,7 +18,7 @@ Effort figures are rough planning numbers for one developer. [Speculative: deriv
 | M5 | Honest mirror | 120 h |
 | M6 | Adaptive rules: the app adjusts to its user | 80 h |
 
-Order matters: M1 before everything; M2 before M5 (the ledger needs chains); M3 and M4 can swap; M6 comes last (its rules read the history that M2 to M5 record).
+Order matters: M1 before everything; M2 before M5 (the ledger needs chains); M3 and M4 can swap, except that NTE-011 needs the reminders on notes of M3 (NTE-010); M6 comes last (its rules read the history that M2 to M5 record).
 
 ## P0 — Experiments
 

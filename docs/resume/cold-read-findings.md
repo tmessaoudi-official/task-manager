@@ -44,3 +44,41 @@ Class C consistency | P platform fact | D chooses behaviour (ASSUMED (review)). 
 - New: every settings key in 2.3 has a Since milestone; every AND-005 call has a milestone; a corpus row's tokens need since >= that of the CAP-003 table (// row). Each with a red-first sabotage case.
 - Schema: smoke test revives an ended run, and purge order (item with all dependants) runs clean.
 - Not detectable: behavioural contradictions (rows 2-7, 17-19). Covered only by the re-read.
+
+## Chapters 6, 7, 10, 14 and 16 (2026-12-26)
+
+One reader who had not written them (opus, on commit 954d331) reported 28 findings; none loses data or a reminder. The author checked each
+against the rule text and ran the reader's scripts again; there was no second refuter. The severity is the one after that check.
+Not checked: every claim about iPhone, PowerSync and Android platforms, screens and languages, and releases.
+"Asked" means "Needs input" and "Known" means "Known issues" of `docs/plans/phase0-experiments.plan.md`.
+
+| # | Severity | Rule | Finding | Settled |
+|---|---|---|---|---|
+| F1 | P1 | MOM-007 | A Moment not acted on breaks a promise every day | A definition, not an error. Asked |
+| F2 | P1 | INS-007, INS-010 | Time already tracked still counts as load | Asked |
+| F3 | P1 | INS-005 to INS-007 | The estimate hint corrects its own correction | Asked |
+| F4 | P1 | INS-007, TSK-004 | A parent with undated sub-tasks counts as nothing | Asked |
+| F5 | P1 | ADP-032 | The Inbox card comes back at once after a round | Asked |
+| F6 | P2, was P1 | INS-011, INS-012 | Runs of all-day tasks flatter the morning | Only with a reminder added by hand (REM-004). Asked |
+| F7 | P2 | INS-010 | Evening tasks use up the working day | Asked, replaces a narrower question |
+| F8 | P2 | MOM-007, NAG-018 | The plan's own recommendation left a task without any promise | Recommendation corrected. Asked |
+| F9 | P2 | NAG-013, ADP-011 | A snooze of one hour ends as late | Asked |
+| F10 | P2 | ADP-013, ADP-014 | Early reminders counted as promises | Text corrected |
+| F11 | P2 | ADP-014 | A quieter level for somebody who needed four alerts | Known, with the thresholds at the exit of M6 |
+| F12 | P3, was P2 | ADP-013 | Its example is wrong while the task is still ignored | Text corrected by REC-010 |
+| F13 | P2 | INS-013 | Nothing stores that a stuck task was handled; corrections count | Known (schema is frozen) |
+| F14 | P2 | ADP-012, REC-010 | "At a Moment" on a repeating task rings the next day | Asked |
+| F15 | P3, was P2 | NAG-008, REM-010 | Ten minutes across the start of a day: snooze or Move | Text corrected: a snooze, as the code and the model have it |
+| F16 | P2 | ADP-020, ADP-022 | "Chapter 1" and "Chapter 2" were one title | Corrected, rows AD3A and AD3B |
+| F17 | P2 | ADP-031 | "Unblocked" with a second blocker open | Text corrected; the pause of 30 days: Known |
+| F18 | P2 | ADP-042 | No screen shows an archived note | Asked |
+| F19 | P2 | INS-002, DAT-005 | Runs of deleted tasks | Asked |
+| F20 | P2 | INS-016 | Friday plans Saturday, nothing plans Monday | Asked |
+| F21 | P2 | INS-009, ADP-030 | Capacity below zero; the labels ignore the calendar | The first corrected, the second asked |
+| F22 | P2 | INS-014 | One flight raises the alarm | Recommendation corrected. Asked |
+| F23 | P2 | MOM-009 | No call can post "Test now" | Known |
+| F24 | - | SAF-012 | Two more values a server compares | No finding: both are dates and times, which SAF-012 exempts |
+| F25 | P3 | MOM-008 | A note was given a due date | Text corrected |
+| F26 | P3 | LTR-011 | `Draft` does not fit steps or a summary | Known |
+| F27 | P3 | Chapter 13 | M3 and M4 cannot swap for NTE-011 | Text corrected |
+| F28 | P3 | INS-003 to INS-006 | Five small edges | Known |

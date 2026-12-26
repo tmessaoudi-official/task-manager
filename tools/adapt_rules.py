@@ -87,7 +87,7 @@ def level(text):
 def significant_words(title):
     text = title.lower().replace("œ", "oe").replace("æ", "ae")
     text = "".join(ch for ch in unicodedata.normalize("NFD", text) if unicodedata.category(ch) != "Mn")
-    return {word for word in re.split(r"[^a-z0-9]+", text) if len(word) >= 2 and word not in STOP_WORDS}
+    return {word for word in re.split(r"[^a-z0-9]+", text) if (len(word) >= 2 or word.isdigit()) and word not in STOP_WORDS}
 
 
 def duplicate(text):

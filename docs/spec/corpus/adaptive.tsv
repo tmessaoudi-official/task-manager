@@ -35,6 +35,8 @@ AD36	duplicate	M3	To do | the	no	nothing significant on one side
 AD37	duplicate	M3	Acheter du pain à la boulangerie | acheter pain boulangerie	yes	small words ignored
 AD38	duplicate	M3	Book flight to Lyon for March | Book flight to Lyon for May	no	3 of 5 words shared
 AD39	duplicate	M3	Laundry | laundry	yes	a single identical word
+AD3A	duplicate	M3	Read chapter 1 | Read chapter 2	no	a digit tells two titles apart: 2 of 4 words shared
+AD3B	duplicate	M3	Read chapter 1 | read the chapter 1	yes	the same digit
 AD40	label	M3	dentist=4/4:Health	Health	4 tasks, all in one project
 AD41	label	M3	call=5/2:Work;sam=3/3:Friends	Friends	call is spread out; sam points to one project
 AD42	label	M3	report=2/2:Work	none	2 tasks is below the minimum of 3
