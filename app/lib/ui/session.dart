@@ -124,9 +124,14 @@ class Session extends ChangeNotifier {
         ..sort((a, b) => a.sortKey == b.sortKey ? a.id.compareTo(b.id) : a.sortKey.compareTo(b.sortKey));
 
   /// Newest first (TSK-009). A sub-task whose parent is closed is listed as an ordinary row (TSK-004).
-  List<Entry> get inbox => [
-    ..._sorted((entry) => entry.projectId == null && entry.isOpen && !_isUnderOpen(entry)).reversed,
-  ];
+  List<Entry> get inbox =>
+      _present.where((entry) => entry.projectId == null && entry.isOpen && !_isUnderOpen(entry)).toList()..sort((a, b) {
+        final byAge = _madeAt(b).compareTo(_madeAt(a));
+        return byAge == 0 ? b.sortKey.compareTo(a.sortKey) : byAge; // the lines of one paste
+      });
+
+  /// The time in the id (DAT-003). The key for the order by hand says nothing about age once a row was moved.
+  static String _madeAt(Entry entry) => entry.id.length > 13 ? entry.id.substring(0, 13) : entry.id;
 
   Entry? _openParent(Entry entry) => switch (_entries[entry.parentId]) {
     final parent? when parent.isOpen => parent,
@@ -249,7 +254,7 @@ class Session extends ChangeNotifier {
           title: draft.title,
           sortKey: last,
           task: _taskOf(draft),
-          isNote: draft.isNote,
+          isNote: draft.isNote && parentId == null, // a sub-task is a task (TSK-004)
           body: body,
           priority: draft.priority,
           estimate: draft.estimate,
@@ -463,13 +468,16 @@ class Session extends ChangeNotifier {
 
   void delete(String id) => deleteAll([id]);
 
-  void deleteAll(Iterable<String> ids) => _write([
-    for (final id in {
-      for (final id in ids)
-        for (final item in _tree.delete(id, now)) item.id,
-    })
-      _closed(_entries[id]!, RunEnd.changed).copyWith(deletedAt: (now,)),
-  ]);
+  void deleteAll(Iterable<String> ids) {
+    final at = now; // the same for all, for it tells what comes back together (TSK-004)
+    _write([
+      for (final id in {
+        for (final id in ids)
+          for (final item in _tree.delete(id, at)) item.id,
+      })
+        _closed(_entries[id]!, RunEnd.changed).copyWith(deletedAt: (at,)),
+    ]);
+  }
 
   void restore(String id) => _write([
     for (final item in _tree.restore(id, deletedProjects: _deletedProjects))
@@ -562,10 +570,11 @@ class Session extends ChangeNotifier {
 
   /// With its items to Trash, or leaves them in the Inbox. The screen asks first (TSK-005).
   void deleteProject(String id, {required bool deleteItems}) {
+    final at = now;
     final items = [
-      for (final item in _tree.deleteProject(id, now, deleteItems: deleteItems))
+      for (final item in _tree.deleteProject(id, at, deleteItems: deleteItems))
         if (deleteItems)
-          _closed(_entries[item.id]!, RunEnd.changed).copyWith(deletedAt: (now,))
+          _closed(_entries[item.id]!, RunEnd.changed).copyWith(deletedAt: (at,))
         else
           _entries[item.id]!.copyWith(projectId: (null,)),
     ];
@@ -918,18 +927,21 @@ class Session extends ChangeNotifier {
       settings: _runSettings,
       applied: _appliedBefore,
     ).adopt([for (final state in states) state.run]);
-    // What was pressed outside came later than what Undo would take back.
-    if (actions.any((action) => !_appliedBefore.contains(action.id))) _undo = null;
+    final pressed = <String>{};
     for (final action in actions) {
       final DrainEffect effect;
       (drain, effect) = drain.apply(action);
       if (effect == DrainEffect.completed) {
         _tell(action.item!, action.at, const [(kind: EventKind.completed, from: null, to: null)]);
+        pressed.add(action.item!);
       } else if (effect == DrainEffect.snoozed) {
         final item = drain.items.entries.firstWhere((item) => item.value.runs.any((run) => run.id == action.run));
         _tell(item.key, action.at, const [snoozedOutside]);
+        pressed.add(item.key);
       }
     }
+    // That came later than what Undo would take back on the same item.
+    if (pressed.any((id) => _undo?.before.containsKey(id) ?? false)) _undo = null;
     final posted = {for (final state in states) state.run.id: state.posted};
     for (final MapEntry(key: id, value: item) in drain.items.entries) {
       _entries[id] = _entries[id]!.copyWith(

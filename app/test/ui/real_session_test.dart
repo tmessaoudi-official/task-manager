@@ -81,7 +81,6 @@ void main() {
   test('UIX-010: a press outside the app is not taken back by an older Undo', () async {
     final session = await start(), id = await capture(session, 'call mum 15:00');
     session.edit(id, title: 'call dad');
-    session.complete(await capture(session, 'other'));
     expect(session.canUndo, isTrue);
     phone.waiting.add(InboxAction.done('a', at: at(15, 2), item: id));
     await session.refresh();
@@ -410,5 +409,43 @@ void main() {
         expect(session.didIt, isTrue, reason: text);
       }
     }
+  });
+
+  test('TSK-004: what is deleted together comes back together, however long the deletion takes', () async {
+    clock.step = const Duration(milliseconds: 1);
+    final session = await start(), trip = await capture(session, 'trip');
+    session.moveTo(trip, session.addProject('house'));
+    for (final title in ['pack', 'book', 'pay']) {
+      session.capture([session.parse(title)], parentId: trip);
+    }
+    final subs = [for (final sub in session.subtasks(trip)) sub.id];
+    session
+      ..deleteAll([subs.first, trip])
+      ..restore(trip);
+    expect(session.subtasks(trip), hasLength(3));
+    session
+      ..deleteProject(session.projects.keys.single, deleteItems: true)
+      ..restore(trip);
+    expect([session.subtasks(trip).length, session.trash], [3, isEmpty]);
+  });
+
+  test('UIX-010: a press on another task leaves the Undo alone', () async {
+    final session = await start(),
+        id = await capture(session, 'call mum 15:00'),
+        other = await capture(session, 'other');
+    session.delete(other);
+    phone.waiting.add(InboxAction.done('a', at: at(15, 2), item: id));
+    await session.refresh();
+    session.undo();
+    expect([session[other]!.deletedAt, session[id]!.completedAt], [null, at(15, 2)]);
+  });
+
+  test('TSK-004: a sub-task typed as a note is a task', () async {
+    final session = await start(), trip = await capture(session, 'trip');
+    session.capture([session.parse('// milk')], parentId: trip);
+    expect(
+      [session.didIt, session.subtasks(trip).single.title, session.subtasks(trip).single.isNote],
+      [true, 'milk', false],
+    );
   });
 }

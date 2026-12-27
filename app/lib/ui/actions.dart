@@ -109,7 +109,8 @@ Future<bool> moveToProject(BuildContext context, Session session, List<Entry> en
   if (chosen == null) return false;
   final name = session.projects[chosen.$1] ?? strings.tabInbox;
   session.moveAllTo(_ids(entries), chosen.$1);
-  _report(messenger, session, strings, strings.bulkProject(entries.length, name));
+  final moved = entries.where((entry) => entry.projectId != chosen.$1).length;
+  _report(messenger, session, strings, strings.bulkProject(moved, name));
   return !session.wasRefused;
 }
 

@@ -7,8 +7,11 @@ import 'package:timezone/timezone.dart';
 class MovingClock implements Clock {
   DateTime at = DateTime.utc(2026, 12, 2, 10);
 
+  /// How much passes between two looks at the clock.
+  Duration step = Duration.zero;
+
   @override
-  DateTime now() => at;
+  DateTime now() => at = at.add(step);
 }
 
 /// Keeps what it is told, as native code does.

@@ -146,6 +146,8 @@ void main() {
     }
 
     expect(await offered('trip\npack'), [true, true]);
+    expect(await offered('tomorrow\npack'), [true, false]);
+    expect(find.textContaining('Add a few words'), findsOneWidget);
     expect(await offered('trip\n${'x' * 501}'), [false, true]);
     expect(find.textContaining('500'), findsOneWidget);
     expect(await offered('trip\n${('y' * 400 + '\n') * 49}'), [true, true]);

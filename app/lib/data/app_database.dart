@@ -46,19 +46,23 @@ class AppDatabase implements Storage {
   }
 
   /// Writes the file anew, for pieces of what was deleted can stay between the rows, whatever `secure_delete` says
-  /// (DAT-005). The setting of the index is off meanwhile: what fails or is cut short is done again at the next opening.
+  /// (DAT-005). The deletion itself has set the mark, so that what fails or is cut short is done again at the next opening.
   static void _clean(Database db) {
     try {
       db
-        ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 0)")
+        ..execute(_unclean)
         ..execute('VACUUM')
-        ..execute("INSERT INTO items_fts (items_fts) VALUES ('rebuild')") // VACUUM may give the rows new numbers
-        ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 1)")
-        ..execute('PRAGMA wal_checkpoint(TRUNCATE)'); // the log holds the old text until it is emptied
+        ..execute("INSERT INTO items_fts (items_fts) VALUES ('rebuild')"); // VACUUM may give the rows new numbers
+      // The log holds the old text until it is emptied, which a reader of the file can prevent.
+      final isBusy = db.select('PRAGMA wal_checkpoint(TRUNCATE)').first['busy'] != 0;
+      if (!isBusy) db.execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 1)");
     } on SqliteException {
       // No space for a second copy of the file. What the user did is stored all the same.
     }
   }
+
+  /// The mark is a setting of the search index, and off until the file is clean.
+  static const _unclean = "INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 0)";
 
   static const _version = 1;
 
@@ -261,6 +265,7 @@ class AppDatabase implements Storage {
           now.millisecondsSinceEpoch,
         ]);
       }
+      if (gone.isNotEmpty) _db.execute(_unclean);
       _db.execute('COMMIT');
     } on SqliteException catch (error) {
       if (!_db.autocommit) _db.execute('ROLLBACK');

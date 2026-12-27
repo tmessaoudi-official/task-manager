@@ -126,6 +126,8 @@ class _QuickAddState extends State<QuickAdd> {
         ? strings.titleTooLong
         : isRestTooLong
         ? strings.bodyLimit
+        : several && draft.titleProblem == TitleProblem.empty
+        ? strings.titleEmpty
         : null;
     return Padding(
       padding: EdgeInsets.fromLTRB(

@@ -439,4 +439,33 @@ void main() {
     expect([inFile('zahnarzt'), inFile('apotheke')], [false, false]);
     expect(rows("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").single['v'], 1);
   });
+
+  test('DAT-005: a clean-up that could not finish is done at the next opening', () {
+    Saved saved(String? title) => Saved(
+      entries: [
+        task(id: 'k', reminders: const []),
+        if (title != null) task(title: title, reminders: const []),
+      ],
+      tags: const {'g': 'family'},
+    );
+    int mark() => rows("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").single['v']! as int;
+    final database = open()..save(saved('Zahnarztbesuch'), now: now);
+    expect(mark(), 1);
+    // Somebody reads the file, so that the log cannot be emptied.
+    final reader = sqlite3.open(path)
+      ..execute('BEGIN')
+      ..select('SELECT * FROM items');
+    database.save(saved(null), now: now);
+    expect(mark(), 0);
+    reader.close();
+    database.close();
+    open();
+    expect(mark(), 1);
+    expect(
+      folder.listSync().whereType<File>().any(
+        (file) => String.fromCharCodes(file.readAsBytesSync()).contains('ahnarzt'),
+      ),
+      isFalse,
+    );
+  });
 }

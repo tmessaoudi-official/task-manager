@@ -78,7 +78,7 @@ class EntryRow extends StatelessWidget {
       selected: isSelected,
       selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
       selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
-      onLongPress: selection == null ? null : () => selection.toggle(entry.id),
+      onLongPress: selection == null ? null : () => selection.toggle(entry),
       leading: isSelecting
           ? SizedBox.square(dimension: 48, child: Icon(isSelected ? Icons.check_circle : Icons.circle_outlined))
           : entry.isNote
@@ -143,7 +143,7 @@ class EntryRow extends StatelessWidget {
               ],
             ),
       contentPadding: const EdgeInsets.only(left: 4, right: 4),
-      onTap: () => isSelecting ? selection!.toggle(entry.id) : openEntry(context, session, entry),
+      onTap: () => isSelecting ? selection!.toggle(entry) : openEntry(context, session, entry),
     );
     if (entry.isNote || isDone || isSelecting) return row;
     return Dismissible(

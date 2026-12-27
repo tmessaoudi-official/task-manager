@@ -398,6 +398,15 @@ void main() {
     session.restore(old);
     expect([for (final note in session.notes) note.title], ['new', 'old']);
   });
+
+  test('TSK-009: the Inbox stays newest first when a row is moved by hand elsewhere', () {
+    capture('a today');
+    capture('b today');
+    final ids = [for (final task in session.today.values.single) task.id];
+    expect([for (final entry in session.inbox) entry.title], ['b', 'a']);
+    session.reorder(ids, 1, 0);
+    expect([for (final entry in session.inbox) entry.title], ['b', 'a']);
+  });
 }
 
 String entry0(Session session, String title) =>

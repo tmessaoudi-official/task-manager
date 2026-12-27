@@ -82,6 +82,16 @@ void main() {
       await tap(find.text(say('Undo', 'Annuler')));
       expect(session.done, isEmpty);
 
+      // A row that is closed from outside leaves the selection.
+      await select('one');
+      await tap(find.text('three'));
+      session.complete(session.inbox.firstWhere((entry) => entry.title == 'three').id);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(say('1 selected', '1 sélectionné')), findsOneWidget);
+      session.undo();
+      await tester.pumpAndSettle();
+      await tap(find.byTooltip(say('End the selection', 'Quitter la sélection')));
+
       // With a note only what a note knows is offered (NTE-004).
       session.moveTo(session.notes.single.id, session.addProject('Ideas'));
       session.moveTo(session.today.values.first.last.id, session.projects.keys.single);

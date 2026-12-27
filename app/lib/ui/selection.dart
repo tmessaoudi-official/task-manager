@@ -6,15 +6,26 @@ import 'session.dart';
 
 /// The rows picked on one page, begun with a long press (TSK-010).
 class Selection extends ChangeNotifier {
-  final ids = <String>{};
+  /// Whether each was open when it was picked.
+  final _wasOpen = <String, bool>{};
 
-  void toggle(String id) {
-    if (!ids.remove(id)) ids.add(id);
+  Set<String> get ids => _wasOpen.keys.toSet();
+
+  void toggle(Entry entry) {
+    if (_wasOpen.remove(entry.id) == null) _wasOpen[entry.id] = entry.isOpen;
     notifyListeners();
   }
 
+  /// One can have gone from the page meanwhile, with its parent or by a press outside the app.
+  void follow(Session session) => _wasOpen.removeWhere(
+    (id, wasOpen) => switch (session[id]) {
+      final entry? => entry.deletedAt != null || entry.isOpen != wasOpen,
+      null => true,
+    },
+  );
+
   void clear() {
-    ids.clear();
+    _wasOpen.clear();
     notifyListeners();
   }
 }
@@ -61,8 +72,7 @@ class _SelectionScaffoldState extends State<SelectionScaffold> {
     child: ListenableBuilder(
       listenable: _selection,
       builder: (context, _) {
-        // One can have gone meanwhile, with its parent or from outside the app.
-        _selection.ids.removeWhere((id) => widget.session[id]?.deletedAt != null || widget.session[id] == null);
+        _selection.follow(widget.session);
         final isOn = _selection.ids.isNotEmpty;
         return PopScope(
           canPop: !isOn,
