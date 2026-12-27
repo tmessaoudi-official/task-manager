@@ -228,7 +228,7 @@ Everything lives in `spikes/`, `docs/spikes/`, one corpus file and one CI workfl
 - User: try Drop (menu of a task) and Trash and say what feels wrong: Delete is now in that menu; Delete forever asks first and takes one item, its sub-tasks stay in Trash; what is 30 days in Trash goes by itself.
 - User: try the fields of a task, projects, tags and notes and say what feels wrong: Duplicate takes the open sub-tasks along and stays on the first task; the numbers in Projects and Tags count tasks only; the nine colours show on the folder only.
 - User: try a long press on a row (several at once: Complete, another day, a project, Delete) and the handle at the end of a row (drag it, or tap it for Move up and Move down), and say what feels wrong.
-- User: what was built after version 0.2.0 (steps 20 to 23) ran in tests only, not on an emulator or a phone, and is in no package yet.
+- User: try version 0.3.0 on the phone, installed over 0.2.0. On an emulator (Android 17, 2026-12-27) the data and the alarms survived the update, a snoozed reminder rang after it with the app closed, and restart, zone change, Undo, Restore and order by hand worked. Not checked there: that no word of a deleted item stays in the file (tests only).
 - User: confirm or change the picks of 2026-12-27 for the first real version, best after some days of use:
   - A reminder comes back by its whole chain already now (nudge: 10 and 30 minutes later), though chapter 13 and REM-005 have one ring until M2.
   - The sounds are those of the phone; a blue icon with a white bell; the page "When reminders came"; the question for notifications comes right after the first screen; two waiting tasks keep two notifications.
