@@ -24,4 +24,9 @@ void main() {
     expect(PastedText(List.filled(50, 'a').join('\n\n')).isTooLong, isFalse);
     expect(PastedText(List.filled(51, 'a').join('\n')).isTooLong, isTrue);
   });
+
+  test('CAP-014: a rest of 100,000 characters can be saved, one more cannot', () {
+    expect(PastedText('Trip\n${'x' * 100000}').isRestTooLong, isFalse);
+    expect(PastedText('Trip\n${'x' * 100001}').isRestTooLong, isTrue);
+  });
 }

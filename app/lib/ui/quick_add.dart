@@ -63,7 +63,10 @@ class QuickAdd extends StatefulWidget {
 class _QuickAddState extends State<QuickAdd> {
   late final _text = _HighlightedText(widget.session)..addListener(_onText);
   final _focus = FocusNode();
-  var _saved = false;
+  var _saved = false, _refused = false;
+
+  /// What the Undo beside "Saved" takes back.
+  int? _action;
 
   Session get _session => widget.session;
 
@@ -72,13 +75,19 @@ class _QuickAddState extends State<QuickAdd> {
     setState(() {
       _session.unsaved = _text.text;
       _saved = _saved && _text.text.isEmpty;
+      _refused = false;
     });
   }
 
   void _save(List<Draft> drafts, {String body = ''}) {
     _session.capture(drafts, body: body);
-    _text.clear();
-    setState(() => _saved = true);
+    final saved = _session.didIt;
+    if (saved) _text.clear();
+    setState(() {
+      _saved = saved;
+      _refused = !saved;
+      _action = _session.action;
+    });
     _focus.requestFocus();
   }
 
@@ -96,6 +105,12 @@ class _QuickAddState extends State<QuickAdd> {
     final pasted = PastedText(text);
     final several = pasted.hasSeveralLines;
     final draft = _session.parse(several ? pasted.firstLine : text);
+    final lines = [
+      if (several && !pasted.isTooLong)
+        for (final line in pasted.lines) _session.parse(line, pasted: true),
+    ];
+    final isLineTooLong = lines.any((line) => line.titleProblem != null);
+    final isRestTooLong = several && pasted.isRestTooLong;
     final problem = text.trim().isEmpty
         ? null
         : several && pasted.isTooLong
@@ -106,6 +121,12 @@ class _QuickAddState extends State<QuickAdd> {
             null => null,
           };
     final canSave = text.trim().isNotEmpty && problem == null;
+    // These stand in the way of one of the two choices only.
+    final half = isLineTooLong
+        ? strings.titleTooLong
+        : isRestTooLong
+        ? strings.bodyLimit
+        : null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -132,7 +153,7 @@ class _QuickAddState extends State<QuickAdd> {
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 hintText: strings.quickAddHint,
-                errorText: problem,
+                errorText: _refused ? strings.captureRefused : problem ?? half,
                 errorMaxLines: 3,
                 suffixIcon: several
                     ? null
@@ -152,7 +173,7 @@ class _QuickAddState extends State<QuickAdd> {
                   Expanded(child: Semantics(liveRegion: true, child: Text(strings.saved))),
                   TextButton(
                     onPressed: () {
-                      _session.undo();
+                      _session.undo(_action);
                       setState(() => _saved = false);
                     },
                     child: Text(strings.undo),
@@ -161,13 +182,13 @@ class _QuickAddState extends State<QuickAdd> {
               ),
             if (several) ...[
               FilledButton.tonal(
-                onPressed: canSave
-                    ? () => _save([for (final line in pasted.lines) _session.parse(line, pasted: true)])
-                    : null,
+                onPressed: canSave && !isLineTooLong ? () => _save(lines) : null,
                 child: Text(strings.linesEach(pasted.lines.length)),
               ),
               TextButton(
-                onPressed: canSave && draft.titleProblem == null ? () => _save([draft], body: pasted.rest) : null,
+                onPressed: canSave && draft.titleProblem == null && !isRestTooLong
+                    ? () => _save([draft], body: pasted.rest)
+                    : null,
                 child: Text(strings.linesBody),
               ),
             ] else if (text.trim().isNotEmpty)

@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart';
 import 'package:nagdone/domain/drain.dart';
 import 'package:nagdone/domain/history.dart';
 import 'package:nagdone/domain/ports.dart';
+import 'package:nagdone/domain/quick_add.dart' show Language;
 import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/ui/app.dart';
 import 'package:nagdone/ui/session.dart';
@@ -79,4 +80,75 @@ void main() {
       expect(find.textContaining('could not be saved'), findsOneWidget);
     });
   }
+
+  testWidgets('DAT-010, CAP-012: what could not be captured stays in the field', (tester) async {
+    final storage = FullStorage();
+    final session = Session(clock: MovingClock(), zone: UTC, storage: storage, phone: FakePhone());
+    await session.start((entry, run) => '');
+    session.capture([session.parse('trip')]);
+    await tester.pumpWidget(NagdoneApp(session: session));
+    await tester.pumpAndSettle();
+    storage.full = true;
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'call mum');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, 'call mum');
+    expect(find.text('Saved'), findsNothing);
+    expect(
+      find.textContaining('could not be saved').hitTestable(),
+      findsOneWidget,
+      reason: 'on the sheet, not under it',
+    );
+    storage.full = false;
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    expect([find.text('Saved').evaluate().length, session.inbox.length], [1, 2]);
+    expect(find.textContaining('could not be saved').hitTestable(), findsNothing);
+  });
+
+  testWidgets('DAT-010, TSK-004: a sub-task that could not be saved stays in its field', (tester) async {
+    final storage = FullStorage();
+    final session = Session(clock: MovingClock(), zone: UTC, storage: storage, phone: FakePhone());
+    await session.start((entry, run) => '');
+    session.capture([session.parse('trip')]);
+    await tester.pumpWidget(NagdoneApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.inbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('trip'));
+    await tester.pumpAndSettle();
+    final field = find.widgetWithText(TextField, 'Add a sub-task');
+    await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).first);
+    storage.full = true;
+    await tester.enterText(field, 'pack');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, 'pack');
+  });
+
+  testWidgets('CAP-014: a pasted line or body that is too long is refused before saving', (tester) async {
+    final session = Session(clock: MovingClock(), zone: UTC)..set(Setting.onboardingDone, true);
+    session.set(Setting.language, Language.en);
+    await tester.pumpWidget(NagdoneApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    Future<List<bool>> offered(String text) async {
+      await tester.enterText(find.byType(EditableText), text);
+      await tester.pumpAndSettle();
+      return [
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled,
+        tester.widget<TextButton>(find.widgetWithText(TextButton, 'One item, rest as body')).enabled,
+      ];
+    }
+
+    expect(await offered('trip\npack'), [true, true]);
+    expect(await offered('trip\n${'x' * 501}'), [false, true]);
+    expect(find.textContaining('500'), findsOneWidget);
+    expect(await offered('trip\n${('y' * 400 + '\n') * 49}'), [true, true]);
+    expect(await offered('trip\n${'z' * 100001}'), [false, false]);
+  });
 }

@@ -76,7 +76,7 @@ class Walk {
   /// Scrolls the page to what is not on it yet.
   Future<void> reach(Finder finder) async {
     if (finder.evaluate().isNotEmpty) return;
-    final page = find.byType(ListView).last;
+    final page = find.byWidgetPredicate((widget) => widget is ScrollView).last;
     await tester.drag(page, const Offset(0, 5000), warnIfMissed: false);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

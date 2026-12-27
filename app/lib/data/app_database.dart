@@ -37,15 +37,26 @@ class AppDatabase implements Storage {
           ..execute('COMMIT');
       }
       // Else the search index only marks a word as gone, and it stays readable in the file (DAT-005).
-      if (db.select("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").firstOrNull?['v'] != 1) {
-        db
-          ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 1)")
-          ..execute("INSERT INTO items_fts (items_fts) VALUES ('optimize')");
-      }
+      if (db.select("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").firstOrNull?['v'] != 1) _clean(db);
       return AppDatabase._(db, newId).._read();
     } catch (error) {
       db.close();
       throw StorageFailure(error);
+    }
+  }
+
+  /// Writes the file anew, for pieces of what was deleted can stay between the rows, whatever `secure_delete` says
+  /// (DAT-005). The setting of the index is off meanwhile: what fails or is cut short is done again at the next opening.
+  static void _clean(Database db) {
+    try {
+      db
+        ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 0)")
+        ..execute('VACUUM')
+        ..execute("INSERT INTO items_fts (items_fts) VALUES ('rebuild')") // VACUUM may give the rows new numbers
+        ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 1)")
+        ..execute('PRAGMA wal_checkpoint(TRUNCATE)'); // the log holds the old text until it is emptied
+    } on SqliteException {
+      // No space for a second copy of the file. What the user did is stored all the same.
     }
   }
 
@@ -260,8 +271,7 @@ class AppDatabase implements Storage {
       _allDayChanged = now;
     }
     _stored = wanted;
-    // The log of the database holds the old text until it is emptied.
-    if (gone.isNotEmpty) _db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    if (gone.isNotEmpty) _clean(_db);
   }
 
   void _write(String table, Map<String, _Row> wanted, DateTime now) {
@@ -417,6 +427,7 @@ class AppDatabase implements Storage {
     for (final table in ['reminders', 'item_tags']) {
       for (final MapEntry(key: id, value: row) in stored[table]!.entries) {
         if (wanted[table]!.containsKey(id) || !wanted['items']!.containsKey(row['item_id'])) continue;
+        if (withdrawn.contains(row['tag_id'])) continue; // it goes with the tag that Undo takes away
         wanted[table]![id] = {...row, 'deleted_at': row['deleted_at'] ?? at};
       }
     }

@@ -10,6 +10,7 @@ import 'format.dart';
 import 'lists.dart';
 import 'places.dart';
 import 'quick_add.dart';
+import 'selection.dart';
 import 'session.dart';
 import 'settings_page.dart';
 
@@ -173,7 +174,8 @@ class _ShellState extends State<Shell> {
       (strings.tabBrowse, Icons.folder_outlined, _browse(strings)),
       (strings.tabMirror, Icons.insights, Center(child: Empty(strings.mirrorSoon))),
     ];
-    return Scaffold(
+    return SelectionScaffold(
+      session: _session,
       appBar: AppBar(
         title: Text(tabs[_tab].$1),
         actions: [

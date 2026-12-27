@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'names.dart';
+
 /// A text pasted into quick-add (CAP-014), for its two choices: one item for each line, or one item with a body.
 class PastedText {
   PastedText(String text) : _all = const LineSplitter().convert(text);
@@ -24,4 +26,7 @@ class PastedText {
       .join('\n')
       .replaceFirst(RegExp(r'^(\s*\n)+'), '')
       .trimRight();
+
+  /// Whether [rest] is longer than the text of an item can be.
+  bool get isRestTooLong => rest.runes.length > maxBody;
 }

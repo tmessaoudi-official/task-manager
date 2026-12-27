@@ -431,5 +431,73 @@
     }
   },
   "estimateField": "Estimate",
-  "estimateNone": "No estimate"
+  "estimateNone": "No estimate",
+  "selected": "{count} selected",
+  "@selected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "endSelection": "End the selection",
+  "moveToProject": "Move to a project",
+  "bulkCompleted": "{count, plural, one{{count} task completed} other{{count} tasks completed}}",
+  "@bulkCompleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkDeleted": "{count, plural, one{{count} item moved to Trash} other{{count} items moved to Trash}}",
+  "@bulkDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkMovedTo": "{count, plural, one{{count} task moved to {day}} other{{count} tasks moved to {day}}}",
+  "@bulkMovedTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "bulkPassed": "{count, plural, one{For {count} of them this time has passed: no reminder will come} other{For {count} of them this time has passed: no reminder will come}}",
+  "@bulkPassed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bulkProject": "{count, plural, one{{count} item moved to {name}} other{{count} items moved to {name}}}",
+  "@bulkProject": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveRow": "Move “{title}”",
+  "@moveRow": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "moveUp": "Move up",
+  "moveDown": "Move down",
+  "captureRefused": "This could not be saved. It stays here; the phone may be full.",
+  "bodyLimit": "A text has at most 100,000 characters"
 }

@@ -196,5 +196,18 @@
   "mostEstimate": "24 heures au plus",
   "levelOfTask": "Comme la tâche ({level})",
   "estimateField": "Durée estimée",
-  "estimateNone": "Aucune estimation"
+  "estimateNone": "Aucune estimation",
+  "selected": "{count, plural, one{{count} sélectionné} other{{count} sélectionnés}}",
+  "endSelection": "Quitter la sélection",
+  "moveToProject": "Vers un projet",
+  "bulkCompleted": "{count, plural, one{{count} tâche terminée} other{{count} tâches terminées}}",
+  "bulkDeleted": "{count, plural, one{{count} élément mis à la corbeille} other{{count} éléments mis à la corbeille}}",
+  "bulkMovedTo": "{count, plural, one{{count} tâche reportée : {day}} other{{count} tâches reportées : {day}}}",
+  "bulkPassed": "{count, plural, one{Pour {count} d'entre elles, cette heure est passée : aucun rappel ne viendra} other{Pour {count} d'entre elles, cette heure est passée : aucun rappel ne viendra}}",
+  "bulkProject": "{count, plural, one{{count} élément déplacé vers {name}} other{{count} éléments déplacés vers {name}}}",
+  "moveRow": "Déplacer « {title} »",
+  "moveUp": "Monter",
+  "moveDown": "Descendre",
+  "captureRefused": "Impossible d'enregistrer. Le texte reste ici ; le téléphone est peut-être plein.",
+  "bodyLimit": "Un texte compte au plus 100 000 caractères"
 }

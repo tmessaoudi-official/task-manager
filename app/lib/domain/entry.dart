@@ -43,6 +43,7 @@ class Entry {
   Entry copyWith({
     String? title,
     String? body,
+    String? sortKey,
     int? priority,
     RemindedTask? task,
     List<Run>? runs,
@@ -55,7 +56,7 @@ class Entry {
     bool? isDropped,
   }) => Entry(
     id: id,
-    sortKey: sortKey,
+    sortKey: sortKey ?? this.sortKey,
     isNote: isNote,
     estimate: estimate == null ? this.estimate : estimate.$1,
     tags: tags ?? this.tags,

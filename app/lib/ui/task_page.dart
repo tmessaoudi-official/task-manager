@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/nag_plan.dart';
+import '../domain/names.dart';
 import '../domain/runs.dart' show TimedReminder;
 import '../domain/settings.dart';
 import 'actions.dart';
@@ -101,7 +102,7 @@ class _TaskPageState extends State<TaskPage> {
                 PopupMenuItem(
                   value: () {
                     Navigator.pop(context);
-                    delete(context, _session, entry);
+                    delete(context, _session, [entry]);
                   },
                   child: Text(strings.delete),
                 ),
@@ -109,51 +110,58 @@ class _TaskPageState extends State<TaskPage> {
             ),
           ],
         ),
-        body: ListView(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 48 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            TextField(
-              controller: _title,
-              maxLines: null,
-              inputFormatters: [_Limit(500, (refused) => setState(() => _titleTooLong = refused))],
-              keyboardType: TextInputType.text,
-              style: Theme.of(context).textTheme.titleLarge,
-              decoration: InputDecoration(
-                labelText: strings.fieldTitle,
-                errorMaxLines: 3,
-                errorText: _titleTooLong
-                    ? strings.titleTooLong
-                    : _title.text.trim().isEmpty
-                    ? strings.titleEmpty
-                    : null,
+        body: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              sliver: SliverList.list(
+                children: [
+                  TextField(
+                    controller: _title,
+                    maxLines: null,
+                    inputFormatters: [_Limit(maxTitle, (refused) => setState(() => _titleTooLong = refused))],
+                    keyboardType: TextInputType.text,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    decoration: InputDecoration(
+                      labelText: strings.fieldTitle,
+                      errorMaxLines: 3,
+                      errorText: _titleTooLong
+                          ? strings.titleTooLong
+                          : _title.text.trim().isEmpty
+                          ? strings.titleEmpty
+                          : null,
+                    ),
+                    onChanged: (text) {
+                      if (text.trim().isNotEmpty) _edit(() => _session.edit(entry.id, title: text.trim()));
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  if (!entry.isNote) ..._taskFields(context, entry),
+                  _projectField(context, entry),
+                  _tagField(context, entry),
+                  if (!entry.isNote) ..._priorityAndEstimate(context, entry),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _body,
+                    undoController: _history,
+                    inputFormatters: [_Limit(maxBody, (refused) => setState(() => _bodyTooLong = refused))],
+                    maxLines: null,
+                    minLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      labelText: strings.fieldBody,
+                      border: const OutlineInputBorder(),
+                      errorMaxLines: 3,
+                      errorText: _bodyTooLong ? strings.bodyTooLong : null,
+                    ),
+                    onChanged: (text) => _edit(() => _session.edit(entry.id, body: text)),
+                  ),
+                ],
               ),
-              onChanged: (text) {
-                if (text.trim().isNotEmpty) _edit(() => _session.edit(entry.id, title: text.trim()));
-                setState(() {});
-              },
-            ),
-            const SizedBox(height: 8),
-            if (!entry.isNote) ..._taskFields(context, entry),
-            _projectField(context, entry),
-            _tagField(context, entry),
-            if (!entry.isNote) ..._priorityAndEstimate(context, entry),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _body,
-              undoController: _history,
-              inputFormatters: [_Limit(100000, (refused) => setState(() => _bodyTooLong = refused))],
-              maxLines: null,
-              minLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: strings.fieldBody,
-                border: const OutlineInputBorder(),
-                errorMaxLines: 3,
-                errorText: _bodyTooLong ? strings.bodyTooLong : null,
-              ),
-              onChanged: (text) => _edit(() => _session.edit(entry.id, body: text)),
             ),
             if (!entry.isNote && entry.parentId == null) ..._subtasks(context, entry),
+            SliverPadding(padding: EdgeInsets.only(bottom: 48 + MediaQuery.paddingOf(context).bottom)),
           ],
         ),
       );
@@ -184,7 +192,7 @@ class _TaskPageState extends State<TaskPage> {
                 tooltip: strings.removeDue,
                 onPressed: () => _edit(() => _session.setDue(entry.id, null, null)),
               ),
-        onTap: () => reschedule(context, _session, entry),
+        onTap: () => reschedule(context, _session, [entry]),
       ),
       if (date != null)
         ListTile(
@@ -368,33 +376,8 @@ class _TaskPageState extends State<TaskPage> {
       title: Text(_session.projects[entry.projectId] ?? strings.tabInbox),
       subtitle: Text(strings.project),
       onTap: () async {
-        const added = ''; // no id is empty
-        final chosen = await chooseOne<String?>(
-          context,
-          title: strings.project,
-          values: {
-            null: strings.tabInbox,
-            // An archived project is offered to nobody but the item that is in it (TSK-005).
-            for (final MapEntry(key: id, value: name) in _session.projects.entries)
-              if (id == entry.projectId || !_session.archived.contains(id)) id: name,
-            added: strings.newProject,
-          },
-          current: entry.projectId,
-          icon: (id) => id == null
-              ? const Icon(Icons.inbox)
-              : id == added
-              ? const Icon(Icons.add)
-              : Icon(Icons.folder, color: colorOf(context, _session, id)),
-        );
-        if (chosen == null || !context.mounted) return;
-        var id = chosen.$1;
-        if (id == added) {
-          final name = await askName(context, title: strings.newProject, names: _session.projects, isTag: false);
-          if (name == null || !mounted) return;
-          id = _session.addProject(name);
-          if (!_session.didIt) return;
-        }
-        _edit(() => _session.moveTo(entry.id, id));
+        final chosen = await chooseProject(context, _session, (entry.projectId,));
+        if (chosen != null && mounted) _edit(() => _session.moveTo(entry.id, chosen.$1));
       },
     );
   }
@@ -437,21 +420,29 @@ class _TaskPageState extends State<TaskPage> {
   List<Widget> _subtasks(BuildContext context, Entry entry) {
     final strings = Format(context, _session.days).strings;
     return [
-      Heading(strings.subtasks, inset: 0),
-      for (final sub in _session.subtasks(entry.id)) EntryRow(session: _session, entry: sub, nameParent: false),
+      SliverToBoxAdapter(child: Heading(strings.subtasks)),
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: OrderedRows(session: _session, entries: _session.subtasks(entry.id), nameParent: false),
+      ),
       if (entry.isOpen)
-        TextField(
-          controller: _subtask,
-          textInputAction: TextInputAction.done,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: strings.addSubtask),
-          onEditingComplete: () {},
-          onSubmitted: (text) {
-            final draft = _session.parse(text);
-            if (draft.titleProblem != null) return;
-            _edit(() => _session.capture([draft], parentId: entry.id));
-            _subtask.clear();
-          },
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: TextField(
+              controller: _subtask,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: strings.addSubtask),
+              onEditingComplete: () {},
+              onSubmitted: (text) {
+                final draft = _session.parse(text);
+                if (draft.titleProblem != null) return;
+                _edit(() => _session.capture([draft], parentId: entry.id));
+                if (_session.didIt) _subtask.clear();
+              },
+            ),
+          ),
         ),
     ];
   }

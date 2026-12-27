@@ -638,4 +638,12 @@ void main() {
     expect(fastest[inputs.length ~/ 2], lessThan(const Duration(milliseconds: 5)));
     expect(fastest[(inputs.length * 0.99).ceil() - 1], lessThan(const Duration(milliseconds: 20)));
   });
+
+  test('CAP-003: a name that is too long or blank stays in the title, and one with blanks around it is trimmed', () {
+    final long = 'x' * 81;
+    expect([parse('buy #$long').project, parse('buy #$long').title], [null, 'buy #$long']);
+    expect(parse('buy @${'x' * 41}').tags, isEmpty);
+    expect(parse('buy #" "').project, isNull);
+    expect(parse('buy #" the garden "').project, 'the garden');
+  });
 }

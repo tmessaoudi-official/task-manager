@@ -128,7 +128,11 @@ class Session extends ChangeNotifier {
     ..._sorted((entry) => entry.projectId == null && entry.isOpen && !_isUnderOpen(entry)).reversed,
   ];
 
-  bool _isUnderOpen(Entry entry) => _entries[entry.parentId]?.isOpen ?? false;
+  Entry? _openParent(Entry entry) => switch (_entries[entry.parentId]) {
+    final parent? when parent.isOpen => parent,
+    _ => null,
+  };
+  bool _isUnderOpen(Entry entry) => _openParent(entry) != null;
 
   /// The last edited first; those of an archived project stand under that project only (NTE-004, TSK-005).
   List<Entry> get notes => _notes((entry) => !_isArchived(entry));
@@ -142,8 +146,17 @@ class Session extends ChangeNotifier {
       _sorted((entry) => entry.isDropped)..sort((a, b) => b.task.updatedAt.compareTo(a.task.updatedAt));
   List<Entry> ofProject(String id) =>
       _sorted((entry) => !entry.isNote && entry.projectId == id && entry.isOpen && !_isUnderOpen(entry));
+
+  /// A sub-task stands under its parent when that has the tag too.
   List<Entry> ofTag(String id) =>
-      _sorted((entry) => !entry.isNote && entry.tags.contains(id) && entry.isOpen && !_isArchived(entry));
+      _sorted((entry) => _isOpenWithTag(entry, id) && !(_openParent(entry)?.tags.contains(id) ?? false));
+  bool _isOpenWithTag(Entry entry, String id) =>
+      !entry.isNote && entry.tags.contains(id) && entry.isOpen && !_isArchived(entry);
+
+  /// The open tasks, sub-tasks included (UIX-011).
+  int openWithTag(String id) => _present.where((entry) => _isOpenWithTag(entry, id)).length;
+  int openInProject(String id) =>
+      _present.where((entry) => !entry.isNote && entry.projectId == id && entry.isOpen).length;
 
   /// The tasks and notes that deleting the project asks about.
   int itemsOf(String projectId) => _present.where((entry) => entry.projectId == projectId).length;
@@ -256,9 +269,9 @@ class Session extends ChangeNotifier {
     );
   }
 
-  String? _projectOf(String? name) {
-    if (name == null) return null;
-    final id = idOfName(projects, name) ?? _nextId();
+  String? _projectOf(String? text) {
+    if (text == null) return null;
+    final name = text.trim(), id = idOfName(projects, name) ?? _nextId();
     projects.putIfAbsent(id, () => name);
     archived.remove(id); // the preview has said so (TSK-005)
     return id;
@@ -276,8 +289,9 @@ class Session extends ChangeNotifier {
 
   /// Writes the entries as one action, which [undo] takes back, and runs a pass over them.
   void _write(Iterable<Entry> changed, {List<String> created = const [], Set<String> unarchived = const {}}) {
-    _didIt = false;
+    _didIt = _wasRefused = false;
     if (changed.isEmpty) return;
+    _action++;
     final told = _events.length;
     for (final entry in changed) {
       _tell(entry.id, now, changesOf(_entries[entry.id], entry));
@@ -300,9 +314,14 @@ class Session extends ChangeNotifier {
 
   bool get canUndo => _undo != null;
 
-  void undo() {
+  /// The number of the last action. An offer of Undo that is still on the screen keeps the one it was made for.
+  int get action => _action;
+  int _action = 0;
+
+  /// Takes back the last action, or nothing when that is not [only] any more.
+  void undo([int? only]) {
     final undo = _undo;
-    if (undo == null) return;
+    if (undo == null || (only != null && only != _action)) return;
     _undo = null;
     _withdrawn.addAll(undo.events);
     for (final MapEntry(key: id, value: before) in undo.before.entries) {
@@ -374,7 +393,7 @@ class Session extends ChangeNotifier {
 
   /// There is no way back, so the screen asks first (TSK-014).
   void deleteForever(String id) {
-    _didIt = false;
+    _didIt = _wasRefused = false;
     if (_entries[id]?.deletedAt == null) return;
     _undo = null;
     _purge([id]);
@@ -382,9 +401,12 @@ class Session extends ChangeNotifier {
   }
 
   Entry _closed(Entry entry, RunEnd end) => entry.copyWith(
-    task: entry.task.copyWith(open: false, updatedAt: now),
+    task: entry.task.copyWith(open: false, updatedAt: _editTime(entry)),
     runs: _rules(entry).end(entry.runs, end),
   );
+
+  /// A note goes by its last edit, which going to Trash and coming back is not (NTE-004).
+  DateTime _editTime(Entry entry) => entry.isNote ? entry.task.updatedAt : now;
 
   ItemTree get _tree => ItemTree([
     for (final entry in _entries.values)
@@ -398,23 +420,35 @@ class Session extends ChangeNotifier {
       ),
   ]);
 
-  int openSubtasks(String id) => _tree.openSubtasks(id).length;
+  /// The open sub-tasks of these tasks that are not among them: closing the tasks asks about them (TSK-004).
+  int openSubtasksOf(Iterable<String> ids) => {
+    for (final id in ids)
+      for (final sub in _tree.openSubtasks(id))
+        if (!ids.contains(sub.id)) sub.id,
+  }.length;
 
   /// Completes the task and, when [all] is set, its open sub-tasks with it (TSK-004).
-  void complete(String id, {bool all = false}) => _write([
-    for (final entry in _withSubtasks(id, all: all)) _closed(entry, RunEnd.done).copyWith(completedAt: (now,)),
+  void complete(String id, {bool all = false}) => completeAll([id], subtasks: all);
+
+  /// Several at once are one action with one Undo (TSK-010).
+  void completeAll(Iterable<String> ids, {bool subtasks = false}) => _write([
+    for (final entry in _open(ids, subtasks: subtasks)) _closed(entry, RunEnd.done).copyWith(completedAt: (now,)),
   ]);
 
   /// Closes the task without its being done, with its open sub-tasks when [all] is set (TSK-003, TSK-004).
-  void drop(String id, {bool all = false}) =>
-      _write([for (final entry in _withSubtasks(id, all: all)) _closed(entry, RunEnd.drop).copyWith(isDropped: true)]);
+  void drop(String id, {bool all = false}) => _write([
+    for (final entry in _open([id], subtasks: all)) _closed(entry, RunEnd.drop).copyWith(isDropped: true),
+  ]);
 
-  /// Nothing when the task was closed meanwhile, on its notification for one.
-  Iterable<Entry> _withSubtasks(String id, {required bool all}) => [
-    if (_entries[id]!.isOpen) _entries[id]!,
-    if (_entries[id]!.isOpen && all)
-      for (final item in _tree.openSubtasks(id)) _entries[item.id]!,
-  ];
+  /// Those that are open still: one can have been closed meanwhile, on its notification for one.
+  Iterable<Entry> _open(Iterable<String> ids, {required bool subtasks}) => {
+    for (final id in ids)
+      if (_entries[id]!.isOpen) ...[
+        id,
+        if (subtasks)
+          for (final item in _tree.openSubtasks(id)) item.id,
+      ],
+  }.map((id) => _entries[id]!);
 
   void reopen(String id) {
     final entry = _entries[id]!;
@@ -427,8 +461,14 @@ class Session extends ChangeNotifier {
     ]);
   }
 
-  void delete(String id) => _write([
-    for (final item in _tree.delete(id, now)) _closed(_entries[item.id]!, RunEnd.changed).copyWith(deletedAt: (now,)),
+  void delete(String id) => deleteAll([id]);
+
+  void deleteAll(Iterable<String> ids) => _write([
+    for (final id in {
+      for (final id in ids)
+        for (final item in _tree.delete(id, now)) item.id,
+    })
+      _closed(_entries[id]!, RunEnd.changed).copyWith(deletedAt: (now,)),
   ]);
 
   void restore(String id) => _write([
@@ -437,13 +477,25 @@ class Session extends ChangeNotifier {
         deletedAt: (null,),
         projectId: (item.projectId,),
         parentId: (item.parentId,),
-        task: _entries[item.id]!.task.copyWith(open: item.isOpen, updatedAt: now),
+        task: _entries[item.id]!.task.copyWith(open: item.isOpen, updatedAt: _editTime(_entries[item.id]!)),
       ),
   ]);
 
-  void moveTo(String id, String? projectId) => _write([
-    for (final item in _tree.moveTo(id, projectId))
+  void moveTo(String id, String? projectId) => moveAllTo([id], projectId);
+
+  void moveAllTo(Iterable<String> ids, String? projectId) => _write([
+    for (final item in _tree.moveAllTo(ids, projectId))
       _entries[item.id]!.copyWith(projectId: (item.projectId,), parentId: (item.parentId,)),
+  ]);
+
+  /// The row at [from] of a list, shown as [ids], is dropped so that it then stands at [to] (TSK-011, DAT-009).
+  void reorder(List<String> ids, int from, int to) => _write([
+    for (final MapEntry(key: row, value: key) in keysAfterMove(
+      [for (final id in ids) _entries[id]!.sortKey],
+      from,
+      to,
+    ).entries)
+      _entries[ids[row]]!.copyWith(sortKey: key),
   ]);
 
   void detach(String id) =>
@@ -473,8 +525,8 @@ class Session extends ChangeNotifier {
   ]);
 
   String addProject(String name) {
-    final id = _projectOf(name.trim())!;
-    _changed();
+    final id = _projectOf(name)!;
+    _changedPlaces();
     return id;
   }
 
@@ -483,11 +535,17 @@ class Session extends ChangeNotifier {
 
   void _rename(Map<String, String> names, String id, String name) {
     names[id] = name.trim();
-    _changed();
+    _changedPlaces();
   }
 
   void setColor(String projectId, ProjectColor color) {
     colors[projectId] = color;
+    _changedPlaces();
+  }
+
+  /// A change of a project or tag has no Undo, and an older one would take back something else.
+  void _changedPlaces() {
+    _undo = null;
     _changed();
   }
 
@@ -520,7 +578,7 @@ class Session extends ChangeNotifier {
 
   void setArchived(String projectId, {required bool value}) {
     value ? archived.add(projectId) : archived.remove(projectId);
-    _changed();
+    _changedPlaces();
   }
 
   void edit(String id, {String? title, String? body, int? priority}) {
@@ -568,24 +626,33 @@ class Session extends ChangeNotifier {
       ),
     );
     _write([
-      copied(entry, copy, entry.parentId),
+      copied(entry, copy, _openParent(entry)?.id), // none is made under a closed task (DAT-010)
       for (final sub in subtasks(id))
         if (sub.isOpen) copied(sub, _nextId(), copy),
     ]);
   }
 
-  void setDue(String id, DateTime? date, int? minute) {
-    final entry = _entries[id]!;
+  void setDue(String id, DateTime? date, int? minute) => _write([_withDue(_entries[id]!, date, minute)]);
+
+  Entry _withDue(Entry entry, DateTime? date, int? minute) {
     final (task, runs) = _edit(entry)
         .due(date, minute, automatic: setting(Setting.autoReminderTimed) ? _nextId() : null);
-    _write([entry.copyWith(task: task, runs: runs)]);
+    return entry.copyWith(task: task, runs: runs);
   }
 
   /// One of the days of Reschedule; the time of day stays (TSK-010).
-  void moveToDay(String id, DateTime day) {
-    final entry = _entries[id]!;
-    setDue(id, days.dueDateOn(day, listed(entry)), entry.task.dueMinute);
-  }
+  void moveToDay(String id, DateTime day) => moveAllToDay([id], day);
+
+  void moveAllToDay(Iterable<String> ids, DateTime day) => _moveAll(ids, (entry) => days.dueDateOn(day, listed(entry)));
+
+  /// The calendar date as it is.
+  void moveAllToDate(Iterable<String> ids, DateTime date) => _moveAll(ids, (_) => date);
+
+  /// Those that stand there already are left alone.
+  void _moveAll(Iterable<String> ids, DateTime Function(Entry) dateOf) => _write([
+    for (final entry in _open(ids, subtasks: false))
+      if (dateOf(entry) case final date when date != entry.task.dueDate) _withDue(entry, date, entry.task.dueMinute),
+  ]);
 
   TaskEdit _edit(Entry entry) => TaskEdit(entry.task, entry.runs, zone: zone, now: now);
 
@@ -677,6 +744,10 @@ class Session extends ChangeNotifier {
   bool get didIt => _didIt;
   bool _didIt = false;
 
+  /// Whether the last action could not be stored, as opposed to having had nothing to do.
+  bool get wasRefused => _wasRefused;
+  bool _wasRefused = false;
+
   /// Whether a change could not be stored, once. It was taken back, so that the screen never shows what is not kept.
   bool takeRefused() {
     final refused = _refused;
@@ -699,6 +770,7 @@ class Session extends ChangeNotifier {
   /// After every change: keeps it, hands the phone what that changes for it, and shows it.
   void _changed() {
     _didIt = _keep();
+    _wasRefused = !_didIt;
     if (_didIt && _phoneText(_planned) != _handed) refresh().ignore();
     notifyListeners();
   }

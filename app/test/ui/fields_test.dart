@@ -99,7 +99,7 @@ void main() {
         await look('49-duplicated', contrast: false);
         await tap(find.text(say('Undo', 'Annuler')));
         expect(session.ofProject(id), hasLength(1));
-        await tester.drag(find.byType(ListView).last, const Offset(0, 3000));
+        await tester.drag(find.byType(CustomScrollView).last, const Offset(0, 3000));
         await tester.pumpAndSettle();
 
         // Too long a title is refused whole (NTE-003).

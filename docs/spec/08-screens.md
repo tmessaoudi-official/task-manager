@@ -55,7 +55,7 @@ Full    → Task, Note, Shutdown review, Onboarding, Alarm (full-screen)
 
 ## 8.5 Browse, search and settings
 
-**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes, Tags, Search (from M3), Done, Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open items.
+**UIX-011** · M1 · both — Browse is a list of destinations: Upcoming, Projects, Notes, Tags, Search (from M3), Done, Dropped, Archived projects, Trash, Settings. Projects and Tags show the count of open tasks, sub-tasks included.
 - Accept: each destination opens its screen; counts update after completing a task without leaving and re-entering.
 
 **UIX-012** · M1 · both — Settings is grouped as: General (language, theme, week start, day start), Reminders (default level, automatic reminder, all-day time, quiet hours, day-parts, full-screen alarm), Reliability (self-test, delivery log, fix-it steps, manufacturer guide), Moments (from M4), Mirror (working hours, default estimate, shutdown review, calendar, commitment detection), Smart behaviour (from M3: one switch per adaptive rule, ADP-006), Data (export, restore, automatic backup), About (version, licence, source link shown as text). Each setting maps to one key of the settings table in chapter 2.

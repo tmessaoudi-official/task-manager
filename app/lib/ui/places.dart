@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/names.dart';
 import '../l10n/strings.g.dart';
+import 'actions.dart' show editQuietly;
 import 'dialogs.dart';
 import 'lists.dart';
+import 'selection.dart';
 import 'session.dart';
 
 /// The colour of a project, 3:1 against the page in both themes. Its name always stands beside it (UIX-015).
@@ -37,6 +39,35 @@ String _colorName(Strings strings, ProjectColor color) => switch (color) {
   ProjectColor.pink => strings.colorPink,
 };
 
+/// Another project, a new one or the Inbox (null); null as a whole when the user goes back.
+Future<(String?,)?> chooseProject(BuildContext context, Session session, (String?,)? current) async {
+  const added = ''; // no id is empty
+  final strings = Strings.of(context);
+  final chosen = await chooseOne<String?>(
+    context,
+    title: strings.project,
+    values: {
+      null: strings.tabInbox,
+      // An archived project is offered to nobody but the item that is in it (TSK-005).
+      for (final MapEntry(key: id, value: name) in session.projects.entries)
+        if (id == current?.$1 || !session.archived.contains(id)) id: name,
+      added: strings.newProject,
+    },
+    current: current == null ? added : current.$1,
+    icon: (id) => switch (id) {
+      null => const Icon(Icons.inbox),
+      added => const Icon(Icons.add),
+      _ => Icon(Icons.folder, color: colorOf(context, session, id)),
+    },
+  );
+  if (chosen == null || chosen.$1 != added) return chosen;
+  if (!context.mounted) return null;
+  final name = await askName(context, title: strings.newProject, names: session.projects, isTag: false);
+  if (name == null) return null;
+  final id = session.addProject(name);
+  return session.didIt ? (id,) : null;
+}
+
 /// Browse → Projects, or → Archived projects (TSK-005, UIX-011).
 class ProjectList extends StatelessWidget {
   const ProjectList({super.key, required this.session, this.archived = false});
@@ -58,7 +89,7 @@ class ProjectList extends StatelessWidget {
           ListTile(
             leading: Icon(archived ? Icons.archive_outlined : Icons.folder, color: colorOf(context, session, id)),
             title: Text(name),
-            subtitle: Text(strings.projectOpen(session.ofProject(id).length)),
+            subtitle: Text(strings.projectOpen(session.openInProject(id))),
             onTap: () => _open(context, ProjectPage(session: session, id: id)),
           ),
         if (!archived)
@@ -67,7 +98,7 @@ class ProjectList extends StatelessWidget {
             title: Text(strings.newProject),
             onTap: () async {
               final name = await askName(context, title: strings.newProject, names: session.projects, isTag: false);
-              if (name != null) session.addProject(name);
+              if (name != null && context.mounted) editQuietly(context, () => session.addProject(name));
             },
           ),
         listEnd,
@@ -93,7 +124,7 @@ class TagList extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.sell_outlined),
             title: Text(name),
-            subtitle: Text(strings.projectOpen(session.ofTag(id).length)),
+            subtitle: Text(strings.projectOpen(session.openWithTag(id))),
             onTap: () => _open(context, TagPage(session: session, id: id)),
           ),
         listEnd,
@@ -120,7 +151,8 @@ class ProjectPage extends StatelessWidget {
       final name = session.projects[id], strings = Strings.of(context);
       if (name == null) return const Scaffold();
       final isArchived = session.archived.contains(id);
-      return Scaffold(
+      return SelectionScaffold(
+        session: session,
         appBar: AppBar(
           title: Text(name),
           actions: [
@@ -131,7 +163,7 @@ class ProjectPage extends StatelessWidget {
                 _item(strings.color, () => _color(context)),
                 _item(
                   isArchived ? strings.unarchive : strings.archive,
-                  () => session.setArchived(id, value: !isArchived),
+                  () => editQuietly(context, () => session.setArchived(id, value: !isArchived)),
                 ),
                 _item(strings.delete, () => _delete(context)),
               ],
@@ -152,7 +184,7 @@ class ProjectPage extends StatelessWidget {
   Future<void> _rename(BuildContext context) async {
     final strings = Strings.of(context);
     final name = await askName(context, title: strings.rename, names: session.projects, by: id, isTag: false);
-    if (name != null) session.renameProject(id, name);
+    if (name != null && context.mounted) editQuietly(context, () => session.renameProject(id, name));
   }
 
   Future<void> _color(BuildContext context) async {
@@ -165,7 +197,7 @@ class ProjectPage extends StatelessWidget {
       current: session.colors[id] ?? ProjectColor.slate,
       icon: (color) => Icon(Icons.circle, color: projectColor(brightness, color)),
     );
-    if (chosen case (final color,)?) session.setColor(id, color);
+    if (chosen case (final color,)? when context.mounted) editQuietly(context, () => session.setColor(id, color));
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -190,8 +222,8 @@ class ProjectPage extends StatelessWidget {
         ],
       ),
     );
-    if (deleteItems == null) return;
-    session.deleteProject(id, deleteItems: deleteItems);
+    if (deleteItems == null || !context.mounted) return;
+    editQuietly(context, () => session.deleteProject(id, deleteItems: deleteItems));
     if (session.didIt) navigator.pop();
   }
 }
@@ -209,7 +241,8 @@ class TagPage extends StatelessWidget {
     builder: (context, _) {
       final name = session.tags[id], strings = Strings.of(context);
       if (name == null) return const Scaffold();
-      return Scaffold(
+      return SelectionScaffold(
+        session: session,
         appBar: AppBar(
           title: Text('@$name'),
           actions: [
@@ -230,13 +263,14 @@ class TagPage extends StatelessWidget {
   Future<void> _rename(BuildContext context) async {
     final strings = Strings.of(context);
     final name = await askName(context, title: strings.rename, names: session.tags, by: id, isTag: true);
-    if (name != null) session.renameTag(id, name);
+    if (name != null && context.mounted) editQuietly(context, () => session.renameTag(id, name));
   }
 
   Future<void> _delete(BuildContext context) async {
     final strings = Strings.of(context), navigator = Navigator.of(context);
     if (!await confirm(context, text: strings.deleteTagText(session.tags[id]!), action: strings.delete)) return;
-    session.deleteTag(id);
+    if (!context.mounted) return;
+    editQuietly(context, () => session.deleteTag(id));
     if (session.didIt) navigator.pop();
   }
 }
@@ -252,14 +286,19 @@ class _Items extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context);
-    return ListView(
-      children: [
-        if (title case final title?) Heading(title),
-        if (tasks.isEmpty) Empty(strings.projectEmpty),
-        ...entryRows(session, tasks, nameProject: nameProject),
-        if (notes.isNotEmpty) Heading(strings.notes),
-        ...entryRows(session, notes, nameProject: nameProject),
-        listEnd,
+    return CustomScrollView(
+      slivers: [
+        SliverList.list(
+          children: [if (title case final title?) Heading(title), if (tasks.isEmpty) Empty(strings.projectEmpty)],
+        ),
+        OrderedRows(session: session, entries: tasks, nameProject: nameProject),
+        SliverList.list(
+          children: [
+            if (notes.isNotEmpty) Heading(strings.notes),
+            ...entryRows(session, notes, nameProject: nameProject),
+            listEnd,
+          ],
+        ),
       ],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:timezone/timezone.dart';
 
 import 'nag_plan.dart';
+import 'names.dart';
 import 'zone.dart';
 
 enum Language { en, fr }
@@ -60,7 +61,7 @@ class Draft {
   /// Counted as the database counts, which knows no half of a surrogate pair.
   TitleProblem? get titleProblem => title.isEmpty
       ? TitleProblem.empty
-      : title.runes.length > 500
+      : title.runes.length > maxTitle
       ? TitleProblem.tooLong
       : null;
   final bool isNote;
@@ -447,8 +448,10 @@ class _Parser {
       // The name comes from the original text, with its capitals and accents.
       final quoted = match[2] != null;
       final name = source.slice(at + (quoted ? 2 : 1), match.end - (quoted ? 1 : 0));
-      if (match[1] == '#') add(TokenKind.project, (end: match.end, value: name));
-      if (match[1] == '@' && !quoted) add(TokenKind.tag, (end: match.end, value: name));
+      final isTag = match[1] == '@';
+      if (nameFits(name, isTag: isTag) && !(isTag && quoted)) {
+        add(isTag ? TokenKind.tag : TokenKind.project, (end: match.end, value: name.trim()));
+      }
     }
     if (isNote) return tokens;
     add(TokenKind.priority, _read(at, _priority, (match) => int.parse(match[1]!)));

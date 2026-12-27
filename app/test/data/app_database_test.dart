@@ -414,4 +414,29 @@ void main() {
     expect(inFiles('uagmire'), isFalse);
     expect(rows("SELECT * FROM items_fts WHERE items_fts MATCH 'word3'"), hasLength(1));
   });
+
+  test('DAT-005: words that version 0.2.0 left in the file go when this version opens it', () {
+    open().close();
+    // As 0.2.0 kept its file: nothing overwritten, a body saved letter by letter.
+    final old = sqlite3.open(path)
+      ..execute('PRAGMA secure_delete = OFF')
+      ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 0)")
+      ..execute(
+        "INSERT INTO items (id, kind, title, sort_key, created_at, updated_at) VALUES ('o', 'task', 'Zahnarztbesuch', 'V', 1, 1)",
+      );
+    const body = 'mit der Karte und dem Heft hingehen, danach zur Apotheke';
+    for (var i = 1; i <= body.length; i++) {
+      old.execute('UPDATE items SET body = ? WHERE id = ?', [body.substring(0, i), 'o']);
+    }
+    old
+      ..execute("DELETE FROM items WHERE id = 'o'")
+      ..close();
+    bool inFile(String word) => folder.listSync().whereType<File>().any(
+      (file) => String.fromCharCodes(file.readAsBytesSync()).toLowerCase().contains(word),
+    );
+    expect(inFile('zahnarzt'), isTrue, reason: 'otherwise this proves nothing');
+    open();
+    expect([inFile('zahnarzt'), inFile('apotheke')], [false, false]);
+    expect(rows("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").single['v'], 1);
+  });
 }

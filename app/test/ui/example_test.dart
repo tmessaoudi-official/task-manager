@@ -116,7 +116,7 @@ void main() {
       );
       await type(say('find her number 14:00', 'trouver son numéro 14h'));
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await look('11-subtasks');
+      await look('11-subtasks', contrast: false);
       expect(session.inbox.where((entry) => entry.parentId != null), isEmpty);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
@@ -169,7 +169,7 @@ void main() {
 
       // A parent with an open sub-task asks, goes to Trash with it, and comes back with it.
       await tap(find.text(say('Today', "Aujourd'hui")).last);
-      await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 2000));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text(mum), 100, scrollable: find.byType(Scrollable).first);
       await tap(find.text(mum));

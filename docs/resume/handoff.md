@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-27: the first version that saves and rings.
+Updated 2026-12-27: projects, tags, notes, history, Trash, order by hand and selection are built; stopped by the user after step 23 of the plan.
 
 ## State
 The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audited against published practice on 2026-12-23. Phase 0 is running; its plan with the status of each step is
@@ -12,7 +12,9 @@ The spec (`docs/spec/`, 251 requirements) is written and reviewed, and was audit
   `app/lib/domain/ports.dart`, the link in `Session.refresh()` (read what was pressed, apply it, save, hand over the plans), and native
   code in `packages/nagdone_native/`: `Plan.kt` (rules), `NativeStore.kt`, `Reminders.kt` (alarms, notifications), `Receivers.kt`.
   `Session` without storage and phone is still the example with a test clock, which the older screen tests use.
-  What it does not do yet is the first entry under "Known issues" of the plan.
+  Since then, steps 20 to 23: history of each task, Drop, Delete forever and the purge, projects and tags as rows of their own, every field of a
+  task, notes, order by hand, a selection of several rows. This ran in tests only: **no package has it, and no emulator or phone has run it yet**.
+  What the app does not do yet is the first entry under "Known issues" of the plan.
 - **Dropped on 2026-12-27**: the phone test with `spikes/lab`. SPK-001 (exact alarms) and SPK-002 (buttons without
   Flutter) are answered by using the app; SPK-003 (Bluetooth), 007 (background backup) and 008 (widget) in the milestones that need them. The lab stays as tested code to borrow from.
 - **Lab, version 0.2.0**: rebuilt on 2026-12-23 so that no test passes without its condition (ruling "Rebuild first"). What it still
@@ -25,8 +27,11 @@ Checks, each from the repository root: `python3 tools/check-spec.py`; `python3 d
 
 ## Next
 1. What the user says about the real app on their phone comes first, with the page "When reminders came". Never commit a report or a device name.
-2. Then the rest of M1 by chapter 13, a way to keep a copy of the data first (SAF-004 to SAF-006): there is no backup yet.
-3. The user confirms or changes the picks marked `ASSUMED (review)` ("Needs input" of the Phase 0 plan).
+2. Before the next package: a new version number, then an emulator run that installs it over 0.2.0 with data and a waiting reminder, restarts while a
+   reminder is snoozed, presses Done with the app open, and changes the zone with the app closed. One notification was once missing from the shade
+   with the app alive; it was never seen again.
+3. Then steps 24 (hide titles, log, self-test), 25 (work with the app closed) and 26 (backup file and restore) of the plan. There is no backup yet.
+4. The user confirms or changes the picks marked `ASSUMED (review)` ("Needs input" of the Phase 0 plan).
 On a busy machine the speed test CAP-013 and `tools/test_domain.py` can fail for want of time: run them alone.
 
 ## Context

@@ -15,8 +15,8 @@ Capture must take one breath: open, type or paste one line, save. The parser is 
 | Class | Form | Result | Since |
 |---|---|---|---|
 | Note | `//` at the very start | The item is a note; in it only `#`, `@` and, from M4, `&` are tokens, everything else stays text; quotes and backslashes work as in CAP-009 | M1 |
-| Project | `#name`, `#"two words"` | Project, created on save if new | M1 |
-| Tag | `@name` | Tag, created on save if new; several allowed | M1 |
+| Project | `#name`, `#"two words"`, of 80 characters at most | Project, created on save if new | M1 |
+| Tag | `@name`, of 40 characters at most | Tag, created on save if new; several allowed | M1 |
 | Priority | `!1`, `!2`, `!3` | Priority 1 to 3 | M1 |
 | Level | `!whisper`, `!nudge`, `!nag`, `!alarm`; `!!` = nag, `!!!` = alarm | Nag level | M1 |
 | Estimate | `~30m`, `~45min`, `~2h`, `~1h30` | Estimate in minutes | M1 |
@@ -121,13 +121,13 @@ The first occurrence is the date token when one is given, otherwise the first da
 **CAP-011** · M1 · both — While typing, each recognised token is highlighted inside the field, and a preview line under the field states the result as chips, one for each token ("Thu 3 Dec", "15:00", "Inbox", "nudge"). The chips are ordinary controls of at least 48 by 48 dp, with a label for screen readers; the highlight in the field is not a control. Tapping a chip turns its token back into plain text by writing a backslash before it (CAP-009). When the draft is a task that will get no reminder, the preview says "no reminder" in place of the level. When all its reminders lie in the past, so that none will come (REM-003, UIX-006), the preview says "This time has passed: no reminder will come". When the weekday written before a date does not fit it (CAP-004), the preview says "15 December is a Tuesday". From M3 the preview line can also carry the duplicate hint of ADP-020 and the project and tag chips of ADP-021.
 - Accept: typing "sunset photos sat 17:00" highlights "sat" and "17:00"; tapping the chip of "sat" restores it to the title and the preview changes to "Today, 17:00"; "pay rent next friday" shows "no reminder"; at 20:30, "call mum tonight" shows the message about the passed time.
 
-**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" (for the time UIX-010 gives), clears the field and keeps the sheet open for the next capture. From M3 that confirmation can carry the repeat proposal of ADP-022. Closing the sheet with unsaved text keeps the text for the next opening, in memory only: it is gone when the system stops the app. An item with no project goes to the Inbox.
+**CAP-012** · M1 · both — Saving: the send key saves, shows "Saved · Undo" (for the time UIX-010 gives), clears the field and keeps the sheet open for the next capture. From M3 that confirmation can carry the repeat proposal of ADP-022. Closing the sheet with unsaved text keeps the text for the next opening, in memory only: it is gone when the system stops the app. An item with no project goes to the Inbox. When it cannot be stored, the field keeps the text and says so, and nothing says "Saved".
 - Accept: three captures in a row need three lines of typing and three presses of the send key, with no other tap.
 
 **CAP-013** · M1 · both — Parsing a 200-character input takes at most 5 ms at the median and 20 ms at the 99th percentile on the reference phone, so the chips keep up with typing.
 - Accept: a benchmark over the corpus inputs padded to 200 characters reports median and 99th percentile within those limits.
 
-**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved as a plain task with its own words as title and no due. Above 50 lines that are not empty, Save is disabled with a message for both choices; nothing is cut.
+**CAP-014** · M1 · both — Pasting text with several lines offers two choices before saving: "One item per line" (each line parsed on its own) or "One item, rest as body" (first line parsed, the rest stored in the body). Lines that are empty are skipped; a line that would be left without a title ("tomorrow") is saved as a plain task with its own words as title and no due. Above 50 lines that are not empty, Save is disabled with a message for both choices; a line longer than a title (CAP-010) disables the first choice, and a rest of more than 100,000 characters the second. Nothing is cut.
 - Accept: pasting five lines and choosing "One item per line" creates five items and one Undo that removes all five.
 
 ## 4.2 Capture from outside the app

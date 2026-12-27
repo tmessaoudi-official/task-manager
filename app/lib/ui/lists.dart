@@ -9,6 +9,7 @@ import '../domain/zone.dart';
 import '../l10n/strings.g.dart';
 import 'actions.dart';
 import 'format.dart';
+import 'selection.dart';
 import 'session.dart';
 import 'task_page.dart';
 
@@ -39,10 +40,14 @@ class EntryRow extends StatelessWidget {
     required this.entry,
     this.nameParent = true,
     this.nameProject = true,
+    this.handle,
   });
 
   final Session session;
   final Entry entry;
+
+  /// Moves the row by hand, where the order is made by hand (TSK-011).
+  final Widget? handle;
 
   /// Not where the page is named after it.
   final bool nameParent, nameProject;
@@ -67,8 +72,16 @@ class EntryRow extends StatelessWidget {
         format.level(task.level),
       if (session.timeHasPassed(entry)) strings.passed,
     ];
+    final selection = SelectionScope.of(context), isSelecting = selection?.ids.isNotEmpty ?? false;
+    final isSelected = isSelecting && selection!.ids.contains(entry.id);
     final row = ListTile(
-      leading: entry.isNote
+      selected: isSelected,
+      selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+      selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
+      onLongPress: selection == null ? null : () => selection.toggle(entry.id),
+      leading: isSelecting
+          ? SizedBox.square(dimension: 48, child: Icon(isSelected ? Icons.check_circle : Icons.circle_outlined))
+          : entry.isNote
           ? const SizedBox.square(dimension: 48, child: Icon(Icons.notes))
           : entry.isDropped
           ? IconButton(
@@ -110,7 +123,7 @@ class EntryRow extends StatelessWidget {
                 ],
               ),
             ),
-      trailing: entry.isNote || isDone
+      trailing: entry.isNote || isDone || isSelecting
           ? null
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -124,14 +137,15 @@ class EntryRow extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.edit_calendar_outlined),
                   tooltip: strings.reschedule,
-                  onPressed: () => reschedule(context, session, entry),
+                  onPressed: () => reschedule(context, session, [entry]),
                 ),
+                ?handle,
               ],
             ),
       contentPadding: const EdgeInsets.only(left: 4, right: 4),
-      onTap: () => openEntry(context, session, entry),
+      onTap: () => isSelecting ? selection!.toggle(entry.id) : openEntry(context, session, entry),
     );
-    if (entry.isNote || isDone) return row;
+    if (entry.isNote || isDone || isSelecting) return row;
     return Dismissible(
       key: ValueKey(entry.id),
       background: _swipe(context, Icons.check, Alignment.centerLeft),
@@ -139,7 +153,7 @@ class EntryRow extends StatelessWidget {
       confirmDismiss: (direction) async {
         await (direction == DismissDirection.startToEnd
             ? toggleDone(context, session, entry)
-            : reschedule(context, session, entry));
+            : reschedule(context, session, [entry]));
         return false;
       },
       child: row,
@@ -201,27 +215,47 @@ class TodayList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = Strings.of(context), groups = session.today;
-    return ListView(
-      children: [
-        if (session.isExample) _ExampleNote(session: session) else _Obstacle(session: session),
-        if (groups.isEmpty) Empty(strings.todayEmpty),
+    return CustomScrollView(
+      slivers: [
+        SliverList.list(
+          children: [
+            if (session.isExample) _ExampleNote(session: session) else _Obstacle(session: session),
+            if (groups.isEmpty) Empty(strings.todayEmpty),
+          ],
+        ),
         for (final MapEntry(key: group, value: tasks) in groups.entries)
           if (group == TodayGroup.done)
-            ExpansionTile(
-              key: const PageStorageKey(TodayGroup.done),
-              title: Text(strings.groupDone(tasks.length)),
-              children: [for (final task in tasks) _row(task)],
+            SliverToBoxAdapter(
+              child: ExpansionTile(
+                key: const PageStorageKey(TodayGroup.done),
+                title: Text(strings.groupDone(tasks.length)),
+                children: [for (final task in tasks) _row(task)],
+              ),
             )
           else ...[
-            Heading(switch (group) {
-              TodayGroup.overdue => strings.groupOverdue,
-              TodayGroup.timed => strings.groupTimed,
-              TodayGroup.allDay => strings.groupAllDay,
-              TodayGroup.unanswered || TodayGroup.done => strings.groupUnanswered,
-            }),
-            for (final task in tasks) _row(task),
+            SliverToBoxAdapter(
+              child: Heading(switch (group) {
+                TodayGroup.overdue => strings.groupOverdue,
+                TodayGroup.timed => strings.groupTimed,
+                TodayGroup.allDay => strings.groupAllDay,
+                TodayGroup.unanswered || TodayGroup.done => strings.groupUnanswered,
+              }),
+            ),
+            if (group == TodayGroup.allDay)
+              // The other groups go by the clock. Here priority comes first, so a row moves among its equals only.
+              for (final priority in {for (final task in tasks) task.priority})
+                OrderedRows(
+                  session: session,
+                  entries: [
+                    for (final task in tasks)
+                      if (task.priority == priority) session[task.id]!,
+                  ],
+                  withSubtasks: false,
+                )
+            else
+              SliverList.list(children: [for (final task in tasks) _row(task)]),
           ],
-        listEnd,
+        const SliverToBoxAdapter(child: listEnd),
       ],
     );
   }
@@ -354,10 +388,17 @@ class _DeliveryLogState extends State<DeliveryLog> {
 }
 
 /// The rows, each with its open sub-tasks under it.
-List<Widget> entryRows(Session session, List<Entry> entries, {bool nameProject = true}) => [
+List<Widget> entryRows(
+  Session session,
+  List<Entry> entries, {
+  bool nameProject = true,
+  bool nameParent = true,
+  bool withSubtasks = true,
+  Widget? handle,
+}) => [
   for (final entry in entries) ...[
-    EntryRow(session: session, entry: entry, nameProject: nameProject),
-    if (entry.isOpen)
+    EntryRow(session: session, entry: entry, nameProject: nameProject, nameParent: nameParent, handle: handle),
+    if (withSubtasks && entry.isOpen)
       for (final sub in session.subtasks(entry.id))
         if (sub.isOpen)
           Padding(
@@ -366,6 +407,62 @@ List<Widget> entryRows(Session session, List<Entry> entries, {bool nameProject =
           ),
   ],
 ];
+
+/// Rows whose order is made by hand: by dragging the handle, or with one tap from its menu (TSK-011, WCAG 2.5.7).
+class OrderedRows extends StatelessWidget {
+  const OrderedRows({
+    super.key,
+    required this.session,
+    required this.entries,
+    this.nameProject = true,
+    this.nameParent = true,
+    this.withSubtasks = true,
+  });
+
+  final Session session;
+  final List<Entry> entries;
+  final bool nameProject, nameParent;
+
+  /// Whether open sub-tasks stand under their parent; in Today each has a row of its own.
+  final bool withSubtasks;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context), ids = [for (final entry in entries) entry.id];
+    void move(int from, int to) => editQuietly(context, () => session.reorder(ids, from, to));
+    Widget handle(int row) => ReorderableDragStartListener(
+      index: row,
+      child: PopupMenuButton<int>(
+        icon: const Icon(Icons.drag_handle),
+        tooltip: strings.moveRow(entries[row].title),
+        onSelected: (to) => move(row, to),
+        itemBuilder: (_) => [
+          if (row > 0) PopupMenuItem(value: row - 1, child: Text(strings.moveUp)),
+          if (row < ids.length - 1) PopupMenuItem(value: row + 1, child: Text(strings.moveDown)),
+        ],
+      ),
+    );
+    return SliverReorderableList(
+      itemCount: ids.length,
+      onReorderItem: move,
+      proxyDecorator: (child, _, _) => Material(elevation: 6, child: child),
+      itemBuilder: (context, row) => Material(
+        key: ValueKey(ids[row]),
+        type: MaterialType.transparency,
+        child: Column(
+          children: entryRows(
+            session,
+            [entries[row]],
+            nameProject: nameProject,
+            nameParent: nameParent,
+            withSubtasks: withSubtasks,
+            handle: ids.length > 1 ? handle(row) : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class EntryList extends StatelessWidget {
   const EntryList({super.key, required this.session, required this.entries, required this.empty});
@@ -391,7 +488,8 @@ class SessionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
-    builder: (context, _) => Scaffold(
+    builder: (context, _) => SelectionScaffold(
+      session: session,
       appBar: AppBar(title: Text(title), actions: actions?.call(context)),
       body: body(context),
     ),

@@ -371,4 +371,44 @@ void main() {
     session.tick();
     expect([session.canUndo, session[id], session[child]!.title], [false, null, 'pack']);
   });
+
+  test('UIX-010: Undo takes a new tag off again, in the database too', () async {
+    final session = await start(), id = await capture(session, 'call mum');
+    session.addTag(id, 'family');
+    expect(session.didIt, isTrue);
+    session.undo();
+    expect([session.didIt, session.tags, session[id]!.tags], [true, isEmpty, isEmpty]);
+    session.addTag(id, 'family');
+    expect(
+      [(await start()).tags.values.single, session.tagNames(session[id]!)],
+      [
+        'family',
+        ['family'],
+      ],
+    );
+  });
+
+  test('CAP-010, DAT-010: whatever quick-add offers to save can be saved', () async {
+    final session = await start();
+    const parts = [
+      '#x', '@x', '#"x y"', '#" x "', '#"  "', '#"\u00a0"', '//', '!1', '!!!', '~9999m', '~99h59', '~24h', '^99999d', //
+      '^40320m', '^40321m', '^0m', 'tomorrow', '31/12/9999', '25:00', '15:00', 'in 9999 days', '"', r'\#', '\u{1F600}',
+    ];
+    final names = [
+      for (final count in [40, 41, 80, 81]) ...['@${'é' * count}', '#${'t' * count}', '#"${'\u{1F600}' * count}"'],
+    ];
+    final texts = [
+      for (final part in [...parts, ...names]) ...['buy milk $part', '$part buy milk', '// buy milk $part'],
+      for (final a in parts)
+        for (final b in parts) 'buy $a milk $b',
+    ];
+    for (final text in texts) {
+      for (final pasted in [false, true]) {
+        final draft = session.parse(text, pasted: pasted);
+        if (draft.titleProblem != null) continue;
+        session.capture([draft]);
+        expect(session.didIt, isTrue, reason: text);
+      }
+    }
+  });
 }

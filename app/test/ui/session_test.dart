@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/domain/clock.dart';
 import 'package:nagdone/domain/day_lists.dart';
 import 'package:nagdone/domain/nag_plan.dart';
+import 'package:nagdone/domain/names.dart';
 import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/ui/session.dart';
 import 'package:timezone/timezone.dart';
@@ -87,7 +88,7 @@ void main() {
     capture('trip');
     final id = entry('trip').id;
     session.capture([session.parse('pack 18:00')], parentId: id);
-    expect(session.openSubtasks(id), 1);
+    expect(session.openSubtasksOf([id]), 1);
     session.delete(id);
     expect([session.trash.length, session.today.length], [2, 0]);
     session.restore(id);
@@ -260,6 +261,142 @@ void main() {
     session.addReminderAt(id, DateTime.utc(2026, 12, 4, 8));
     session.setDue(id, null, null);
     expect(session.fires(session[id]!).first, DateTime.utc(2026, 12, 4, 8), reason: 'it counts from no due');
+  });
+
+  test('TSK-010: five tasks moved to tomorrow are one action with one Undo, and each keeps its time', () {
+    for (final time in ['8:00', '9:00', '10:30', '11:00', '']) {
+      capture('task $time today');
+    }
+    List<Entry> all() => [for (final group in session.today.values) ...group].map((task) => session[task.id]!).toList();
+    final before = {for (final entry in all()) entry.id: entry.task.dueMinute};
+    session.moveAllToDay(before.keys, session.days.choices[DayChoice.tomorrow]!);
+    expect([session.today, session.didIt], [isEmpty, true]);
+    expect({for (final task in session.upcoming.single.tasks) task.id: task.dueMinute}, before);
+    session.undo();
+    expect([all().length, session.upcoming], [5, isEmpty]);
+    session.moveAllToDate(before.keys, DateTime.utc(2026, 12, 20));
+    expect(session.upcoming.single.tasks, hasLength(5));
+  });
+
+  test('TSK-010, TSK-004: what is selected with its parent is asked about and changed once', () {
+    capture('trip');
+    final trip = entry('trip').id;
+    for (final title in ['pack', 'passport']) {
+      session.capture([session.parse(title)], parentId: trip);
+    }
+    capture('other');
+    final pack = session.subtasks(trip).first.id, other = entry('other').id;
+    expect(
+      [
+        session.openSubtasksOf([trip, pack]),
+        session.openSubtasksOf([trip, pack, other]),
+      ],
+      [1, 1],
+    );
+    session.completeAll([trip, pack, other], subtasks: true);
+    expect(session.done, hasLength(4));
+    session.undo();
+    expect(session.done, isEmpty);
+    session.deleteAll([trip, pack, other]);
+    expect(session.trash, hasLength(4));
+    session.restore(trip);
+    expect([session.subtasks(trip).length, session.trash.length], [2, 1]);
+    capture('there #house');
+    final house = session.projects.keys.single;
+    session.moveAllTo([trip, pack], house);
+    expect([session[pack]!.parentId, session.ofProject(house).length], [trip, 2]);
+    session.undo();
+    expect(session.ofProject(house), hasLength(1));
+  });
+
+  test('TSK-010: a task that was closed meanwhile is left out', () {
+    capture('a');
+    capture('b');
+    final a = entry('a').id, b = entry('b').id;
+    session.complete(a);
+    session.moveAllToDate([a, b], DateTime.utc(2026, 12, 5));
+    expect([session[a]!.task.dueDate, session[b]!.task.dueDate], [null, DateTime.utc(2026, 12, 5)]);
+  });
+
+  test('TSK-011: moving a row by hand changes only its key', () {
+    for (final title in ['a', 'b', 'c']) {
+      capture('$title #house');
+    }
+    final house = session.projects.keys.single;
+    List<Entry> rows() => session.ofProject(house);
+    final keys = {for (final entry in rows()) entry.id: entry.sortKey};
+    session.reorder([for (final entry in rows()) entry.id], 2, 0);
+    expect([for (final entry in rows()) entry.title], ['c', 'a', 'b']);
+    expect(rows().where((entry) => entry.sortKey != keys[entry.id]).single.title, 'c');
+    session.reorder([for (final entry in rows()) entry.id], 0, 1);
+    expect([for (final entry in rows()) entry.title], ['a', 'c', 'b']);
+    session.reorder([for (final entry in rows()) entry.id], 1, 1);
+    expect(session.didIt, isFalse);
+  });
+
+  test('UIX-010: an Undo is only for the action it was offered for', () {
+    capture('call mum');
+    final id = entry('call mum').id;
+    for (final other in <void Function()>[
+      () => session.addProject('house'),
+      () => session.renameProject(session.projects.keys.first, 'home'),
+      () => session.setColor(session.projects.keys.first, ProjectColor.red),
+      () => session.setArchived(session.projects.keys.first, value: true),
+    ]) {
+      session.complete(id);
+      final offered = session.action;
+      other();
+      expect(session.canUndo, isFalse);
+      session.undo(offered);
+      expect(session[id]!.isOpen, isFalse);
+      session.reopen(id);
+      session.undo(offered);
+      expect(session[id]!.isOpen, isTrue, reason: 'the newer action stands');
+    }
+  });
+
+  test('TSK-010: a task that stands on that day already is not moved', () {
+    capture('call mum today');
+    capture('call dad');
+    final mum = session.today.values.single.single.id, dad = session.inbox.first.id;
+    session.moveToDay(mum, session.days.choices[DayChoice.today]!);
+    expect([session.didIt, session.wasRefused], [false, false]);
+    session.moveAllToDay([mum, dad], session.days.choices[DayChoice.today]!);
+    session.undo();
+    expect([session[mum]!.task.dueDate, session[dad]!.task.dueDate], [isNotNull, null]);
+  });
+
+  test('TSK-006, UIX-011: a sub-task with the tag of its parent stands once, and is counted', () {
+    capture('trip #house @away');
+    final trip = session.ofProject(session.projects.keys.single).single.id, away = session.tags.keys.single;
+    session.capture([session.parse('pack @away'), session.parse('book')], parentId: trip);
+    expect([for (final entry in session.ofTag(away)) entry.title], ['trip']);
+    expect([session.openWithTag(away), session.openInProject(session.projects.keys.single)], [2, 3]);
+    session.removeTag(trip, away);
+    expect([for (final entry in session.ofTag(away)) entry.title], ['pack']);
+  });
+
+  test('DAT-010: the copy of a sub-task whose parent is closed has no parent', () {
+    capture('trip');
+    final trip = entry('trip').id;
+    session.capture([session.parse('pack')], parentId: trip);
+    session.duplicate(session.subtasks(trip).single.id);
+    expect(session.subtasks(trip), hasLength(2));
+    session.complete(trip);
+    session.duplicate(session.subtasks(trip).first.id);
+    expect(session.subtasks(trip), hasLength(2));
+    expect(session.inbox.where((entry) => entry.parentId == null), hasLength(1));
+  });
+
+  test('NTE-004: a note back from Trash stands where its last edit puts it', () {
+    session.capture([session.parse('// old')]);
+    session.skip(const Duration(minutes: 1));
+    session.capture([session.parse('// new')]);
+    session.skip(const Duration(minutes: 1));
+    final old = session.notes.last.id;
+    session.delete(old);
+    session.restore(old);
+    expect([for (final note in session.notes) note.title], ['new', 'old']);
   });
 }
 

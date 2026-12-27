@@ -39,4 +39,11 @@ void main() {
     );
     expect(of('Urgent', by: '1'), isNull);
   });
+
+  test('CAP-003: a name fits when the database takes it, counted as it counts', () {
+    bool tag(String name) => nameFits(name, isTag: true);
+    bool project(String name) => nameFits(name, isTag: false);
+    expect([tag(''), tag(' '), tag('x' * 40), tag('x' * 41), tag('\u{1F600}' * 40)], [false, false, true, false, true]);
+    expect([project(' ${'x' * 80} '), project('x' * 81)], [true, false]);
+  });
 }
