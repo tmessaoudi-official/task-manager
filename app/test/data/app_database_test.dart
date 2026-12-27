@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nagdone/data/app_database.dart';
 import 'package:nagdone/domain/drain.dart';
 import 'package:nagdone/domain/entry.dart';
+import 'package:nagdone/domain/history.dart';
 import 'package:nagdone/domain/nag_plan.dart';
 import 'package:nagdone/domain/ports.dart';
 import 'package:nagdone/domain/runs.dart';
@@ -246,5 +247,31 @@ void main() {
     File(path).writeAsBytesSync(List.filled(8192, 7));
     expect(() => AppDatabase.open(path, schema: schema, newId: newId), throwsA(isA<StorageFailure>()));
     expect(File(path).readAsBytesSync(), List.filled(8192, 7));
+  });
+
+  test('UIX-010, DAT-005: an item that is removed takes its whole history with it, and no other', () {
+    const created = (kind: EventKind.created, from: null, to: null);
+    final database = open()
+      ..save(
+        Saved(
+          entries: [
+            task(),
+            task(id: 'other', reminders: const []),
+          ],
+        ),
+        now: now,
+        events: [
+          for (final item in ['t', 'other']) ItemEvent('of $item', item: item, at: now, change: created),
+        ],
+      );
+    database.save(
+      Saved(
+        entries: [task(id: 'other', reminders: const [])],
+      ),
+      now: now,
+    );
+    expect(rows('SELECT id FROM item_events'), [
+      {'id': 'of other'},
+    ]);
   });
 }

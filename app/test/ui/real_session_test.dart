@@ -7,6 +7,7 @@ import 'package:nagdone/domain/health.dart';
 import 'package:nagdone/domain/runs.dart';
 import 'package:nagdone/domain/settings.dart';
 import 'package:nagdone/ui/session.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:timezone/timezone.dart';
 
 import 'fake_phone.dart';
@@ -142,6 +143,97 @@ void main() {
     session.set(Setting.quietEnd, 8 * 60);
     await session.settled;
     expect([phone.syncs, phone.settings!.quietEnd], [before + 1, '08:00']);
+  });
+
+  /// What the history says, oldest first.
+  List<String> history() {
+    final raw = sqlite3.open('${folder.path}/app.db');
+    try {
+      return [
+        for (final row in raw.select('SELECT * FROM item_events ORDER BY at, id'))
+          [
+            DateTime.fromMillisecondsSinceEpoch(row['at'] as int, isUtc: true).toIso8601String().substring(11, 16),
+            row['kind'],
+            ?row['from_value'],
+            ?row['to_value'],
+          ].join(' '),
+      ];
+    } finally {
+      raw.close();
+    }
+  }
+
+  test('TSK-002, TSK-007, TSK-014: every action leaves one event, a pass and an edit none', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00');
+    for (final action in <void Function()>[
+      () => session.edit(id, title: 'call dad'),
+      session.tick,
+      () => session.setDue(id, DateTime.utc(2026, 12, 3), null),
+      () => session.complete(id),
+      () => session.reopen(id),
+      () => session.delete(id),
+      () => session.restore(id),
+    ]) {
+      clock.at = clock.at.add(const Duration(minutes: 1));
+      action();
+    }
+    expect(history(), [
+      '10:00 created',
+      '10:03 rescheduled 2026-12-02T15:00 2026-12-03',
+      '10:04 completed',
+      '10:05 reopened',
+      '10:07 restored',
+    ]);
+  });
+
+  test('UIX-010: Undo takes its events back and records nothing', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00');
+    session
+      ..complete(id)
+      ..undo();
+    expect(history(), ['10:00 created']);
+    session
+      ..capture([session.parse('other')])
+      ..undo();
+    expect(
+      [session.takeRefused(), history()],
+      [
+        false,
+        ['10:00 created'],
+      ],
+    );
+    phone.waiting.add(InboxAction.snooze('s', at: at(16, 1), run: 'nobody', until: at(16, 11)));
+    await session.refresh();
+    expect(history(), ['10:00 created'], reason: 'an action that did nothing leaves nothing');
+  });
+
+  test('REM-011, ADP-010: what was pressed outside is told at the time of each press, once', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00'), run = phone.armed.single.id;
+    phone.waiting.addAll([
+      InboxAction.snooze('s1', at: at(15, 1), run: run, until: at(15, 11), step0: at(15, 0)),
+      InboxAction.snooze('s2', at: at(15, 12), run: run, until: at(15, 22)),
+      InboxAction.done('d', at: at(15, 23), item: id, run: run),
+    ]);
+    clock.at = at(18, 0);
+    await session.refresh();
+    final told = [
+      '10:00 created',
+      '15:01 snoozed notification 10m',
+      '15:12 snoozed notification 10m',
+      '15:23 completed',
+    ];
+    expect(history(), told);
+    phone.waiting.add(InboxAction.done('d', at: at(15, 23), item: id, run: run));
+    await session.refresh();
+    expect(history(), told);
+  });
+
+  test('DAT-010: a refused change leaves no event, and none for the next change', () async {
+    final session = await start();
+    session.capture([session.parse('call mum')], body: 'x' * 100001);
+    expect([session.takeRefused(), history()], [true, isEmpty]);
+    session.capture([session.parse('call dad')]);
+    expect(history(), ['10:00 created']);
   });
 
   test('DAT-010: a change that the database refuses is taken back and said', () async {

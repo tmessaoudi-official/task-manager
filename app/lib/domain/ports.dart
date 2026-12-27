@@ -3,6 +3,7 @@ import 'package:timezone/timezone.dart';
 import 'drain.dart';
 import 'entry.dart';
 import 'health.dart';
+import 'history.dart';
 import 'nag_plan.dart';
 
 /// All that is kept between two starts of the app.
@@ -43,8 +44,14 @@ abstract interface class Storage {
   Saved load();
 
   /// Makes the stored rows say what [state] says, in one transaction with the ids of the [actions] that led to it
-  /// (REM-011). Throws [StorageFailure].
-  void save(Saved state, {required DateTime now, Iterable<InboxAction> actions = const []});
+  /// (REM-011), adds [events] to the history and takes those of [withdrawn] out of it. Throws [StorageFailure].
+  void save(
+    Saved state, {
+    required DateTime now,
+    Iterable<InboxAction> actions = const [],
+    Iterable<ItemEvent> events = const [],
+    Iterable<String> withdrawn = const [],
+  });
 
   /// Which of [ids] were applied before, by a run of the app that ended before it could say so.
   Set<String> applied(Iterable<String> ids);

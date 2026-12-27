@@ -2,6 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../domain/drain.dart';
 import '../domain/entry.dart';
+import '../domain/history.dart';
 import '../domain/nag_plan.dart';
 import '../domain/ports.dart';
 import '../domain/runs.dart';
@@ -194,13 +195,20 @@ class AppDatabase implements Storage {
   // Writing ----------------------------------------------------------------------------------------------------------
 
   @override
-  void save(Saved state, {required DateTime now, Iterable<InboxAction> actions = const []}) {
+  void save(
+    Saved state, {
+    required DateTime now,
+    Iterable<InboxAction> actions = const [],
+    Iterable<ItemEvent> events = const [],
+    Iterable<String> withdrawn = const [],
+  }) {
     final wanted = _wanted(state, now);
     try {
       _db.execute('BEGIN IMMEDIATE');
       for (final table in _columns.keys) {
         _write(table, wanted[table]!, now);
       }
+      _writeHistory(events, withdrawn, gone: _stored['items']!.keys.where((id) => !wanted['items']!.containsKey(id)));
       for (final action in actions) {
         _db.execute('INSERT INTO applied_actions (id, action, applied_at) VALUES (?, ?, ?)', [
           action.id,
@@ -250,6 +258,27 @@ class AppDatabase implements Storage {
           id,
         ]);
       }
+    }
+  }
+
+  /// The history is only added to, and not read here: it grows for as long as the app is used. What a removed item left
+  /// goes with it (UIX-010).
+  void _writeHistory(Iterable<ItemEvent> events, Iterable<String> withdrawn, {required Iterable<String> gone}) {
+    for (final id in withdrawn) {
+      _db.execute('DELETE FROM item_events WHERE id = ?', [id]);
+    }
+    for (final id in gone) {
+      _db.execute('DELETE FROM item_events WHERE item_id = ?', [id]);
+    }
+    for (final ItemEvent(:id, :item, :at, :change) in events) {
+      _db.execute('INSERT INTO item_events (id, item_id, at, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?, ?)', [
+        id,
+        item,
+        at.millisecondsSinceEpoch,
+        change.kind.name,
+        change.from,
+        change.to,
+      ]);
     }
   }
 

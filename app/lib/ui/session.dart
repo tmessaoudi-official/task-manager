@@ -8,6 +8,7 @@ import '../domain/day_lists.dart';
 import '../domain/drain.dart';
 import '../domain/entry.dart';
 import '../domain/health.dart';
+import '../domain/history.dart';
 import '../domain/item_tree.dart';
 import '../domain/nag_plan.dart';
 import '../domain/names.dart';
@@ -229,7 +230,12 @@ class Session extends ChangeNotifier {
   /// Writes the entries as one action, which [undo] takes back, and runs a pass over them.
   void _write(Iterable<Entry> changed, {Map<String, String>? projects}) {
     if (changed.isEmpty) return;
+    final told = _events.length;
+    for (final entry in changed) {
+      _tell(entry.id, now, changesOf(_entries[entry.id], entry));
+    }
     _undo = (
+      events: [for (final event in _events.skip(told)) event.id],
       before: {for (final entry in changed) entry.id: _entries[entry.id]},
       after: {for (final entry in changed) entry.id: entry.task},
       projects: projects ?? {...this.projects},
@@ -240,12 +246,16 @@ class Session extends ChangeNotifier {
     _changed();
   }
 
+  void _tell(String item, DateTime at, Iterable<Change> changes) =>
+      _events.addAll([for (final change in changes) ItemEvent(_nextId(), item: item, at: at, change: change)]);
+
   bool get canUndo => _undo != null;
 
   void undo() {
     final undo = _undo;
     if (undo == null) return;
     _undo = null;
+    _withdrawn.addAll(undo.events);
     for (final MapEntry(key: id, value: before) in undo.before.entries) {
       final entry = _entries[id];
       if (before == null || entry == null) {
@@ -438,6 +448,10 @@ class Session extends ChangeNotifier {
 
   // Keeping --------------------------------------------------------------------------------------------------------------
 
+  /// What the history learns, and what it forgets, with the next save.
+  final _events = <ItemEvent>[];
+  final _withdrawn = <String>[];
+
   bool _refused = false;
 
   /// Whether a change could not be stored, once. It was taken back, so that the screen never shows what is not kept.
@@ -465,10 +479,13 @@ class Session extends ChangeNotifier {
 
   bool _keep([List<InboxAction> actions = const []]) {
     final storage = this.storage;
+    final events = [..._events], withdrawn = [..._withdrawn];
+    _events.clear();
+    _withdrawn.clear();
     if (storage == null) return true;
     final state = _state;
     try {
-      storage.save(state, now: now, actions: actions);
+      storage.save(state, now: now, actions: actions, events: events, withdrawn: withdrawn);
       _good = state;
       return true;
     } on StorageFailure {
@@ -600,7 +617,14 @@ class Session extends ChangeNotifier {
     // What was pressed outside came later than what Undo would take back.
     if (actions.any((action) => !_appliedBefore.contains(action.id))) _undo = null;
     for (final action in actions) {
-      (drain, _) = drain.apply(action);
+      final DrainEffect effect;
+      (drain, effect) = drain.apply(action);
+      if (effect == DrainEffect.completed) {
+        _tell(action.item!, action.at, const [(kind: EventKind.completed, from: null, to: null)]);
+      } else if (effect == DrainEffect.snoozed) {
+        final item = drain.items.entries.firstWhere((item) => item.value.runs.any((run) => run.id == action.run));
+        _tell(item.key, action.at, const [snoozedOutside]);
+      }
     }
     final posted = {for (final state in states) state.run.id: state.posted};
     for (final MapEntry(key: id, value: item) in drain.items.entries) {
@@ -647,4 +671,9 @@ class Session extends ChangeNotifier {
   }
 }
 
-typedef _Undo = ({Map<String, Entry?> before, Map<String, RemindedTask> after, Map<String, String> projects});
+typedef _Undo = ({
+  Map<String, Entry?> before,
+  Map<String, RemindedTask> after,
+  Map<String, String> projects,
+  List<String> events,
+});
