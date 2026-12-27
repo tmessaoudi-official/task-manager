@@ -275,7 +275,7 @@ CASES = [
     ("quick_add", "a pasted line keeps its double spaces", "line.trim().replaceAll(RegExp(r'\\s+'), ' ')", "line.trim()"),
     ("health", "asks for a test that is running", "    SelfTest.running => null,\n", ""),
     ("quick_add", "an emoji counts twice", "title.runes.length > maxTitle", "title.length > maxTitle"),
-    ("quick_add", "500 characters are too long", "title.runes.length > 500", "title.runes.length >= 500"),
+    ("quick_add", "500 characters are too long", "title.runes.length > maxTitle", "title.runes.length >= maxTitle"),
     ("quick_add", "an empty title is saved", "title.isEmpty\n      ? TitleProblem.empty\n      : ", ""),
     ("day_lists", "words by the calendar day", "date.difference(_today).inDays", "date.difference(dateOf(toWall(now, zone))).inDays"),
     ("day_lists", "yesterday is tomorrow", "    -1 => DayWord.yesterday", "    -1 => DayWord.tomorrow"),

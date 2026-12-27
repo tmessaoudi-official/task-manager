@@ -197,6 +197,9 @@ class Session extends ChangeNotifier {
     ),
   );
 
+  /// The same for a sub-task, which is a task also when its text begins as a note does (TSK-004).
+  Draft parseSubtask(String text) => parse(text.trimLeft().replaceFirst(RegExp('^//'), ''));
+
   /// When the next reminder of the task comes, and the times at which it comes back until it is answered (NAG-003).
   List<DateTime> fires(Entry entry) {
     final run = entry.runs

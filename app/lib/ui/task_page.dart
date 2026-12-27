@@ -436,7 +436,7 @@ class _TaskPageState extends State<TaskPage> {
               decoration: InputDecoration(labelText: strings.addSubtask),
               onEditingComplete: () {},
               onSubmitted: (text) {
-                final draft = _session.parse(text);
+                final draft = _session.parseSubtask(text);
                 if (draft.titleProblem != null) return;
                 _edit(() => _session.capture([draft], parentId: entry.id));
                 if (_session.didIt) _subtask.clear();
