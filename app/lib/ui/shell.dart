@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/quick_add.dart' show Language;
+import '../domain/runs.dart';
 import '../domain/settings.dart';
+import '../domain/zone.dart';
 import '../l10n/strings.g.dart';
 import 'actions.dart';
 import 'format.dart';
@@ -29,6 +31,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     _session.addListener(_onChange);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _session.start(_detail).ignore());
     if (!_session.setting(Setting.onboardingDone)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
     }
@@ -48,14 +51,33 @@ class _ShellState extends State<Shell> {
     super.dispose();
   }
 
+  /// The second line of a notification, as it should read on the day it comes: no word like "tomorrow" (REM-009).
+  String _detail(Entry entry, Run run) {
+    if (!mounted) return '';
+    final format = Format(context, _session.days), task = entry.task;
+    final comes = toWall(run.start, _session.zone);
+    return [
+      if ((task.dueDate, task.dueMinute) case (final date?, final minute?))
+        dateOf(comes) == date ? format.minute(minute) : format.fullMoment(date.add(Duration(minutes: minute))),
+      ?_session.projects[entry.projectId],
+    ].join(' · ');
+  }
+
   void _onChange() {
-    final titles = _session.takeRings();
-    if (titles.isEmpty || !mounted) return;
+    if (!mounted) return;
+    if (_session.takeOpened() case final id?) openEntry(context, _session, _session[id]!);
+    final titles = _session.takeRings(), strings = Strings.of(context);
+    final text = _session.takeRefused()
+        ? strings.notSaved
+        : titles.isEmpty
+        ? null
+        : strings.wouldRing(titles.join(', '));
+    if (text == null) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(Strings.of(context).wouldRing(titles.join(', '))),
+          content: Text(text),
           duration: const Duration(seconds: 6),
           persist: MediaQuery.accessibleNavigationOf(context),
           showCloseIcon: true,
@@ -80,8 +102,7 @@ class _ShellState extends State<Shell> {
               children: [
                 Text(strings.welcomeText),
                 const SizedBox(height: 12),
-                Text(strings.exampleNote),
-                const SizedBox(height: 20),
+                if (_session.isExample) ...[Text(strings.exampleNote), const SizedBox(height: 20)],
                 Text(strings.welcomeQuestion, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -101,6 +122,7 @@ class _ShellState extends State<Shell> {
       ),
     );
     _session.set(Setting.onboardingDone, true);
+    await _session.phone?.askForNotifications();
   }
 
   Future<void> _moveClock() => showModalBottomSheet<void>(
@@ -153,7 +175,10 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tabs[_tab].$1),
-        actions: [IconButton(icon: const Icon(Icons.more_time), tooltip: strings.clockTitle, onPressed: _moveClock)],
+        actions: [
+          if (_session.isExample)
+            IconButton(icon: const Icon(Icons.more_time), tooltip: strings.clockTitle, onPressed: _moveClock),
+        ],
       ),
       body: IndexedStack(index: _tab, children: [for (final (_, _, body) in tabs) body]),
       floatingActionButton: FloatingActionButton(
@@ -195,6 +220,7 @@ class _ShellState extends State<Shell> {
           () => EntryList(session: _session, entries: _session.done, empty: strings.doneEmpty),
         ),
         page(Icons.delete_outline, strings.trash, () => TrashList(session: _session)),
+        if (!_session.isExample) page(Icons.notifications_outlined, strings.log, () => DeliveryLog(session: _session)),
         page(Icons.settings_outlined, strings.settings, () => SettingsList(session: _session)),
         listEnd,
       ],

@@ -183,7 +183,8 @@ def main():
     failed = 0
     with tempfile.TemporaryDirectory() as tmp:
         base = pathlib.Path(tmp) / "base"
-        ignore = shutil.ignore_patterns("build", ".gradle", "__pycache__", "*.apk")
+        # What the builds leave, among it 250 MB below .dart_tool, would be copied once for each case.
+        ignore = shutil.ignore_patterns("build", ".gradle", "__pycache__", "*.apk", "flutter_build", "hooks_runner")
         for folder in ("app", "packages", "tools"):
             shutil.copytree(REPO / folder, base / folder, ignore=ignore)
         (base / "docs/spec").mkdir(parents=True)

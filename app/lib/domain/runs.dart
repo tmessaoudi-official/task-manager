@@ -232,7 +232,7 @@ class RunRules {
   }
 
   RunOutcome _outcome(Run run, RunEnd end) {
-    if (end == RunEnd.done) return _isEarly(run) || !now.isAfter(_keptUntil(run)) ? RunOutcome.kept : RunOutcome.late;
+    if (end == RunEnd.done) return isEarly(run) || !now.isAfter(_keptUntil(run)) ? RunOutcome.kept : RunOutcome.late;
     if (run.scheduledAt.isAfter(now)) return RunOutcome.cancelled;
     return end == RunEnd.drop ? RunOutcome.released : RunOutcome.moved;
   }
@@ -247,10 +247,10 @@ class RunRules {
   }
 
   /// An early run made no promise and lies before the due (NAG-018).
-  bool _isEarly(Run run) => !run.promise && _due != null && run.scheduledAt.isBefore(_due);
+  bool isEarly(Run run) => !run.promise && _due != null && run.scheduledAt.isBefore(_due);
 
   Run _corrected(Run run) {
-    if (_isEarly(run) && !now.isBefore(_due!) && run.start.isBefore(_due)) return _cancelled(run);
+    if (isEarly(run) && !now.isBefore(_due!) && run.start.isBefore(_due)) return _cancelled(run);
     if (run.posted ?? !run.scheduledAt.isAfter(now)) return run;
     if (run.chainStart != null) return run;
     final reminder = task.reminders.where((reminder) => reminder.id == run.reminder && reminder.enabled).firstOrNull;

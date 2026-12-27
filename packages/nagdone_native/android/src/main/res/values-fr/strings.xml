@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="done">Terminé</string>
+    <string name="snooze">Dans 10 min</string>
+    <string name="missed">manqué à %1$s</string>
+    <string name="channel_quiet">Murmure</string>
+    <string name="channel_gentle">Premier rappel</string>
+    <string name="channel_firm">Deuxième et troisième rappels</string>
+    <string name="channel_insistent">Rappels insistants</string>
+    <string name="channel_urgent">Derniers rappels</string>
+    <string name="channel_alarm">Alarmes</string>
+</resources>

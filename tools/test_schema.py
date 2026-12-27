@@ -51,7 +51,7 @@ EMPTY = {
     "items": "project_id parent_id due_date due_time due_tz est_min rrule rrule_mode rrule_anchor occurrence_key future_self_msg first_step_for completed_at deleted_at",
     "item_tags": "deleted_at", "item_links": "deleted_at", "item_events": "from_value to_value", "time_entries": "ended_at deleted_at",
     "moments": "last_fired_at deleted_at", "reminders": "at_date at_time at_tz offset_min moment_id nag_level deleted_at",
-    "reminder_runs": "chain_start_at slip_reason decided_at ended_at", "note_suggestions": "task_id", "suggestions": "subject_id decided_at",
+    "reminder_runs": "chain_start_at hour_from_at slip_reason decided_at ended_at", "note_suggestions": "task_id", "suggestions": "subject_id decided_at",
     "reviews": "finished_at first_step_item_id", "backup_log": "file_name bytes error",
     "run_state": "future_msg next_fire_at snoozed_until safety_fire_at decided", "action_inbox": "run_id item_id payload acked_at",
 }
@@ -128,7 +128,7 @@ CASES = [
       dict(OWN, at_date=None), dict(OWN, at_time=None), dict(OWN, offset_min=0), dict(OWN, moment_id="m"), dict(OWN, at_date="tomorrow"), dict(OWN, at_time="9:00"),
       dict(OWN, kind="relative"), dict(OWN, kind="moment"), dict(kind="absolute"), dict(kind="moment"), dict(MOMENT, kind="absolute"), dict(MOMENT, kind="relative"),
       dict(MOMENT, once=2), dict(MOMENT, moment_id=None), dict(MOMENT, at_date=DAY), dict(MOMENT, at_time="09:00"), dict(MOMENT, at_tz="UTC"), dict(MOMENT, offset_min=0)]),
-    ("reminder_runs", [dict(snooze_count=3), dict(chain_start_at=1), dict(ENDED, decided_at=1), [dict(), dict(occurrence_key="2026-12-05T09:00")]],
+    ("reminder_runs", [dict(snooze_count=3), dict(chain_start_at=1), dict(hour_from_at=1), dict(ENDED, decided_at=1), [dict(), dict(occurrence_key="2026-12-05T09:00")]],
      [dict(snooze_count=-1), dict(ended_at=1), dict(outcome="kept"), dict(ENDED, outcome="other"), dict(reminder_id="gone"), dict(item_id="gone"), [dict(), dict()], [dict(), dict(ENDED)]]),
     ("note_suggestions", [[dict(), dict(line_hash="other")]],
      [dict(state="accepted"), dict(task_id="t"), dict(state="accepted", task_id="gone"), dict(note_id="gone"), [dict(), dict()]]),

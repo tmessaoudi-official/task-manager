@@ -193,6 +193,7 @@ CREATE TABLE reminder_runs (
   occurrence_key TEXT    NOT NULL,          -- 'YYYY-MM-DDTHH:MM' local for timed runs, 'm:<epoch ms>' for Moment runs
   scheduled_at   INTEGER NOT NULL,          -- instant of step 0
   chain_start_at INTEGER,                   -- instant the current chain restarted from after a snooze; NULL = scheduled_at
+  hour_from_at   INTEGER,                   -- start of the hour for a kept promise after a snooze pressed in the first one (NAG-013); NULL = scheduled_at
   level          TEXT    NOT NULL CHECK (level IN ('whisper','nudge','nag','alarm')),
   outcome        TEXT    NOT NULL DEFAULT 'live'
                  CHECK (outcome IN ('live','kept','late','broken','moved','released','cancelled')),

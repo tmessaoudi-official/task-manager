@@ -3,11 +3,13 @@ import 'package:timezone/timezone.dart';
 import '../domain/clock.dart';
 
 /// The only place that reads the time of the device.
+///
+/// Whole milliseconds, as the database keeps them (DAT-004), so that a time is the same before and after a restart.
 class SystemClock implements Clock {
   const SystemClock();
 
   @override
-  DateTime now() => DateTime.now().toUtc();
+  DateTime now() => DateTime.fromMillisecondsSinceEpoch(DateTime.now().millisecondsSinceEpoch, isUtc: true);
 
   /// The zone of the phone, for the example app: its offsets from now to two years ahead, as the phone itself gives them.
   /// The name of the zone needs native code and comes with M1.

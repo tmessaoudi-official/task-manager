@@ -29,7 +29,7 @@ class App:
         out,ended,at=s.db.execute('SELECT outcome,ended_at,scheduled_at FROM reminder_runs WHERE id=?',(row,)).fetchone()
         if s.no_zone_rule: return out=='cancelled' or out=='kept' and ended<at
         return out in ('cancelled','kept') if ended<at else out in ('cancelled','moved') and s.written>=ended
-    def live(s,id,k): s.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL,chain_start_at=NULL,snooze_count=0,slip_reason=NULL,scheduled_at=? WHERE id=?",(s.at(k),id))
+    def live(s,id,k): s.db.execute("UPDATE reminder_runs SET outcome='live',ended_at=NULL,chain_start_at=NULL,hour_from_at=NULL,snooze_count=0,slip_reason=NULL,scheduled_at=? WHERE id=?",(s.at(k),id))
     def end(s,id,o): s.db.execute("UPDATE reminder_runs SET outcome=?,ended_at=? WHERE id=?",(o,s.at(s.now),id))
     def run_pass(s):
         for r,en,rd,st,idl in s.db.execute("SELECT r.id,r.enabled,r.deleted_at,i.status,i.deleted_at FROM reminders r JOIN items i ON i.id=r.item_id").fetchall():

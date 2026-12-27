@@ -26,7 +26,494 @@ Object? _extractReplyValueOrThrow(List<Object?>? replyList, String channelName, 
   return replyList.firstOrNull;
 }
 
+List<Object?> wrapResponse({Object? result, PlatformException? error, bool empty = false}) {
+  if (empty) {
+    return <Object?>[];
+  }
+  if (error == null) {
+    return <Object?>[result];
+  }
+  return <Object?>[error.code, error.message, error.details];
+}
+
+bool _deepEquals(Object? a, Object? b) {
+  if (identical(a, b)) {
+    return true;
+  }
+  if (a is double && b is double) {
+    if (a.isNaN && b.isNaN) {
+      return true;
+    }
+    return a == b;
+  }
+  if (a is List && b is List) {
+    return a.length == b.length && a.indexed.every(((int, dynamic) item) => _deepEquals(item.$2, b[item.$1]));
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (final MapEntry<Object?, Object?> entryA in a.entries) {
+      bool found = false;
+      for (final MapEntry<Object?, Object?> entryB in b.entries) {
+        if (_deepEquals(entryA.key, entryB.key)) {
+          if (_deepEquals(entryA.value, entryB.value)) {
+            found = true;
+            break;
+          } else {
+            return false;
+          }
+        }
+      }
+      if (!found) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return a == b;
+}
+
+int _deepHash(Object? value) {
+  if (value is List) {
+    return Object.hashAll(value.map(_deepHash));
+  }
+  if (value is Map) {
+    int result = 0;
+    for (final MapEntry<Object?, Object?> entry in value.entries) {
+      result += (_deepHash(entry.key) * 31) ^ _deepHash(entry.value);
+    }
+    return result;
+  }
+  if (value is double && value.isNaN) {
+    // Normalize NaN to a consistent hash.
+    return 0x7FF8000000000000.hashCode;
+  }
+  if (value is double && value == 0.0) {
+    // Normalize -0.0 to 0.0 so they have the same hash code.
+    return 0.0.hashCode;
+  }
+  return value.hashCode;
+}
+
 enum SystemScreen { notifications, exactAlarms, battery, app }
+
+enum PressKind { done, snooze }
+
+/// The offsets of the phone's zone: each holds from its instant to the next one.
+class ZoneRules {
+  ZoneRules({required this.fromMs, required this.offsetsSec});
+
+  List<int> fromMs;
+
+  List<int> offsetsSec;
+
+  List<Object?> _toList() {
+    return <Object?>[fromMs, offsetsSec];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ZoneRules decode(Object result) {
+    result as List<Object?>;
+    return ZoneRules(
+      fromMs: (result[0]! as List<Object?>).cast<int>(),
+      offsetsSec: (result[1]! as List<Object?>).cast<int>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ZoneRules || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(fromMs, other.fromMs) && _deepEquals(offsetsSec, other.offsetsSec);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'ZoneRules(fromMs: $fromMs, offsetsSec: $offsetsSec)';
+  }
+}
+
+class PhoneHealth {
+  PhoneHealth({
+    required this.notificationsOn,
+    required this.channelsOpen,
+    required this.exactAlarms,
+    required this.batteryRestricted,
+    required this.restrictedBucket,
+    required this.build,
+  });
+
+  bool notificationsOn;
+
+  bool channelsOpen;
+
+  bool exactAlarms;
+
+  bool batteryRestricted;
+
+  bool restrictedBucket;
+
+  String build;
+
+  List<Object?> _toList() {
+    return <Object?>[notificationsOn, channelsOpen, exactAlarms, batteryRestricted, restrictedBucket, build];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PhoneHealth decode(Object result) {
+    result as List<Object?>;
+    return PhoneHealth(
+      notificationsOn: result[0]! as bool,
+      channelsOpen: result[1]! as bool,
+      exactAlarms: result[2]! as bool,
+      batteryRestricted: result[3]! as bool,
+      restrictedBucket: result[4]! as bool,
+      build: result[5]! as String,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PhoneHealth || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(notificationsOn, other.notificationsOn) &&
+        _deepEquals(channelsOpen, other.channelsOpen) &&
+        _deepEquals(exactAlarms, other.exactAlarms) &&
+        _deepEquals(batteryRestricted, other.batteryRestricted) &&
+        _deepEquals(restrictedBucket, other.restrictedBucket) &&
+        _deepEquals(build, other.build);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PhoneHealth(notificationsOn: $notificationsOn, channelsOpen: $channelsOpen, exactAlarms: $exactAlarms, batteryRestricted: $batteryRestricted, restrictedBucket: $restrictedBucket, build: $build)';
+  }
+}
+
+class PlannedStep {
+  PlannedStep({required this.atMs, required this.channel});
+
+  int atMs;
+
+  String channel;
+
+  List<Object?> _toList() {
+    return <Object?>[atMs, channel];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlannedStep decode(Object result) {
+    result as List<Object?>;
+    return PlannedStep(atMs: result[0]! as int, channel: result[1]! as String);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlannedStep || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(atMs, other.atMs) && _deepEquals(channel, other.channel);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlannedStep(atMs: $atMs, channel: $channel)';
+  }
+}
+
+/// A live run, for `run_state`.
+class PlannedChain {
+  PlannedChain({
+    required this.id,
+    required this.itemId,
+    required this.title,
+    required this.detail,
+    required this.level,
+    required this.steps,
+    required this.snoozeCount,
+  });
+
+  String id;
+
+  String itemId;
+
+  String title;
+
+  String detail;
+
+  String level;
+
+  List<PlannedStep> steps;
+
+  int snoozeCount;
+
+  List<Object?> _toList() {
+    return <Object?>[id, itemId, title, detail, level, steps, snoozeCount];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PlannedChain decode(Object result) {
+    result as List<Object?>;
+    return PlannedChain(
+      id: result[0]! as String,
+      itemId: result[1]! as String,
+      title: result[2]! as String,
+      detail: result[3]! as String,
+      level: result[4]! as String,
+      steps: (result[5]! as List<Object?>).cast<PlannedStep>(),
+      snoozeCount: result[6]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlannedChain || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(itemId, other.itemId) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(detail, other.detail) &&
+        _deepEquals(level, other.level) &&
+        _deepEquals(steps, other.steps) &&
+        _deepEquals(snoozeCount, other.snoozeCount);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlannedChain(id: $id, itemId: $itemId, title: $title, detail: $detail, level: $level, steps: $steps, snoozeCount: $snoozeCount)';
+  }
+}
+
+class RunState {
+  RunState({required this.id, required this.firstAtMs, required this.nextStep, required this.snoozeCount});
+
+  String id;
+
+  int firstAtMs;
+
+  int nextStep;
+
+  int snoozeCount;
+
+  List<Object?> _toList() {
+    return <Object?>[id, firstAtMs, nextStep, snoozeCount];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static RunState decode(Object result) {
+    result as List<Object?>;
+    return RunState(
+      id: result[0]! as String,
+      firstAtMs: result[1]! as int,
+      nextStep: result[2]! as int,
+      snoozeCount: result[3]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! RunState || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(firstAtMs, other.firstAtMs) &&
+        _deepEquals(nextStep, other.nextStep) &&
+        _deepEquals(snoozeCount, other.snoozeCount);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'RunState(id: $id, firstAtMs: $firstAtMs, nextStep: $nextStep, snoozeCount: $snoozeCount)';
+  }
+}
+
+/// A row of `action_inbox`.
+class Press {
+  Press({
+    required this.id,
+    required this.atMs,
+    required this.kind,
+    required this.runId,
+    required this.itemId,
+    this.untilMs,
+    this.step0Ms,
+  });
+
+  String id;
+
+  int atMs;
+
+  PressKind kind;
+
+  String runId;
+
+  String itemId;
+
+  int? untilMs;
+
+  int? step0Ms;
+
+  List<Object?> _toList() {
+    return <Object?>[id, atMs, kind, runId, itemId, untilMs, step0Ms];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static Press decode(Object result) {
+    result as List<Object?>;
+    return Press(
+      id: result[0]! as String,
+      atMs: result[1]! as int,
+      kind: result[2]! as PressKind,
+      runId: result[3]! as String,
+      itemId: result[4]! as String,
+      untilMs: result[5] as int?,
+      step0Ms: result[6] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Press || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(atMs, other.atMs) &&
+        _deepEquals(kind, other.kind) &&
+        _deepEquals(runId, other.runId) &&
+        _deepEquals(itemId, other.itemId) &&
+        _deepEquals(untilMs, other.untilMs) &&
+        _deepEquals(step0Ms, other.step0Ms);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'Press(id: $id, atMs: $atMs, kind: $kind, runId: $runId, itemId: $itemId, untilMs: $untilMs, step0Ms: $step0Ms)';
+  }
+}
+
+class Fired {
+  Fired({required this.runId, required this.plannedMs, required this.firedMs, required this.catchUp});
+
+  String runId;
+
+  int plannedMs;
+
+  int firedMs;
+
+  bool catchUp;
+
+  List<Object?> _toList() {
+    return <Object?>[runId, plannedMs, firedMs, catchUp];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static Fired decode(Object result) {
+    result as List<Object?>;
+    return Fired(
+      runId: result[0]! as String,
+      plannedMs: result[1]! as int,
+      firedMs: result[2]! as int,
+      catchUp: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! Fired || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(runId, other.runId) &&
+        _deepEquals(plannedMs, other.plannedMs) &&
+        _deepEquals(firedMs, other.firedMs) &&
+        _deepEquals(catchUp, other.catchUp);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'Fired(runId: $runId, plannedMs: $plannedMs, firedMs: $firedMs, catchUp: $catchUp)';
+  }
+}
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -38,6 +525,30 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is SystemScreen) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
+    } else if (value is PressKind) {
+      buffer.putUint8(130);
+      writeValue(buffer, value.index);
+    } else if (value is ZoneRules) {
+      buffer.putUint8(131);
+      writeValue(buffer, value.encode());
+    } else if (value is PhoneHealth) {
+      buffer.putUint8(132);
+      writeValue(buffer, value.encode());
+    } else if (value is PlannedStep) {
+      buffer.putUint8(133);
+      writeValue(buffer, value.encode());
+    } else if (value is PlannedChain) {
+      buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    } else if (value is RunState) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
+    } else if (value is Press) {
+      buffer.putUint8(136);
+      writeValue(buffer, value.encode());
+    } else if (value is Fired) {
+      buffer.putUint8(137);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -49,6 +560,23 @@ class _PigeonCodec extends StandardMessageCodec {
       case 129:
         final value = readValue(buffer) as int?;
         return value == null ? null : SystemScreen.values[value];
+      case 130:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : PressKind.values[value];
+      case 131:
+        return ZoneRules.decode(readValue(buffer)!);
+      case 132:
+        return PhoneHealth.decode(readValue(buffer)!);
+      case 133:
+        return PlannedStep.decode(readValue(buffer)!);
+      case 134:
+        return PlannedChain.decode(readValue(buffer)!);
+      case 135:
+        return RunState.decode(readValue(buffer)!);
+      case 136:
+        return Press.decode(readValue(buffer)!);
+      case 137:
+        return Fired.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -68,6 +596,74 @@ class NativeApi {
 
   final String pigeonVar_messageChannelSuffix;
 
+  /// The private folder for the app database.
+  Future<String> databaseFolder() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.databaseFolder$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+
+  Future<ZoneRules> zoneRules() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.zoneRules$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as ZoneRules;
+  }
+
+  Future<PhoneHealth> schedulerHealth() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.schedulerHealth$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PhoneHealth;
+  }
+
+  Future<void> askForNotifications() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.askForNotifications$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
   /// Opens a page of the phone's settings that belongs to this app.
   Future<void> openSystemScreen(SystemScreen which) async {
     final pigeonVar_channelName =
@@ -80,5 +676,176 @@ class NativeApi {
     final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[which]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  Future<List<RunState>> readRunStates() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.readRunStates$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<RunState>();
+  }
+
+  Future<List<Press>> readInbox() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.readInbox$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<Press>();
+  }
+
+  Future<void> ackInbox(List<String> ids) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.nagdone_native.NativeApi.ackInbox$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[ids]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  Future<void> setNativeMeta(Map<String, String> entries) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.setNativeMeta$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[entries]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Replaces all live runs, posts what was missed and arms the rest (REM-005, REM-018).
+  Future<void> syncRuns(List<PlannedChain> runs) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.nagdone_native.NativeApi.syncRuns$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[runs]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  Future<List<Fired>> readDeliveries(int sinceMs) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.readDeliveries$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[sinceMs]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<Fired>();
+  }
+
+  /// The item whose notification started the app, once.
+  Future<String?> takeLaunchRoute() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.nagdone_native.NativeApi.takeLaunchRoute$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as String?;
+  }
+}
+
+abstract class NativeEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  Future<void> onInboxChanged();
+
+  Future<void> onOpenRoute(String itemId);
+
+  static void setUp(NativeEvents? api, {BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''}) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.nagdone_native.NativeEvents.onInboxChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            await api.onInboxChanged();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.nagdone_native.NativeEvents.onOpenRoute$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_itemId = args[0]! as String;
+          try {
+            await api.onOpenRoute(arg_itemId);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
   }
 }

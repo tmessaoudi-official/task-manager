@@ -1,11 +1,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:timezone/timezone.dart';
+import 'package:uuid/data.dart';
+import 'package:uuid/uuid.dart';
 
 import '../domain/clock.dart';
 import '../domain/day_lists.dart';
+import '../domain/drain.dart';
+import '../domain/entry.dart';
+import '../domain/health.dart';
 import '../domain/item_tree.dart';
-import '../domain/names.dart';
 import '../domain/nag_plan.dart';
+import '../domain/names.dart';
+import '../domain/ports.dart';
 import '../domain/quick_add.dart';
 import '../domain/runs.dart';
 import '../domain/settings.dart';
@@ -14,72 +20,34 @@ import '../domain/task_edit.dart';
 import '../domain/undo.dart';
 import '../domain/zone.dart';
 
-/// A task or a note of the example app, with what became of its reminders.
-class Entry {
-  const Entry({
-    required this.id,
-    required this.title,
-    required this.sortKey,
-    required this.task,
-    this.isNote = false,
-    this.body = '',
-    this.priority = 4,
-    this.estimate,
-    this.tags = const [],
-    this.projectId,
-    this.parentId,
-    this.runs = const [],
-    this.completedAt,
-    this.deletedAt,
-  });
+export '../domain/entry.dart';
 
-  final String id, title, sortKey, body;
-  final bool isNote;
-  final int priority;
-  final int? estimate;
-  final List<String> tags;
-  final String? projectId, parentId;
-  final RemindedTask task;
-  final List<Run> runs;
-  final DateTime? completedAt, deletedAt;
+/// A new id (DAT-003).
+String newId(DateTime now) => const Uuid().v7(config: V7Options(now.millisecondsSinceEpoch, null));
 
-  bool get isOpen => completedAt == null && deletedAt == null;
-
-  Entry copyWith({
-    String? title,
-    String? body,
-    int? priority,
-    RemindedTask? task,
-    List<Run>? runs,
-    (DateTime?,)? completedAt,
-    (DateTime?,)? deletedAt,
-    (String?,)? projectId,
-    (String?,)? parentId,
-  }) => Entry(
-    id: id,
-    sortKey: sortKey,
-    isNote: isNote,
-    estimate: estimate,
-    tags: tags,
-    title: title ?? this.title,
-    body: body ?? this.body,
-    priority: priority ?? this.priority,
-    task: task ?? this.task,
-    runs: runs ?? this.runs,
-    completedAt: completedAt == null ? this.completedAt : completedAt.$1,
-    deletedAt: deletedAt == null ? this.deletedAt : deletedAt.$1,
-    projectId: projectId == null ? this.projectId : projectId.$1,
-    parentId: parentId == null ? this.parentId : parentId.$1,
-  );
-}
-
-/// What the example app knows, in memory only: it ends with the app, and no reminder ever rings (user ruling of
-/// 2026-12-23). The rules are those of `domain`; the database and the alarms of M1 take the place of this class.
+/// What the screens show and what they do, over the rules of `domain`. With a [storage] every change is kept at once,
+/// and with a [phone] the reminders ring. Without them it is an example with a clock of its own, which the tests walk
+/// through.
 class Session extends ChangeNotifier {
-  Session({required this.clock, required this.zone});
+  Session({required this.clock, required this.zone, this.storage, this.phone}) {
+    final saved = storage?.load();
+    if (saved == null) return;
+    for (final entry in saved.entries) {
+      _entries[entry.id] = entry;
+    }
+    projects.addAll(saved.projects);
+    archived.addAll(saved.archived);
+    _rows.addAll(saved.settings);
+    _allDayChanged = saved.allDayChanged;
+    _good = _state;
+  }
+
+  final Storage? storage;
+  final Phone? phone;
+  bool get isExample => storage == null;
 
   final Clock clock;
-  final Location zone;
+  Location zone;
 
   /// How far the user has moved the clock of the example ahead.
   Duration ahead = Duration.zero;
@@ -115,7 +83,7 @@ class Session extends ChangeNotifier {
     _rows[setting.key] = setting.write(value);
     if (setting.key == Setting.allDayReminder.key) _allDayChanged = now;
     _passAll();
-    notifyListeners();
+    _changed();
   }
 
   // Reading ----------------------------------------------------------------------------------------------------------
@@ -190,16 +158,18 @@ class Session extends ChangeNotifier {
         .where((run) => run.isLive)
         .fold<Run?>(null, (first, run) => first == null || run.start.isBefore(first.start) ? run : first);
     if (run == null) return const [];
-    return [
-      for (final fire in planChain(
-        run.level,
-        run.start,
-        quietStart: setting(Setting.quietStart),
-        quietEnd: setting(Setting.quietEnd),
-        zone: zone,
-      ))
-        toWall(fire.at, zone),
-    ];
+    return [for (final fire in _chain(entry, run)) toWall(fire.at, zone)];
+  }
+
+  List<Fire> _chain(Entry entry, Run run) {
+    final chain = planChain(
+      run.level,
+      run.start,
+      quietStart: setting(Setting.quietStart),
+      quietEnd: setting(Setting.quietEnd),
+      zone: zone,
+    );
+    return _rules(entry).isEarly(run) ? [chain.first] : chain;
   }
 
   /// The wall-clock time of the example.
@@ -219,7 +189,7 @@ class Session extends ChangeNotifier {
 
   // Writing ----------------------------------------------------------------------------------------------------------
 
-  String _nextId() => '${++_ids}'.padLeft(6, '0');
+  String _nextId() => isExample ? '${++_ids}'.padLeft(6, '0') : newId(now);
 
   void capture(List<Draft> drafts, {String body = '', String? parentId}) {
     final before = {...projects};
@@ -267,7 +237,7 @@ class Session extends ChangeNotifier {
     for (final entry in changed) {
       _entries[entry.id] = _passed(entry);
     }
-    notifyListeners();
+    _changed();
   }
 
   bool get canUndo => _undo != null;
@@ -290,7 +260,7 @@ class Session extends ChangeNotifier {
       _entries[id] = _passed(before.copyWith(task: task, runs: runs));
     }
     projects.removeWhere((id, _) => !undo.projects.containsKey(id));
-    notifyListeners();
+    _changed();
   }
 
   /// The entry after a scheduler pass (REM-003). New runs get their id here, as the database will do.
@@ -378,7 +348,7 @@ class Session extends ChangeNotifier {
 
   void setArchived(String projectId, {required bool value}) {
     value ? archived.add(projectId) : archived.remove(projectId);
-    notifyListeners();
+    _changed();
   }
 
   void edit(String id, {String? title, String? body, int? priority}) =>
@@ -454,9 +424,9 @@ class Session extends ChangeNotifier {
 
   /// Called every few seconds, so that the lists follow the time.
   void tick() {
-    _ring();
+    if (isExample) _ring();
     _passAll();
-    notifyListeners();
+    _changed();
   }
 
   /// The titles that would have rung since the last call.
@@ -465,6 +435,206 @@ class Session extends ChangeNotifier {
     _rings.clear();
     return rings;
   }
+
+  // Keeping --------------------------------------------------------------------------------------------------------------
+
+  bool _refused = false;
+
+  /// Whether a change could not be stored, once. It was taken back, so that the screen never shows what is not kept.
+  bool takeRefused() {
+    final refused = _refused;
+    _refused = false;
+    return refused;
+  }
+
+  Saved? _good;
+
+  Saved get _state => Saved(
+    entries: [..._entries.values],
+    projects: {...projects},
+    archived: {...archived},
+    settings: {..._rows},
+    allDayChanged: _allDayChanged,
+  );
+
+  /// After every change: keeps it, hands the phone what that changes for it, and shows it.
+  void _changed() {
+    if (_keep() && _phoneText(_planned) != _handed) refresh().ignore();
+    notifyListeners();
+  }
+
+  bool _keep([List<InboxAction> actions = const []]) {
+    final storage = this.storage;
+    if (storage == null) return true;
+    final state = _state;
+    try {
+      storage.save(state, now: now, actions: actions);
+      _good = state;
+      return true;
+    } on StorageFailure {
+      final good = _good!;
+      _entries
+        ..clear()
+        ..addEntries([for (final entry in good.entries) MapEntry(entry.id, entry)]);
+      projects
+        ..clear()
+        ..addAll(good.projects);
+      archived
+        ..clear()
+        ..addAll(good.archived);
+      _rows
+        ..clear()
+        ..addAll(good.settings);
+      _allDayChanged = good.allDayChanged;
+      _undo = null;
+      _refused = true;
+      return false;
+    }
+  }
+
+  // The phone ------------------------------------------------------------------------------------------------------------
+
+  /// Whether the phone did not take the reminders, so that they may not ring.
+  bool notArmed = false;
+  SchedulerHealth? _health;
+  String? _opened, _handed;
+  Future<void>? _refreshing;
+  bool _again = false;
+
+  /// The second line of a notification, in the language of the app.
+  String Function(Entry entry, Run run) _describe = (_, _) => '';
+
+  /// The first thing that stands in the way of a reminder (REM-016). The self-test has no screen yet.
+  FixIt? get obstacle =>
+      _health == null ? null : fixIt(_health!, testedBuild: _health!.build, lastTest: SelfTest.passed);
+
+  /// From the first screen on: the phone tells what happens, and learns what is planned.
+  Future<void> start(String Function(Entry entry, Run run) describe) async {
+    _describe = describe;
+    final phone = this.phone;
+    if (phone == null) return;
+    phone.listen(
+      onChange: () => refresh().ignore(),
+      onOpen: (item) {
+        _opened = item;
+        notifyListeners();
+      },
+    );
+    await refresh();
+    _opened ??= await phone.openedItem();
+    notifyListeners();
+  }
+
+  /// The item that a notification asks for, once, if it can be opened.
+  String? takeOpened() {
+    final item = _entries[_opened];
+    _opened = null;
+    return item?.deletedAt == null ? item?.id : null;
+  }
+
+  String? titleOfRun(String id) =>
+      _entries.values.where((entry) => entry.runs.any((run) => run.id == id)).firstOrNull?.title;
+
+  /// Ends when nothing more is on its way to the phone.
+  Future<void> get settled async {
+    while (_refreshing != null) {
+      await _refreshing;
+    }
+  }
+
+  /// On start, on resume, after a press outside the app and after a change of what rings (REM-007): drains, runs a pass
+  /// and hands over the plans. One at a time; what comes meanwhile runs after it.
+  Future<void> refresh() {
+    if (phone == null) return Future.value();
+    _again = true;
+    return _refreshing ??= _refreshAll().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _refreshAll() async {
+    try {
+      while (_again) {
+        _again = false;
+        await _refreshOnce(phone!);
+      }
+      notArmed = false;
+    } catch (_) {
+      notArmed = true;
+      _handed = null;
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> _refreshOnce(Phone phone) async {
+    zone = await phone.zone();
+    _health = await phone.health();
+    final states = await phone.runs(), actions = await phone.inbox();
+    _drain(states, actions);
+    _passAll();
+    if (!_keep([
+      for (final action in actions)
+        if (!_appliedBefore.contains(action.id)) action,
+    ])) {
+      throw StateError('not stored'); // not shown: ends in notArmed
+    }
+    await phone.acknowledge([for (final action in actions) action.id]);
+    final planned = _planned;
+    await phone.sync(planned, _phoneSettings);
+    _handed = _phoneText(planned);
+  }
+
+  var _appliedBefore = <String>{};
+
+  void _drain(List<PhoneRun> states, List<InboxAction> actions) {
+    _appliedBefore = storage?.applied([for (final action in actions) action.id]) ?? {};
+    var drain = Drain(
+      {
+        for (final entry in _entries.values)
+          if (!entry.isNote) entry.id: DrainedItem(task: entry.task, runs: entry.runs, completedAt: entry.completedAt),
+      },
+      zone: zone,
+      settings: _runSettings,
+      applied: _appliedBefore,
+    ).adopt([for (final state in states) state.run]);
+    // What was pressed outside came later than what Undo would take back.
+    if (actions.any((action) => !_appliedBefore.contains(action.id))) _undo = null;
+    for (final action in actions) {
+      (drain, _) = drain.apply(action);
+    }
+    final posted = {for (final state in states) state.run.id: state.posted};
+    for (final MapEntry(key: id, value: item) in drain.items.entries) {
+      _entries[id] = _entries[id]!.copyWith(
+        task: item.task,
+        completedAt: (item.completedAt,),
+        runs: [for (final run in item.runs) run.isLive ? run.copyWith(posted: posted[run.id]) : run],
+      );
+    }
+  }
+
+  List<PlannedRun> get _planned => [
+    for (final entry in _entries.values)
+      if (entry.isOpen)
+        for (final run in entry.runs)
+          if (run.isLive)
+            PlannedRun(
+              id: run.id!,
+              item: entry.id,
+              title: entry.title,
+              detail: _describe(entry, run),
+              level: run.level,
+              plan: _chain(entry, run),
+              snoozeCount: run.snoozeCount,
+            ),
+  ];
+
+  PhoneSettings get _phoneSettings => (
+    language: language.name,
+    quietStart: Setting.quietStart.write(setting(Setting.quietStart)),
+    quietEnd: Setting.quietEnd.write(setting(Setting.quietEnd)),
+  );
+
+  String _phoneText(List<PlannedRun> planned) => [_phoneSettings, for (final run in planned) run.signature].join('\n');
 
   void clear() {
     _entries.clear();

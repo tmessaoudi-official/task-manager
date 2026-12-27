@@ -32,6 +32,9 @@ class InboxAction {
   final _Kind _kind;
   final String id;
 
+  /// What was pressed, as `applied_actions` keeps it.
+  String get name => _kind.name;
+
   /// The instant of the press.
   final DateTime at;
   final String? item, run;

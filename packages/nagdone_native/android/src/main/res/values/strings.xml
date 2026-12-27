@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="done">Done</string>
+    <string name="snooze">Snooze 10 min</string>
+    <string name="missed">missed at %1$s</string>
+    <string name="channel_quiet">Whisper</string>
+    <string name="channel_gentle">First reminder</string>
+    <string name="channel_firm">Second and third reminder</string>
+    <string name="channel_insistent">Insistent reminders</string>
+    <string name="channel_urgent">Last reminders</string>
+    <string name="channel_alarm">Alarms</string>
+</resources>

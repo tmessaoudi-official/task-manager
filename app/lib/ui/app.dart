@@ -16,7 +16,7 @@ class NagdoneApp extends StatefulWidget {
   State<NagdoneApp> createState() => _NagdoneAppState();
 }
 
-class _NagdoneAppState extends State<NagdoneApp> {
+class _NagdoneAppState extends State<NagdoneApp> with WidgetsBindingObserver {
   static const _seed = Color(0xFF3B5BDB);
 
   late final Timer _ticks;
@@ -24,11 +24,19 @@ class _NagdoneAppState extends State<NagdoneApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ticks = Timer.periodic(const Duration(seconds: 10), (_) => widget.session.tick());
+  }
+
+  /// What was pressed or allowed outside the app counts as soon as it is back (REM-007).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.session.refresh().ignore();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticks.cancel();
     super.dispose();
   }
@@ -50,5 +58,27 @@ class _NagdoneAppState extends State<NagdoneApp> {
         home: Shell(session: session),
       );
     },
+  );
+}
+
+/// All there is when the database cannot be opened: it is left as it is (DAT-013).
+class ClosedApp extends StatelessWidget {
+  const ClosedApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    localizationsDelegates: Strings.localizationsDelegates,
+    supportedLocales: Strings.supportedLocales,
+    theme: ThemeData(colorSchemeSeed: const Color(0xFF3B5BDB)),
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(padding: const EdgeInsets.all(24), child: Text(Strings.of(context).cannotOpen)),
+          ),
+        ),
+      ),
+    ),
   );
 }

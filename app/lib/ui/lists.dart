@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/day_lists.dart';
+import '../domain/health.dart';
 import '../domain/item_tree.dart';
+import '../domain/ports.dart';
 import '../domain/settings.dart';
+import '../domain/zone.dart';
 import '../l10n/strings.g.dart';
 import 'actions.dart';
 import 'format.dart';
@@ -174,7 +177,7 @@ class TodayList extends StatelessWidget {
     final strings = Strings.of(context), groups = session.today;
     return ListView(
       children: [
-        _ExampleNote(session: session),
+        if (session.isExample) _ExampleNote(session: session) else _Obstacle(session: session),
         if (groups.isEmpty) Empty(strings.todayEmpty),
         for (final MapEntry(key: group, value: tasks) in groups.entries)
           if (group == TodayGroup.done)
@@ -232,6 +235,96 @@ class _ExampleNote extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What stands in the way of the reminders, with the button that leads to the remedy (REM-016).
+class _Obstacle extends StatelessWidget {
+  const _Obstacle({required this.session});
+
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = Strings.of(context), colors = Theme.of(context).colorScheme;
+    final (text, screen) = switch (session.obstacle) {
+      FixIt.notificationsOff => (strings.fixNotifications, PhoneScreen.notifications),
+      FixIt.channelBlocked => (strings.fixChannel, PhoneScreen.notifications),
+      FixIt.noExactAlarms => (strings.fixExact, PhoneScreen.exactAlarms),
+      FixIt.heldBack => (strings.fixHeldBack, PhoneScreen.app),
+      _ when session.notArmed => (strings.notArmed, null),
+      _ => (null, null),
+    };
+    if (text == null) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: TextStyle(color: colors.onErrorContainer)),
+            if (screen == null)
+              const SizedBox(height: 8)
+            else
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: colors.onErrorContainer),
+                onPressed: () => session.phone!.openScreen(screen),
+                child: Text(strings.openSettings),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// When each reminder came, the latest first (REM-014).
+class DeliveryLog extends StatefulWidget {
+  const DeliveryLog({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  State<DeliveryLog> createState() => _DeliveryLogState();
+}
+
+class _DeliveryLogState extends State<DeliveryLog> {
+  late final Future<List<Delivery>> _deliveries = widget.session.phone!.deliveries();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _deliveries,
+    builder: (context, snapshot) {
+      final session = widget.session, format = Format(context, session.days), strings = format.strings;
+      final deliveries = snapshot.data;
+      if (deliveries == null) return const SizedBox.shrink();
+      return ListView(
+        children: [
+          if (deliveries.isEmpty) Empty(strings.logEmpty),
+          for (final delivery in deliveries)
+            ListTile(
+              title: Text(session.titleOfRun(delivery.run) ?? strings.logGone),
+              subtitle: Text(
+                [
+                  format.moment(toWall(delivery.planned, session.zone)),
+                  _lateness(delivery.fired.difference(delivery.planned), format),
+                ].join(' · '),
+              ),
+            ),
+          listEnd,
+        ],
+      );
+    },
+  );
+
+  static String _lateness(Duration late, Format format) => late <= const Duration(seconds: 5)
+      ? format.strings.logOnTime
+      : format.strings.logLate(
+          late < const Duration(minutes: 1)
+              ? format.strings.seconds(late.inSeconds)
+              : format.length(late.inMinutes < 60 ? late.inMinutes : late.inHours * 60),
+        );
 }
 
 class EntryList extends StatelessWidget {

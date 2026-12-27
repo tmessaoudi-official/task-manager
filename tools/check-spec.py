@@ -366,7 +366,7 @@ def smoke(db):
     sequences = [
         ("a cancelled run going live again (REM-003)", [
             "UPDATE reminder_runs SET outcome = 'cancelled', ended_at = 5 WHERE id = 'u1'",
-            "UPDATE reminder_runs SET outcome = 'live', ended_at = NULL, chain_start_at = NULL, snooze_count = 0 WHERE id = 'u1'"]),
+            "UPDATE reminder_runs SET outcome = 'live', ended_at = NULL, chain_start_at = NULL, hour_from_at = NULL, snooze_count = 0 WHERE id = 'u1'"]),
         ("the emptied row of an item whose reminder still counts (DAT-005)", [
             "INSERT INTO items (id, kind, title, body, sort_key, future_self_msg, created_at, updated_at) VALUES ('t4', 'task', 'Clinic', 'private', 'a7', 'm', 1, 1)",
             "INSERT INTO reminders (id, item_id, kind, offset_min, created_at, updated_at) VALUES ('r4', 't4', 'relative', 0, 1, 1), ('r5', 't4', 'relative', -5, 1, 1)",

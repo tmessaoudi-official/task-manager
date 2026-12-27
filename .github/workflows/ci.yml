@@ -112,6 +112,10 @@ jobs:
         run: |
           . var/toolchain/env.sh
           cd app && flutter build apk --release --target-platform android-arm64
+      - name: Kotlin tests
+        run: |
+          . var/toolchain/env.sh
+          cd app/android && ./gradlew :nagdone_native:testDebugUnitTest
       - name: Permissions are those of AND-002
         run: |
           var/toolchain/sdk/build-tools/36.0.0/aapt2 dump badging app/build/app/outputs/flutter-apk/app-release.apk \

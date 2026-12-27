@@ -39,6 +39,7 @@ Plugins must use the Kotlin support built into the Android Gradle Plugin; a plug
 | Jetpack Glance | 1.2.0 | Widget (M3), in Kotlin | [Verified: https://developer.android.com/jetpack/androidx/releases/glance, stable dated 2026-08-26] |
 | androidx WorkManager | 2.12.0 | Headless worker | [Verified: SPK-004] |
 | androidx core-ktx | 1.20.0 | Notifications and file access in Kotlin | [Verified: SPK-004] |
+| `kotlin-test-junit5` / `junit-platform-launcher` | 2.4.20 / the version the first one brings | Kotlin unit tests, not in the app | [Verified: six tests ran with them on 2026-12-27] |
 
 ## 15.3 Considered and not used in Phase 1
 

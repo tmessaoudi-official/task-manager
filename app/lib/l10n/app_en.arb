@@ -226,7 +226,7 @@
   },
   "addReminder": "Add a reminder",
   "removeReminder": "Remove the reminder",
-  "wouldCome": "Would come: {times}, until you answer",
+  "wouldCome": "Comes: {times}, until you answer",
   "@wouldCome": {
     "placeholders": {
       "times": {
@@ -234,7 +234,7 @@
       }
     }
   },
-  "wouldComeOnce": "Would come once: {times}",
+  "wouldComeOnce": "Comes once: {times}",
   "@wouldComeOnce": {
     "placeholders": {
       "times": {
@@ -283,6 +283,34 @@
     "placeholders": {
       "title": {
         "type": "String"
+      }
+    }
+  },
+  "cannotOpen": "Nagdone cannot open your data. Nothing was changed. Install the newest version, or tell the developer.",
+  "fixNotifications": "Notifications are off, so no reminder can reach you.",
+  "fixChannel": "One kind of reminder is switched off in the phone's settings.",
+  "fixExact": "Reminders can come late: allow Nagdone to set exact alarms.",
+  "fixHeldBack": "The phone restricts Nagdone in the background, so reminders can come late or not at all. Set its battery use to unrestricted.",
+  "openSettings": "Open the settings",
+  "notSaved": "The last change could not be saved and was taken back. The text may be too long, or the phone full.",
+  "notArmed": "The phone did not take the latest reminders. Close Nagdone and open it again.",
+  "log": "When reminders came",
+  "logEmpty": "No reminder has come yet",
+  "logGone": "A reminder that is gone",
+  "logOnTime": "on time",
+  "logLate": "{late} late",
+  "@logLate": {
+    "placeholders": {
+      "late": {
+        "type": "String"
+      }
+    }
+  },
+  "seconds": "{count, plural, one{{count} second} other{{count} seconds}}",
+  "@seconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }
