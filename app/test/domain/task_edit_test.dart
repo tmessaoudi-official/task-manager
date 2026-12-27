@@ -142,6 +142,29 @@ void main() {
     expect((identical(same, desk.task), identical(runs, desk.runs)), (true, true));
   });
 
+  test('NAG-002: another level is for the reminders ahead that have none of their own', () {
+    final desk = Desk(
+      task(
+        date: 2,
+        minute: 15 * 60,
+        reminders: [
+          TimedReminder.relative('own', -60, updatedAt: day(1), level: NagLevel.alarm),
+          TimedReminder.relative('r', 0, updatedAt: day(1)),
+        ],
+      ),
+      at(2, 10),
+    );
+    List<NagLevel> levels() => [for (final run in desk.runs) run.level];
+    expect(levels(), [NagLevel.alarm, NagLevel.nudge]);
+    desk.apply(desk.edit.level(NagLevel.nag));
+    expect(levels(), [NagLevel.alarm, NagLevel.nag]);
+    desk.pass(at(2, 15, 1));
+    desk.apply(desk.edit.level(NagLevel.whisper));
+    expect(levels(), [NagLevel.alarm, NagLevel.nag], reason: 'both have come');
+    expect(identical(desk.edit.level(NagLevel.whisper).$1, desk.task), isTrue);
+    expect(desk.task.updatedAt, desk.now);
+  });
+
   test('REM-020, REM-003: after any edits each reminder ahead has its run, and none is left without a reminder', () {
     final random = Random(11);
     int hour() => 60 * random.nextInt(24);

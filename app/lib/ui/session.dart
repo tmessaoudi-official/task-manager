@@ -39,6 +39,8 @@ class Session extends ChangeNotifier {
     }
     projects.addAll(saved.projects);
     archived.addAll(saved.archived);
+    colors.addAll(saved.colors);
+    tags.addAll(saved.tags);
     _rows.addAll(saved.settings);
     _allDayChanged = saved.allDayChanged;
     _good = _state;
@@ -64,6 +66,8 @@ class Session extends ChangeNotifier {
   final _entries = <String, Entry>{};
   final projects = <String, String>{};
   final archived = <String>{};
+  final colors = <String, ProjectColor>{};
+  final tags = <String, String>{};
   var _ids = 0;
   DateTime? _allDayChanged;
   _Undo? _undo;
@@ -125,12 +129,31 @@ class Session extends ChangeNotifier {
   ];
 
   bool _isUnderOpen(Entry entry) => _entries[entry.parentId]?.isOpen ?? false;
-  List<Entry> get notes => _sorted((entry) => entry.isNote);
+
+  /// The last edited first; those of an archived project stand under that project only (NTE-004, TSK-005).
+  List<Entry> get notes => _notes((entry) => !_isArchived(entry));
+  List<Entry> notesOf(String projectId) => _notes((entry) => entry.projectId == projectId);
+  List<Entry> notesTagged(String tag) => _notes((entry) => entry.tags.contains(tag) && !_isArchived(entry));
+  List<Entry> _notes(bool Function(Entry) test) =>
+      _sorted((entry) => entry.isNote && test(entry))..sort((a, b) => b.task.updatedAt.compareTo(a.task.updatedAt));
   List<Entry> get done =>
       _sorted((entry) => entry.completedAt != null)..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
   List<Entry> get dropped =>
       _sorted((entry) => entry.isDropped)..sort((a, b) => b.task.updatedAt.compareTo(a.task.updatedAt));
-  List<Entry> ofProject(String id) => _sorted((entry) => entry.projectId == id && entry.isOpen && !_isUnderOpen(entry));
+  List<Entry> ofProject(String id) =>
+      _sorted((entry) => !entry.isNote && entry.projectId == id && entry.isOpen && !_isUnderOpen(entry));
+  List<Entry> ofTag(String id) =>
+      _sorted((entry) => !entry.isNote && entry.tags.contains(id) && entry.isOpen && !_isArchived(entry));
+
+  /// The tasks and notes that deleting the project asks about.
+  int itemsOf(String projectId) => _present.where((entry) => entry.projectId == projectId).length;
+
+  /// The project that a capture with this name takes out of the archive, by the name it has (TSK-005).
+  String? unarchives(String? name) {
+    final id = name == null ? null : idOfName(projects, name);
+    return archived.contains(id) ? projects[id] : null;
+  }
+
   List<Entry> subtasks(String id) => _sorted((entry) => entry.parentId == id);
   List<Entry> get trash => _entries.values.where((entry) => isInTrash(entry.deletedAt, now)).toList();
 
@@ -193,15 +216,18 @@ class Session extends ChangeNotifier {
 
   // Writing ----------------------------------------------------------------------------------------------------------
 
+  /// The highest key of the whole table (DAT-009).
+  String? get _lastKey => _entries.values.fold(
+    null,
+    (last, entry) => last == null || entry.sortKey.compareTo(last) > 0 ? entry.sortKey : last,
+  );
+
   String _nextId() => isExample ? '${++_ids}'.padLeft(6, '0') : newId(now);
 
   void capture(List<Draft> drafts, {String body = '', String? parentId}) {
-    final before = {...projects};
+    final known = {...projects.keys, ...tags.keys}, hidden = {...archived};
     final next = <Entry>[];
-    var last = _entries.values.fold<String?>(
-      null,
-      (last, entry) => last == null || entry.sortKey.compareTo(last) > 0 ? entry.sortKey : last,
-    );
+    var last = _lastKey;
     for (final draft in drafts) {
       last = keyBetween(last, null);
       next.add(
@@ -214,24 +240,43 @@ class Session extends ChangeNotifier {
           body: body,
           priority: draft.priority,
           estimate: draft.estimate,
-          tags: draft.tags,
+          tags: _tagIds(draft.tags),
           parentId: parentId,
           projectId: parentId == null ? _projectOf(draft.project) : _entries[parentId]!.projectId,
         ),
       );
     }
-    _write(next, projects: before);
+    _write(
+      next,
+      created: [
+        for (final id in [...projects.keys, ...tags.keys])
+          if (!known.contains(id)) id,
+      ],
+      unarchived: hidden.difference(archived),
+    );
   }
 
   String? _projectOf(String? name) {
     if (name == null) return null;
     final id = idOfName(projects, name) ?? _nextId();
     projects.putIfAbsent(id, () => name);
+    archived.remove(id); // the preview has said so (TSK-005)
+    return id;
+  }
+
+  /// The ids of these tags, the known ones whatever their case (TSK-006).
+  List<String> _tagIds(Iterable<String> names) =>
+      {for (final name in names) idOfName(tags, name) ?? _newTag(name)}.toList();
+
+  String _newTag(String name) {
+    final id = _nextId();
+    tags[id] = name;
     return id;
   }
 
   /// Writes the entries as one action, which [undo] takes back, and runs a pass over them.
-  void _write(Iterable<Entry> changed, {Map<String, String>? projects}) {
+  void _write(Iterable<Entry> changed, {List<String> created = const [], Set<String> unarchived = const {}}) {
+    _didIt = false;
     if (changed.isEmpty) return;
     final told = _events.length;
     for (final entry in changed) {
@@ -241,7 +286,8 @@ class Session extends ChangeNotifier {
       events: [for (final event in _events.skip(told)) event.id],
       before: {for (final entry in changed) entry.id: _entries[entry.id]},
       after: {for (final entry in changed) entry.id: entry.task},
-      projects: projects ?? {...this.projects},
+      created: created,
+      unarchived: unarchived,
     );
     for (final entry in changed) {
       _entries[entry.id] = _passed(entry);
@@ -272,7 +318,10 @@ class Session extends ChangeNotifier {
       ).apply(entry.task, entry.runs, now: now);
       _entries[id] = _passed(before.copyWith(task: task, runs: runs));
     }
-    projects.removeWhere((id, _) => !undo.projects.containsKey(id));
+    _withdrawn.addAll(undo.created);
+    undo.created.forEach(projects.remove);
+    undo.created.forEach(tags.remove);
+    archived.addAll(undo.unarchived);
     _changed();
   }
 
@@ -299,17 +348,20 @@ class Session extends ChangeNotifier {
   }
 
   void _passAll() {
-    _purge([
+    final due = [
       for (final entry in _entries.values)
         if (isPurgeDue(entry, now)) entry.id,
-    ]);
+    ];
+    // An older Undo could bring back something that hangs on what goes now.
+    if (due.any((id) => !_entries[id]!.isErased)) _undo = null;
+    _purge(due);
     _entries.updateAll((_, entry) => entry.deletedAt == null ? _passed(entry) : entry);
   }
 
   Entry? _leftOf(String id) => leftOf(_entries[id]!, now: now, zone: zone, dayStart: setting(Setting.dayStart));
 
   /// Whether reminders of the item stay for the scores when it is deleted for good.
-  bool stillCounts(String id) => _leftOf(id) != null;
+  bool stillCounts(String id) => _entries.containsKey(id) && _leftOf(id) != null;
 
   void _purge(List<String> ids) {
     if (ids.isEmpty) return;
@@ -322,6 +374,8 @@ class Session extends ChangeNotifier {
 
   /// There is no way back, so the screen asks first (TSK-014).
   void deleteForever(String id) {
+    _didIt = false;
+    if (_entries[id]?.deletedAt == null) return;
     _undo = null;
     _purge([id]);
     _changed();
@@ -355,9 +409,10 @@ class Session extends ChangeNotifier {
   void drop(String id, {bool all = false}) =>
       _write([for (final entry in _withSubtasks(id, all: all)) _closed(entry, RunEnd.drop).copyWith(isDropped: true)]);
 
+  /// Nothing when the task was closed meanwhile, on its notification for one.
   Iterable<Entry> _withSubtasks(String id, {required bool all}) => [
-    _entries[id]!,
-    if (all)
+    if (_entries[id]!.isOpen) _entries[id]!,
+    if (_entries[id]!.isOpen && all)
       for (final item in _tree.openSubtasks(id)) _entries[item.id]!,
   ];
 
@@ -377,7 +432,7 @@ class Session extends ChangeNotifier {
   ]);
 
   void restore(String id) => _write([
-    for (final item in _tree.restore(id))
+    for (final item in _tree.restore(id, deletedProjects: _deletedProjects))
       _entries[item.id]!.copyWith(
         deletedAt: (null,),
         projectId: (item.projectId,),
@@ -394,13 +449,130 @@ class Session extends ChangeNotifier {
   void detach(String id) =>
       _write([for (final item in _tree.detach(id)) _entries[item.id]!.copyWith(parentId: (item.parentId,))]);
 
+  Set<String> get _deletedProjects => {
+    for (final entry in _entries.values)
+      if (entry.projectId case final id? when !projects.containsKey(id)) id,
+  };
+
+  /// The names of the tags of an item, in the order in which it got them.
+  List<String> tagNames(Entry entry) => [for (final id in entry.tags) ?tags[id]];
+
+  void addTag(String id, String name) {
+    final entry = _entries[id]!, known = tags.length;
+    final tag = _tagIds([name]).single;
+    _write(
+      [
+        entry.copyWith(tags: {...entry.tags, tag}.toList()),
+      ],
+      created: [if (tags.length > known) tag],
+    );
+  }
+
+  void removeTag(String id, String tag) => _write([
+    _entries[id]!.copyWith(tags: [..._entries[id]!.tags.where((other) => other != tag)]),
+  ]);
+
+  String addProject(String name) {
+    final id = _projectOf(name.trim())!;
+    _changed();
+    return id;
+  }
+
+  void renameTag(String id, String name) => _rename(tags, id, name);
+  void renameProject(String id, String name) => _rename(projects, id, name);
+
+  void _rename(Map<String, String> names, String id, String name) {
+    names[id] = name.trim();
+    _changed();
+  }
+
+  void setColor(String projectId, ProjectColor color) {
+    colors[projectId] = color;
+    _changed();
+  }
+
+  /// Off every item, those in Trash too. The screen asks first (TSK-006).
+  void deleteTag(String id) {
+    _undo = null;
+    tags.remove(id);
+    _entries.updateAll(
+      (_, entry) =>
+          entry.tags.contains(id) ? entry.copyWith(tags: [...entry.tags.where((other) => other != id)]) : entry,
+    );
+    _changed();
+  }
+
+  /// With its items to Trash, or leaves them in the Inbox. The screen asks first (TSK-005).
+  void deleteProject(String id, {required bool deleteItems}) {
+    final items = [
+      for (final item in _tree.deleteProject(id, now, deleteItems: deleteItems))
+        if (deleteItems)
+          _closed(_entries[item.id]!, RunEnd.changed).copyWith(deletedAt: (now,))
+        else
+          _entries[item.id]!.copyWith(projectId: (null,)),
+    ];
+    projects.remove(id);
+    archived.remove(id);
+    colors.remove(id);
+    items.isEmpty ? _changed() : _write(items);
+    _undo = null;
+  }
+
   void setArchived(String projectId, {required bool value}) {
     value ? archived.add(projectId) : archived.remove(projectId);
     _changed();
   }
 
-  void edit(String id, {String? title, String? body, int? priority}) =>
-      _write([_entries[id]!.copyWith(title: title, body: body, priority: priority)]);
+  void edit(String id, {String? title, String? body, int? priority}) {
+    final entry = _entries[id]!;
+    _write([
+      entry.copyWith(
+        title: title,
+        body: body,
+        priority: priority,
+        // The time that the list of notes goes by; for a task it is part of the reminder rules (REM-003).
+        task: entry.isNote ? entry.task.copyWith(updatedAt: now) : null,
+      ),
+    ]);
+  }
+
+  void setEstimate(String id, int? minutes) => _write([_entries[id]!.copyWith(estimate: (minutes,))]);
+
+  void setLevel(String id, NagLevel level) {
+    final entry = _entries[id]!;
+    final (task, runs) = _edit(entry).level(level);
+    _write([entry.copyWith(task: task, runs: runs)]);
+  }
+
+  /// A second task like this one, open, with its open sub-tasks and with reminders of its own (UIX-005).
+  void duplicate(String id) {
+    final entry = _entries[id]!, copy = _nextId();
+    var last = _lastKey;
+    Entry copied(Entry entry, String id, String? parentId) => Entry(
+      id: id,
+      title: entry.title,
+      body: entry.body,
+      sortKey: last = keyBetween(last, null),
+      priority: entry.priority,
+      estimate: entry.estimate,
+      tags: entry.tags,
+      projectId: entry.projectId,
+      parentId: parentId,
+      task: RemindedTask(
+        updatedAt: now,
+        dueDate: entry.task.dueDate,
+        dueMinute: entry.task.dueMinute,
+        dueZone: entry.task.dueZone,
+        level: entry.task.level,
+        reminders: [for (final reminder in entry.task.reminders) reminder.stamped(now, id: _nextId())],
+      ),
+    );
+    _write([
+      copied(entry, copy, entry.parentId),
+      for (final sub in subtasks(id))
+        if (sub.isOpen) copied(sub, _nextId(), copy),
+    ]);
+  }
 
   void setDue(String id, DateTime? date, int? minute) {
     final entry = _entries[id]!;
@@ -419,6 +591,15 @@ class Session extends ChangeNotifier {
 
   void addReminder(String id, int offsetMin) =>
       _setReminders(id, (reminders) => [...reminders, TimedReminder.relative(_nextId(), offsetMin, updatedAt: now)]);
+
+  /// At a date and time of its own, which a new due leaves alone.
+  void addReminderAt(String id, DateTime wall) =>
+      _setReminders(id, (reminders) => [...reminders, TimedReminder.absolute(_nextId(), wall, updatedAt: now)]);
+
+  void setReminderLevel(String id, String reminder, NagLevel? level) => _setReminders(
+    id,
+    (reminders) => [for (final other in reminders) other.id == reminder ? other.withLevel(level) : other],
+  );
 
   void removeReminder(String id, String reminder) =>
       _setReminders(id, (reminders) => [...reminders.where((other) => other.id != reminder)]);
@@ -492,6 +673,10 @@ class Session extends ChangeNotifier {
 
   bool _refused = false;
 
+  /// Whether the last action changed something and is saved; else there is nothing to report.
+  bool get didIt => _didIt;
+  bool _didIt = false;
+
   /// Whether a change could not be stored, once. It was taken back, so that the screen never shows what is not kept.
   bool takeRefused() {
     final refused = _refused;
@@ -505,13 +690,16 @@ class Session extends ChangeNotifier {
     entries: [..._entries.values],
     projects: {...projects},
     archived: {...archived},
+    colors: {...colors},
+    tags: {...tags},
     settings: {..._rows},
     allDayChanged: _allDayChanged,
   );
 
   /// After every change: keeps it, hands the phone what that changes for it, and shows it.
   void _changed() {
-    if (_keep() && _phoneText(_planned) != _handed) refresh().ignore();
+    _didIt = _keep();
+    if (_didIt && _phoneText(_planned) != _handed) refresh().ignore();
     notifyListeners();
   }
 
@@ -537,6 +725,12 @@ class Session extends ChangeNotifier {
       archived
         ..clear()
         ..addAll(good.archived);
+      colors
+        ..clear()
+        ..addAll(good.colors);
+      tags
+        ..clear()
+        ..addAll(good.tags);
       _rows
         ..clear()
         ..addAll(good.settings);
@@ -702,6 +896,8 @@ class Session extends ChangeNotifier {
     _entries.clear();
     projects.clear();
     archived.clear();
+    colors.clear();
+    tags.clear();
     _rings.clear();
     _undo = null;
     ahead = Duration.zero;
@@ -712,6 +908,7 @@ class Session extends ChangeNotifier {
 typedef _Undo = ({
   Map<String, Entry?> before,
   Map<String, RemindedTask> after,
-  Map<String, String> projects,
+  List<String> created,
+  Set<String> unarchived,
   List<String> events,
 });

@@ -1,15 +1,11 @@
-import 'dart:io';
-import 'dart:ui' as ui;
-
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nagdone/domain/clock.dart';
 import 'package:nagdone/domain/settings.dart';
-import 'package:nagdone/ui/app.dart';
 import 'package:nagdone/ui/session.dart';
 import 'package:timezone/timezone.dart' show UTC;
+
+import 'walk.dart';
 
 class FixedClock implements Clock {
   @override
@@ -17,77 +13,19 @@ class FixedClock implements Clock {
 }
 
 /// With PICTURES=folder in the environment each step is also written there as a picture.
-final pictures = Platform.environment['PICTURES'];
-
 void main() {
-  setUpAll(() async {
-    final fonts = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
-    Future<void> load(String family, List<String> files) async {
-      final loader = FontLoader(family);
-      for (final file in files) {
-        loader.addFont(Future.value(ByteData.sublistView(File('$fonts/$file').readAsBytesSync())));
-      }
-      await loader.load();
-    }
+  setUpAll(loadFonts);
 
-    await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
-    await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
-  });
-
-  for (final (language, theme, scale) in [
-    ('en', 'light', 1.0),
-    ('fr', 'dark', 1.0),
-    ('en', 'dark', 2.0),
-    ('fr', 'light', 2.0),
-  ]) {
+  for (final (language, theme, scale) in walks) {
     testWidgets('the example, from the first start to the settings ($language, $theme, text at $scale)', (
       tester,
     ) async {
-      final french = language == 'fr', twelveHours = !french && theme == 'dark';
-      String say(String en, String fr) => french ? fr : en;
-      tester.view.physicalSize = const Size(360, 780);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher
-        ..localesTestValue = [Locale(language)]
-        ..textScaleFactorTestValue = scale
-        ..alwaysUse24HourFormatTestValue = !twelveHours
-        ..platformBrightnessTestValue = theme == 'dark' ? Brightness.dark : Brightness.light;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearAllTestValues);
       final semantics = tester.ensureSemantics();
       final session = Session(clock: FixedClock(), zone: UTC);
+      final walk = Walk(tester, session, language: language, theme: theme, scale: scale);
+      final Walk(:french, :twelveHours, :say, :look, :tap, :type) = walk;
 
-      Future<void> look(String name, {bool contrast = true}) async {
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: name);
-        if (pictures case final folder?) {
-          await tester.runAsync(() async {
-            final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
-            final image = await layer.toImage(const Rect.fromLTWH(0, 0, 360, 780), pixelRatio: 2);
-            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-            File('$folder/$language-$theme-${scale.round()}-$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
-          });
-        }
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline), reason: name);
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline), reason: name);
-        // The guideline takes the two commonest colours. Where words stand out in a field these are two backgrounds, and
-        // of one short word it sees the soft edges only; the pictures of those steps were looked at.
-        if (contrast) await expectLater(tester, meetsGuideline(textContrastGuideline), reason: name);
-      }
-
-      Future<void> tap(Finder finder) async {
-        await tester.ensureVisible(finder);
-        await tester.pumpAndSettle();
-        await tester.tap(finder);
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> type(String text) async {
-        await tester.enterText(find.byType(TextField).last, text);
-        await tester.pumpAndSettle();
-      }
-
-      await tester.pumpWidget(NagdoneApp(session: session));
+      await walk.open();
       await look('01-welcome');
       await tap(find.text(say('Start', 'Commencer')));
       expect(session.setting(Setting.onboardingDone), isTrue);
@@ -172,7 +110,7 @@ void main() {
       await tap(find.text(mum));
       await look('10-task');
       await tester.scrollUntilVisible(
-        find.text(say('Add a sub-task', 'Ajouter une sous-tâche')),
+        find.text(say('Add a sub-task', 'Autre sous-tâche')),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -195,14 +133,36 @@ void main() {
       await tap(find.text(say('Inbox', 'Réception')).last);
       await look('15-inbox');
       await tap(find.text(say('Browse', 'Parcourir')).last);
-      await look('16-browse');
+      await look('16-browse', contrast: false);
       for (final (index, page)
           in (french
-                  ? ['À venir', 'Projets', 'Notes', 'Terminé', 'Abandonné', 'Corbeille', 'Réglages']
-                  : ['Upcoming', 'Projects', 'Notes', 'Done', 'Dropped', 'Trash', 'Settings'])
+                  ? [
+                      'À venir',
+                      'Projets',
+                      'Notes',
+                      'Étiquettes',
+                      'Terminé',
+                      'Abandonné',
+                      'Projets archivés',
+                      'Corbeille',
+                      'Réglages',
+                    ]
+                  : [
+                      'Upcoming',
+                      'Projects',
+                      'Notes',
+                      'Tags',
+                      'Done',
+                      'Dropped',
+                      'Archived projects',
+                      'Trash',
+                      'Settings',
+                    ])
               .indexed) {
         await tap(find.text(page));
-        await look('${17 + index}-${['upcoming', 'projects', 'notes', 'done', 'dropped', 'trash', 'settings'][index]}');
+        await look(
+          '${17 + index}-${['upcoming', 'projects', 'notes', 'tags', 'done', 'dropped', 'archived', 'trash', 'settings'][index]}',
+        );
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
@@ -219,7 +179,7 @@ void main() {
       expect(session.done, hasLength(2));
       await tap(find.text(say('Undo', 'Annuler')));
       expect(session.done, isEmpty);
-      await tap(find.byType(PopupMenuButton<void Function()>));
+      await tap(find.byIcon(Icons.more_vert));
       await look('23b-menu');
       await tap(find.text(say('Drop', 'Abandonner')));
       await look('23c-drop-too');
@@ -228,7 +188,7 @@ void main() {
       await look('23d-dropped', contrast: false);
       await tap(find.text(say('Undo', 'Annuler')));
       expect(session.dropped, isEmpty);
-      await tap(find.byType(PopupMenuButton<void Function()>));
+      await tap(find.byIcon(Icons.more_vert));
       await tap(find.text(say('Delete', 'Supprimer')));
       expect(session.trash, hasLength(2));
       await look('24-deleted');

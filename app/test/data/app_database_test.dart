@@ -6,6 +6,7 @@ import 'package:nagdone/domain/drain.dart';
 import 'package:nagdone/domain/entry.dart';
 import 'package:nagdone/domain/history.dart';
 import 'package:nagdone/domain/nag_plan.dart';
+import 'package:nagdone/domain/names.dart';
 import 'package:nagdone/domain/ports.dart';
 import 'package:nagdone/domain/runs.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -52,7 +53,7 @@ void main() {
     body: 'her new number',
     priority: 1,
     estimate: 20,
-    tags: const ['family'],
+    tags: const ['g'],
     projectId: project,
     runs: runs,
     task: RemindedTask(
@@ -93,6 +94,7 @@ void main() {
   test('DAT-004: everything comes back after a restart', () {
     open().save(
       Saved(
+        tags: const {'g': 'family'},
         entries: [
           task(runs: [run], project: 'p'),
           Entry(
@@ -112,6 +114,7 @@ void main() {
         ],
         projects: const {'p': 'house', 'q': 'garden'},
         archived: const {'q'},
+        colors: const {'q': ProjectColor.teal},
         settings: const {'day_start': '04:00', 'all_day_reminder_time': '08:00', 'from_the_future': 'x'},
       ),
       now: now,
@@ -120,7 +123,7 @@ void main() {
     final [first, note, done] = saved.entries;
     expect(
       [first.title, first.body, first.priority, first.estimate, first.projectId, first.sortKey, ...first.tags],
-      ['call mum', 'her new number', 1, 20, 'p', 'V', 'family'],
+      ['call mum', 'her new number', 1, 20, 'p', 'V', 'g'],
     );
     expect(
       [first.task.dueDate, first.task.dueMinute, first.task.level, first.task.open, first.task.updatedAt],
@@ -138,6 +141,8 @@ void main() {
     expect(saved.projects, {'p': 'house', 'q': 'garden'});
     expect(saved.projects.keys, ['p', 'q']);
     expect(saved.archived, {'q'});
+    expect(saved.colors, {'q': ProjectColor.teal});
+    expect(saved.tags, {'g': 'family'});
     expect(saved.settings, {'day_start': '04:00', 'all_day_reminder_time': '08:00', 'from_the_future': 'x'});
     expect(saved.allDayChanged, now);
   });
@@ -146,6 +151,7 @@ void main() {
     final database = open()
       ..save(
         Saved(
+          tags: const {'g': 'family'},
           entries: [
             task(runs: [run]),
           ],
@@ -155,6 +161,7 @@ void main() {
     final ended = run.copyWith(outcome: RunOutcome.moved, endedAt: now);
     database.save(
       Saved(
+        tags: const {'g': 'family'},
         entries: [
           task(runs: [ended], reminders: []),
         ],
@@ -166,6 +173,7 @@ void main() {
     expect([entry.task.reminders, entry.runs.single.outcome], [isEmpty, RunOutcome.moved]);
     database.save(
       Saved(
+        tags: const {'g': 'family'},
         entries: [
           task(runs: [run]),
         ],
@@ -175,24 +183,62 @@ void main() {
     expect(rows('SELECT deleted_at FROM reminders').single['deleted_at'], isNull, reason: 'Undo brings it back');
   });
 
-  test('TSK-006: two spellings of a tag are one tag, and a tag is tied to an item once', () {
-    Entry tagged(String id, String tag) => Entry(
+  test('TSK-006, DAT-002: a tag is tied to an item once; renamed it stays the same row, deleted it is only marked', () {
+    Entry tagged(String id, {bool still = true}) => Entry(
       id: id,
       title: id,
       sortKey: id,
-      tags: [tag],
+      tags: [if (still) 'g'],
       task: RemindedTask(updatedAt: now),
     );
-    final database = open()..save(Saved(entries: [tagged('a', 'Été'), tagged('b', 'été')]), now: now);
-    database.save(Saved(entries: [tagged('a', 'Été'), tagged('b', 'été')]), now: now);
-    expect(rows('SELECT name FROM tags').single['name'], 'Été');
+    final database = open();
+    for (final name in ['été', 'été', 'hiver']) {
+      database.save(
+        Saved(tags: {'g': name}, entries: [tagged('a'), tagged('b')]),
+        now: now,
+      );
+    }
+    expect(rows('SELECT id, name FROM tags').single.values, ['g', 'hiver']);
     expect(rows('SELECT * FROM item_tags'), hasLength(2));
+    database.save(Saved(entries: [tagged('a', still: false), tagged('b', still: false)]), now: now);
+    expect(rows('SELECT deleted_at FROM tags').single['deleted_at'], now.millisecondsSinceEpoch);
+    expect(open().load().tags, isEmpty);
+    database.save(
+      Saved(tags: const {'h': 'HIVER'}, entries: [tagged('a', still: false)]),
+      now: now,
+    );
+    expect(open().load().tags, {'h': 'HIVER'}, reason: 'the name is free again');
+  });
+
+  test('TSK-005, DAT-005: a deleted project stays as a marked row while an item in Trash still names it', () {
+    Saved state({bool inTrash = true}) => Saved(
+      tags: const {'g': 'family'},
+      entries: [if (inTrash) task(project: 'p').copyWith(deletedAt: (now,))],
+    );
+    final database = open()
+      ..save(
+        Saved(
+          projects: const {'p': 'house'},
+          tags: const {'g': 'family'},
+          entries: [task(project: 'p')],
+        ),
+        now: now,
+      )
+      ..save(state(), now: now);
+    expect(rows('SELECT deleted_at FROM projects').single['deleted_at'], now.millisecondsSinceEpoch);
+    expect(open().load().projects, isEmpty);
+    final later = now.add(const Duration(days: 30));
+    database.save(state(), now: later);
+    expect(rows('SELECT id FROM projects'), hasLength(1));
+    database.save(state(inTrash: false), now: later);
+    expect(rows('SELECT id FROM projects'), isEmpty);
   });
 
   test('UIX-010: an undone capture leaves no row', () {
     final database = open()
       ..save(
         Saved(
+          tags: const {'g': 'family'},
           entries: [
             task(runs: [run], project: 'p'),
           ],
@@ -200,8 +246,8 @@ void main() {
         ),
         now: now,
       );
-    database.save(const Saved(), now: now);
-    for (final table in ['items', 'reminders', 'reminder_runs', 'item_tags', 'projects']) {
+    database.save(const Saved(), now: now, withdrawn: ['p', 'g']);
+    for (final table in ['items', 'reminders', 'reminder_runs', 'item_tags', 'projects', 'tags']) {
       expect(rows('SELECT * FROM $table'), isEmpty, reason: table);
     }
     expect(rows('PRAGMA foreign_key_check'), isEmpty);
@@ -210,7 +256,7 @@ void main() {
   test('REM-011: an action is stored with its effect, or neither is', () {
     final database = open(), action = InboxAction.done('a', at: now, item: 't', run: 'u');
     database.save(
-      Saved(entries: [task()]),
+      Saved(tags: const {'g': 'family'}, entries: [task()]),
       now: now,
       actions: [action],
     );
@@ -218,7 +264,10 @@ void main() {
     final second = InboxAction.done('b', at: now, item: 't', run: 'u');
     expect(
       () => database.save(
-        Saved(entries: [task(title: ' ')]),
+        Saved(
+          tags: const {'g': 'family'},
+          entries: [task(title: ' ')],
+        ),
         now: now,
         actions: [second],
       ),
@@ -227,7 +276,10 @@ void main() {
     expect(database.applied(['a', 'b']), {'a'});
     expect(database.load().entries.single.title, 'call mum');
     database.save(
-      Saved(entries: [task(title: 'call dad')]),
+      Saved(
+        tags: const {'g': 'family'},
+        entries: [task(title: 'call dad')],
+      ),
       now: now,
       actions: [second],
     );
@@ -254,6 +306,7 @@ void main() {
     final database = open()
       ..save(
         Saved(
+          tags: const {'g': 'family'},
           entries: [
             task(),
             task(id: 'other', reminders: const []),
@@ -266,6 +319,7 @@ void main() {
       );
     database.save(
       Saved(
+        tags: const {'g': 'family'},
         entries: [task(id: 'other', reminders: const [])],
       ),
       now: now,
@@ -280,6 +334,7 @@ void main() {
     final database = open()
       ..save(
         Saved(
+          tags: const {'g': 'family'},
           entries: [
             task(runs: [run], reminders: [reminder('r'), reminder('unused')]),
           ],
@@ -288,6 +343,7 @@ void main() {
       );
     final bare = task(runs: [run], reminders: []);
     Saved without() => Saved(
+      tags: const {'g': 'family'},
       entries: [Entry(id: bare.id, title: bare.title, sortKey: bare.sortKey, runs: bare.runs, task: bare.task)],
     );
     List<Object?> left() => [
@@ -306,9 +362,13 @@ void main() {
     TimedReminder reminder(String id) => TimedReminder.relative(id, -30, updatedAt: now);
     final whole = task(runs: [run], reminders: [reminder('r'), reminder('unused')]);
     open()
-      ..save(Saved(entries: [whole]), now: now)
+      ..save(
+        Saved(tags: const {'g': 'family'}, entries: [whole]),
+        now: now,
+      )
       ..save(
         Saved(
+          tags: const {'g': 'family'},
           entries: [
             Entry(
               id: 't',
@@ -324,5 +384,34 @@ void main() {
       );
     expect(rows('SELECT id FROM reminders').single['id'], 'r');
     expect(rows('SELECT id FROM item_tags'), isEmpty);
+  });
+
+  test('DAT-005: the words of what is deleted forever are in no file any more, the search index included', () {
+    Entry named(int i, String title) => Entry(
+      id: '$i',
+      title: title,
+      body: title,
+      sortKey: 'V$i',
+      task: RemindedTask(updatedAt: now),
+    );
+    final others = [for (var i = 0; i < 40; i++) named(i, 'word$i')];
+    bool inFiles(String word) => folder.listSync().whereType<File>().any(
+      (file) => String.fromCharCodes(file.readAsBytesSync()).toLowerCase().contains(word),
+    );
+    final database = open()..save(Saved(entries: [...others, named(50, 'Xylophone'), named(51, 'Quagmire')]), now: now);
+    expect([inFiles('xylophone'), inFiles('quagmire')], [true, true]);
+    database.save(Saved(entries: [...others, named(51, 'Quagmire')]), now: now);
+    // The index leaves out letters that a word shares with the word before it.
+    expect([inFiles('ylophone'), inFiles('quagmire')], [false, true]);
+    final erased = Entry(
+      id: '51',
+      title: '-',
+      sortKey: 'V',
+      task: RemindedTask(updatedAt: now, open: false),
+      deletedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    );
+    database.save(Saved(entries: [...others, erased]), now: now);
+    expect(inFiles('uagmire'), isFalse);
+    expect(rows("SELECT * FROM items_fts WHERE items_fts MATCH 'word3'"), hasLength(1));
   });
 }

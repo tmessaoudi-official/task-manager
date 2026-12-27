@@ -216,6 +216,7 @@ class _Preview extends StatelessWidget {
       if (!draft.isNote && !passed) draft.reminders.isEmpty ? strings.noReminder : format.level(draft.level!),
     ];
     final warnings = [
+      if (session.unarchives(draft.project) case final name?) strings.willUnarchive(name),
       if (passed) strings.passed,
       if (draft.weekdayDiffers) strings.weekdayDiffers(format.dayOfMonth(date!), format.weekday(date.weekday)),
       if (draft.reminderNeedsDate) strings.reminderNeedsDate,

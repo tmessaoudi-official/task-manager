@@ -27,6 +27,8 @@ class Entry {
   final bool isDropped;
   final int priority;
   final int? estimate;
+
+  /// The ids of its tags.
   final List<String> tags;
   final String? projectId, parentId;
   final RemindedTask task;
@@ -48,13 +50,15 @@ class Entry {
     (DateTime?,)? deletedAt,
     (String?,)? projectId,
     (String?,)? parentId,
+    List<String>? tags,
+    (int?,)? estimate,
     bool? isDropped,
   }) => Entry(
     id: id,
     sortKey: sortKey,
     isNote: isNote,
-    estimate: estimate,
-    tags: tags,
+    estimate: estimate == null ? this.estimate : estimate.$1,
+    tags: tags ?? this.tags,
     isDropped: isDropped ?? this.isDropped,
     title: title ?? this.title,
     body: body ?? this.body,

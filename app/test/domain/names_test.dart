@@ -25,4 +25,18 @@ void main() {
     expect(isNameTaken(names, 'Urgent', by: '1'), isFalse);
     expect(isNameTaken(names, 'work', by: '1'), isFalse);
   });
+
+  test('TSK-005, TSK-006: what is wrong with a name is told, and a good one passes', () {
+    const names = {'1': 'urgent'};
+    NameProblem? of(String name, {bool isTag = true, String? by}) => nameProblem(names, name, isTag: isTag, by: by);
+    expect(
+      [of('  '), of(' Urgent '), of('a b'), of('a b', isTag: false)],
+      [NameProblem.empty, NameProblem.taken, NameProblem.notOneWord, null],
+    );
+    expect(
+      [of('x' * 40), of('x' * 41), of('x' * 80, isTag: false), of('x' * 81, isTag: false)],
+      [null, NameProblem.tooLong, null, NameProblem.tooLong],
+    );
+    expect(of('Urgent', by: '1'), isNull);
+  });
 }

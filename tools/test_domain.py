@@ -239,6 +239,16 @@ CASES = [
     ("health", "waits for ever", "seconds: 60", "seconds: 6000"),
     ("health", "passes without exact alarms", "  if (!exactAlarms) return SelfTest.notPermitted;\n", ""),
     ("health", "alarms before channels", "  if (!health.channelsOpen) return FixIt.channelBlocked;\n  if (!health.exactAlarms) return FixIt.noExactAlarms;\n", "  if (!health.exactAlarms) return FixIt.noExactAlarms;\n  if (!health.channelsOpen) return FixIt.channelBlocked;\n"),
+    ("names", "a blank name", "if (text.isEmpty) return NameProblem.empty;", ""),
+    ("names", "a name with blanks around it", "final text = name.trim();", "final text = name;"),
+    ("names", "a tag as long as a project", "isTag ? maxTagName : maxProjectName", "maxProjectName"),
+    ("names", "one letter too many", "text.length > (isTag", "text.length > 1 + (isTag"),
+    ("names", "a tag of two words", "if (isTag && text.contains", "if (!isTag && text.contains"),
+    ("names", "a project of two words", "if (isTag && text.contains", "if (text.contains"),
+    ("names", "a name in use", "isNameTaken(names, text, by: by) ? NameProblem.taken : null", "null"),
+    ("task_edit", "another level does nothing", "(task.copyWith(level: level, updatedAt: now), runs)", "(task, runs)"),
+    ("task_edit", "another level is no write", "task.copyWith(level: level, updatedAt: now)", "task.copyWith(level: level)"),
+    ("task_edit", "the same level is a write", "level == task.level ? (task, runs) : ", ""),
     ("names", "case counts", "other.toLowerCase() == wanted", "other == name"),
     ("names", "a row clashes with itself", "{...names}..remove(by)", "names"),
     ("pasted_text", "empty lines become items", "      if (line.trim().isNotEmpty) line.trim(),", "      line.trim(),"),
@@ -333,7 +343,7 @@ TOGETHER = [("runs", "cancelled returns"), ("runs", "snooze from the press"), ("
 
 
 # An error taken off the list is noticed: the list never gets shorter than this, and no file has less than one for every 25 lines.
-AT_LEAST = 280
+AT_LEAST = 315
 
 
 def too_few():

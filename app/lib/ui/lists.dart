@@ -33,24 +33,36 @@ void openEntry(BuildContext context, Session session, Entry entry) => Navigator.
 /// A row of UIX-004: tick, title, one line of facts. A swipe right completes, a swipe left reschedules (TSK-010), and
 /// the same is there for a tap.
 class EntryRow extends StatelessWidget {
-  const EntryRow({super.key, required this.session, required this.entry, this.nameParent = true});
+  const EntryRow({
+    super.key,
+    required this.session,
+    required this.entry,
+    this.nameParent = true,
+    this.nameProject = true,
+  });
 
   final Session session;
   final Entry entry;
-  final bool nameParent;
+
+  /// Not where the page is named after it.
+  final bool nameParent, nameProject;
 
   @override
   Widget build(BuildContext context) {
     final format = Format(context, session.days), strings = format.strings;
     final task = entry.task, isDone = entry.completedAt != null || entry.isDropped;
     final color = priorityColor(context, entry.priority);
+    // A note shows how it begins, a task only that there is more to read (NTE-004, UIX-004).
+    final preview = entry.isNote
+        ? entry.body.split('\n').map((line) => line.trim()).firstWhere((line) => line.isNotEmpty, orElse: () => '')
+        : '';
     final facts = [
       if (entry.priority < 4) 'P${entry.priority}', // not shown: the mark of UIX-004, the same in every language
       if (task.dueDate case final date?) format.due(date, task.dueMinute),
-      ?session.projects[entry.projectId],
+      if (nameProject) ?session.projects[entry.projectId],
       if (nameParent)
         if (session[entry.parentId ?? ''] case final parent?) strings.partOf(parent.title),
-      for (final tag in entry.tags) '@$tag',
+      for (final tag in session.tagNames(entry)) '@$tag',
       if (!entry.isNote && task.reminders.isNotEmpty && task.level != session.setting(Setting.defaultLevel))
         format.level(task.level),
       if (session.timeHasPassed(entry)) strings.passed,
@@ -77,7 +89,15 @@ class EntryRow extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: isDone ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
       ),
-      subtitle: facts.isEmpty && entry.body.isEmpty
+      subtitle: entry.isNote
+          ? facts.isEmpty && preview.isEmpty
+                ? null
+                : Text(
+                    [preview, facts.join(' · ')].where((line) => line.isNotEmpty).join('\n'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  )
+          : facts.isEmpty && entry.body.isEmpty
           ? null
           : Text.rich(
               TextSpan(
@@ -333,6 +353,20 @@ class _DeliveryLogState extends State<DeliveryLog> {
         );
 }
 
+/// The rows, each with its open sub-tasks under it.
+List<Widget> entryRows(Session session, List<Entry> entries, {bool nameProject = true}) => [
+  for (final entry in entries) ...[
+    EntryRow(session: session, entry: entry, nameProject: nameProject),
+    if (entry.isOpen)
+      for (final sub in session.subtasks(entry.id))
+        if (sub.isOpen)
+          Padding(
+            padding: const EdgeInsets.only(left: 32),
+            child: EntryRow(session: session, entry: sub, nameParent: false, nameProject: nameProject),
+          ),
+  ],
+];
+
 class EntryList extends StatelessWidget {
   const EntryList({super.key, required this.session, required this.entries, required this.empty});
 
@@ -341,22 +375,8 @@ class EntryList extends StatelessWidget {
   final String empty;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    children: [
-      if (entries.isEmpty) Empty(empty),
-      for (final entry in entries) ...[
-        EntryRow(session: session, entry: entry),
-        if (entry.isOpen)
-          for (final sub in session.subtasks(entry.id))
-            if (sub.isOpen)
-              Padding(
-                padding: const EdgeInsets.only(left: 32),
-                child: EntryRow(session: session, entry: sub, nameParent: false),
-              ),
-      ],
-      listEnd,
-    ],
-  );
+  Widget build(BuildContext context) =>
+      ListView(children: [if (entries.isEmpty) Empty(empty), ...entryRows(session, entries), listEnd]);
 }
 
 /// A page of Browse that follows the session.
@@ -397,52 +417,6 @@ class UpcomingList extends StatelessWidget {
           ),
           for (final task in group.tasks) EntryRow(session: session, entry: session[task.id]!),
         ],
-        listEnd,
-      ],
-    );
-  }
-}
-
-class ProjectList extends StatelessWidget {
-  const ProjectList({super.key, required this.session});
-
-  final Session session;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = Strings.of(context);
-    return ListView(
-      children: [
-        if (session.projects.isEmpty) Empty(strings.projectsEmpty),
-        for (final MapEntry(key: id, value: name) in session.projects.entries)
-          ListTile(
-            leading: Icon(session.archived.contains(id) ? Icons.archive_outlined : Icons.folder_outlined),
-            title: Text(name),
-            subtitle: Text(
-              [
-                strings.projectOpen(session.ofProject(id).length),
-                if (session.archived.contains(id)) strings.archived,
-              ].join(' · '),
-            ),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => SessionPage(
-                  session: session,
-                  title: name,
-                  body: (context) =>
-                      EntryList(session: session, entries: session.ofProject(id), empty: strings.projectEmpty),
-                  actions: (context) => [
-                    IconButton(
-                      icon: Icon(session.archived.contains(id) ? Icons.unarchive_outlined : Icons.archive_outlined),
-                      tooltip: session.archived.contains(id) ? strings.unarchive : strings.archive,
-                      onPressed: () => session.setArchived(id, value: !session.archived.contains(id)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         listEnd,
       ],
     );

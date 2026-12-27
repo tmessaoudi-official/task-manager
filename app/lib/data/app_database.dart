@@ -4,6 +4,7 @@ import '../domain/drain.dart';
 import '../domain/entry.dart';
 import '../domain/history.dart';
 import '../domain/nag_plan.dart';
+import '../domain/names.dart';
 import '../domain/ports.dart';
 import '../domain/runs.dart';
 import '../domain/settings.dart';
@@ -27,12 +28,19 @@ class AppDatabase implements Storage {
       db
         ..execute('PRAGMA busy_timeout = 5000')
         ..execute('PRAGMA journal_mode = WAL')
-        ..execute('PRAGMA foreign_keys = ON');
+        ..execute('PRAGMA foreign_keys = ON')
+        ..execute('PRAGMA secure_delete = ON');
       if (version == 0) {
         db
           ..execute('BEGIN IMMEDIATE')
           ..execute(schema)
           ..execute('COMMIT');
+      }
+      // Else the search index only marks a word as gone, and it stays readable in the file (DAT-005).
+      if (db.select("SELECT v FROM items_fts_config WHERE k = 'secure-delete'").firstOrNull?['v'] != 1) {
+        db
+          ..execute("INSERT INTO items_fts (items_fts, rank) VALUES ('secure-delete', 1)")
+          ..execute("INSERT INTO items_fts (items_fts) VALUES ('optimize')");
       }
       return AppDatabase._(db, newId).._read();
     } catch (error) {
@@ -45,7 +53,7 @@ class AppDatabase implements Storage {
 
   /// The columns that this class keeps. The others keep their defaults until a milestone writes them.
   static const _columns = {
-    'projects': ['name', 'sort_key', 'archived_at', 'deleted_at'],
+    'projects': ['name', 'color', 'sort_key', 'archived_at', 'deleted_at'],
     'tags': ['name', 'deleted_at'],
     'items': [
       'kind', 'project_id', 'parent_id', 'title', 'body', 'status', 'priority', 'nag_level', 'sort_key', 'due_kind', //
@@ -82,7 +90,7 @@ class AppDatabase implements Storage {
 
   final Database _db;
 
-  /// For the rows that the domain does not know of: tags and what ties them to an item.
+  /// For the rows that the domain does not know of: what ties a tag to an item.
   final String Function() _newId;
   var _stored = <String, Map<String, _Row>>{};
   DateTime? _allDayChanged;
@@ -121,7 +129,8 @@ class AppDatabase implements Storage {
     }
     final names = _live('tags');
     for (final row in _live('item_tags').values) {
-      if (names[row['tag_id']] case final tag?) (tags[row['item_id']! as String] ??= []).add(tag['name']! as String);
+      final tag = row['tag_id']! as String;
+      if (names.containsKey(tag)) (tags[row['item_id']! as String] ??= []).add(tag);
     }
     final projects = _live('projects').entries.toList()
       ..sort((a, b) => (a.value['sort_key']! as String).compareTo(b.value['sort_key']! as String));
@@ -135,6 +144,12 @@ class AppDatabase implements Storage {
         for (final MapEntry(:key, :value) in projects)
           if (value['archived_at'] != null) key,
       },
+      colors: {
+        for (final MapEntry(:key, :value) in projects)
+          if (ProjectColor.values.byName(value['color']! as String) case final color && != ProjectColor.slate)
+            key: color,
+      },
+      tags: {for (final MapEntry(:key, :value) in names.entries) key: value['name']! as String},
       settings: {for (final MapEntry(:key, :value) in _stored['settings']!.entries) key: value['value']! as String},
       allDayChanged: _allDayChanged,
     );
@@ -217,19 +232,17 @@ class AppDatabase implements Storage {
     Iterable<ItemEvent> events = const [],
     Iterable<String> withdrawn = const [],
   }) {
-    final wanted = _wanted(state, now);
+    final wanted = _wanted(state, now, withdrawn: withdrawn.toSet());
+    final gone = [
+      for (final MapEntry(key: id, value: item) in _stored['items']!.entries)
+        if (item['deleted_at'] != 0 && (wanted['items']![id] ?? _erased)['deleted_at'] == 0) id,
+    ];
     try {
       _db.execute('BEGIN IMMEDIATE');
       for (final table in _columns.keys) {
         _write(table, wanted[table]!, now);
       }
-      _writeHistory(
-        events,
-        withdrawn,
-        gone: _stored['items']!.keys.where(
-          (id) => _stored['items']![id]!['deleted_at'] != 0 && (wanted['items']![id] ?? _erased)['deleted_at'] == 0,
-        ),
-      );
+      _writeHistory(events, withdrawn, gone: gone);
       for (final action in actions) {
         _db.execute('INSERT INTO applied_actions (id, action, applied_at) VALUES (?, ?, ?)', [
           action.id,
@@ -247,6 +260,8 @@ class AppDatabase implements Storage {
       _allDayChanged = now;
     }
     _stored = wanted;
+    // The log of the database holds the old text until it is emptied.
+    if (gone.isNotEmpty) _db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
   }
 
   void _write(String table, Map<String, _Row> wanted, DateTime now) {
@@ -308,7 +323,7 @@ class AppDatabase implements Storage {
 
   /// The rows that say what [state] says. A reminder or a tag that went is marked as deleted (DAT-002); an item that is
   /// not there any more was never meant to be, for only the Undo of a capture takes one away.
-  Map<String, Map<String, _Row>> _wanted(Saved state, DateTime now) {
+  Map<String, Map<String, _Row>> _wanted(Saved state, DateTime now, {required Set<String> withdrawn}) {
     final at = now.millisecondsSinceEpoch;
     final wanted = {for (final table in _columns.keys) table: <String, _Row>{}};
     final stored = _stored;
@@ -319,16 +334,16 @@ class AppDatabase implements Storage {
       final key = old?['sort_key'] as String? ?? (lastKey = keyBetween(lastKey, null));
       wanted['projects']![id] = {
         'name': name,
+        'color': (state.colors[id] ?? ProjectColor.slate).name,
         'sort_key': key,
         'archived_at': state.archived.contains(id) ? (old?['archived_at'] ?? at) : null,
         'deleted_at': null,
       };
     }
 
-    final tagIds = {
-      for (final MapEntry(key: id, value: row) in _live('tags').entries) (row['name']! as String).toLowerCase(): id,
-    };
-    wanted['tags']!.addAll(stored['tags']!);
+    for (final MapEntry(key: id, value: name) in state.tags.entries) {
+      wanted['tags']![id] = {'name': name, 'deleted_at': null};
+    }
     final links = {
       for (final MapEntry(key: id, value: row) in stored['item_tags']!.entries) (row['item_id'], row['tag_id']): id,
     };
@@ -360,9 +375,7 @@ class AppDatabase implements Storage {
         'updated_at': task.updatedAt.millisecondsSinceEpoch,
         'deleted_at': entry.deletedAt?.millisecondsSinceEpoch,
       };
-      for (final name in entry.tags) {
-        final tag = tagIds[name.toLowerCase()] ??= _newId();
-        wanted['tags']![tag] ??= {'name': name, 'deleted_at': null};
+      for (final tag in entry.tags) {
         wanted['item_tags']![links[(id, tag)] ??= _newId()] = {'item_id': id, 'tag_id': tag, 'deleted_at': null};
       }
       for (final reminder in task.reminders) {
@@ -395,6 +408,12 @@ class AppDatabase implements Storage {
         };
       }
     }
+    for (final table in ['projects', 'tags']) {
+      for (final MapEntry(key: id, value: row) in stored[table]!.entries) {
+        if (wanted[table]!.containsKey(id) || withdrawn.contains(id)) continue;
+        wanted[table]![id] = {...row, 'deleted_at': row['deleted_at'] ?? at};
+      }
+    }
     for (final table in ['reminders', 'item_tags']) {
       for (final MapEntry(key: id, value: row) in stored[table]!.entries) {
         if (wanted[table]!.containsKey(id) || !wanted['items']!.containsKey(row['item_id'])) continue;
@@ -424,8 +443,9 @@ class AppDatabase implements Storage {
     final named = {
       for (final run in wanted['reminder_runs']!.values) run['reminder_id'],
       for (final link in wanted['item_tags']!.values) link['tag_id'],
+      for (final item in wanted['items']!.values) item['project_id'],
     };
-    for (final table in ['reminders', 'tags']) {
+    for (final table in ['reminders', 'tags', 'projects']) {
       wanted[table]!.removeWhere((id, row) => isOld(row) && !named.contains(id));
     }
   }

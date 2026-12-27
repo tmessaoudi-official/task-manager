@@ -2,20 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/day_lists.dart';
 import '../l10n/strings.g.dart';
+import 'dialogs.dart';
 import 'format.dart';
 import 'session.dart';
 
 /// Says what an action did and offers its Undo for 5 seconds, or without a limit for a screen reader (UIX-010).
-void _report(ScaffoldMessengerState messenger, Session session, Strings strings, String text) => messenger
-  ..clearSnackBars()
-  ..showSnackBar(
-    SnackBar(
-      content: Text(text),
-      duration: const Duration(seconds: 5),
-      persist: MediaQuery.accessibleNavigationOf(messenger.context),
-      action: SnackBarAction(label: strings.undo, onPressed: session.undo),
-    ),
-  );
+/// Silent when it did nothing; that it could not be saved is said by the shell.
+void _report(ScaffoldMessengerState messenger, Session session, Strings strings, String text) {
+  if (!session.didIt) return;
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 5),
+        persist: MediaQuery.accessibleNavigationOf(messenger.context),
+        action: SnackBarAction(label: strings.undo, onPressed: session.undo),
+      ),
+    );
+}
 
 /// An edit in place has no message of its own; an older Undo would now take back the wrong thing.
 void editQuietly(BuildContext context, VoidCallback edit) {
@@ -62,23 +67,13 @@ Future<bool?> _subtasksToo(BuildContext context, Session session, Entry entry, S
 /// Asks first, for there is no way back (TSK-014).
 Future<void> deleteForever(BuildContext context, Session session, Entry entry) async {
   final messenger = ScaffoldMessenger.of(context), strings = Strings.of(context);
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      content: Text(
-        [
-          strings.deleteForeverText(entry.title),
-          if (session.stillCounts(entry.id)) strings.deleteForeverScores,
-        ].join('\n\n'),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.cancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(strings.deleteForever)),
-      ],
-    ),
-  );
-  if (sure != true) return;
+  final text = [
+    strings.deleteForeverText(entry.title),
+    if (session.stillCounts(entry.id)) strings.deleteForeverScores,
+  ].join('\n\n');
+  if (!await confirm(context, text: text, action: strings.deleteForever)) return;
   session.deleteForever(entry.id);
+  if (!session.didIt) return;
   messenger
     ..clearSnackBars()
     ..showSnackBar(SnackBar(content: Text(strings.deletedForever)));
@@ -88,6 +83,13 @@ void delete(BuildContext context, Session session, Entry entry) {
   session.delete(entry.id);
   final strings = Strings.of(context);
   _report(ScaffoldMessenger.of(context), session, strings, strings.deleted);
+}
+
+/// A copy, and the way to take it back (UIX-005).
+void duplicate(BuildContext context, Session session, Entry entry) {
+  session.duplicate(entry.id);
+  final strings = Strings.of(context);
+  _report(ScaffoldMessenger.of(context), session, strings, strings.duplicated);
 }
 
 void restore(BuildContext context, Session session, Entry entry) {

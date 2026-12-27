@@ -330,4 +330,45 @@ void main() {
     phone.open!(id);
     expect(session.takeOpened(), isNull);
   });
+
+  test('TSK-003: what was closed meanwhile is not dropped or completed again, and nothing is said', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00');
+    phone.waiting.add(InboxAction.done('a', at: at(15, 2), item: id));
+    clock.at = at(15, 5);
+    await session.refresh();
+    session.drop(id);
+    expect([session.takeRefused(), session.didIt, session[id]!.isDropped], [false, false, false]);
+    session.complete(id);
+    expect([session.didIt, session[id]!.completedAt], [false, at(15, 2)]);
+    session.reopen(id);
+    expect(session.didIt, isTrue);
+  });
+
+  test('TSK-014: Delete forever of what is gone or not in Trash does nothing', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00');
+    session.deleteForever(id);
+    expect([session.didIt, session[id]!.title], [false, 'call mum']);
+    session.delete(id);
+    clock.at = clock.at.add(const Duration(days: 30));
+    session.tick();
+    expect(session[id], isNull);
+    expect(session.stillCounts(id), isFalse);
+    session.deleteForever(id);
+    expect([session.didIt, session.takeRefused()], [false, false]);
+  });
+
+  test('UIX-010, DAT-005: what goes from Trash by itself takes an older Undo with it', () async {
+    final session = await start(), id = await capture(session, 'trip');
+    session.capture([session.parse('pack')], parentId: id);
+    final child = session.subtasks(id).single.id;
+    session.delete(id);
+    clock.at = clock.at.add(const Duration(days: 30) - const Duration(seconds: 2));
+    session.restore(child);
+    expect(session.canUndo, isTrue);
+    session.tick();
+    expect(session.canUndo, isTrue, reason: 'nothing has gone yet');
+    clock.at = clock.at.add(const Duration(seconds: 3));
+    session.tick();
+    expect([session.canUndo, session[id], session[child]!.title], [false, null, 'pack']);
+  });
 }

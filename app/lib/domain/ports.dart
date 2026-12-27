@@ -5,6 +5,7 @@ import 'entry.dart';
 import 'health.dart';
 import 'history.dart';
 import 'nag_plan.dart';
+import 'names.dart';
 
 /// All that is kept between two starts of the app.
 class Saved {
@@ -12,6 +13,8 @@ class Saved {
     this.entries = const [],
     this.projects = const {},
     this.archived = const {},
+    this.colors = const {},
+    this.tags = const {},
     this.settings = const {},
     this.allDayChanged,
   });
@@ -21,6 +24,12 @@ class Saved {
   /// Ids to names, in the order of the list.
   final Map<String, String> projects;
   final Set<String> archived;
+
+  /// The projects that have another colour than the first.
+  final Map<String, ProjectColor> colors;
+
+  /// Ids to names.
+  final Map<String, String> tags;
 
   /// Keys of the settings table to their texts, unknown ones included (DAT-011).
   final Map<String, String> settings;
@@ -44,7 +53,8 @@ abstract interface class Storage {
   Saved load();
 
   /// Makes the stored rows say what [state] says, in one transaction with the ids of the [actions] that led to it
-  /// (REM-011), adds [events] to the history and takes those of [withdrawn] out of it. Throws [StorageFailure].
+  /// (REM-011), and adds [events] to the history. The events, projects and tags with an id in [withdrawn] never were;
+  /// any other project or tag that is not there any more is marked as deleted. Throws [StorageFailure].
   void save(
     Saved state, {
     required DateTime now,

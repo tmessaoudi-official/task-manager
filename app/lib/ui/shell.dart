@@ -8,6 +8,7 @@ import '../l10n/strings.g.dart';
 import 'actions.dart';
 import 'format.dart';
 import 'lists.dart';
+import 'places.dart';
 import 'quick_add.dart';
 import 'session.dart';
 import 'settings_page.dart';
@@ -214,6 +215,7 @@ class _ShellState extends State<Shell> {
           strings.notes,
           () => EntryList(session: _session, entries: _session.notes, empty: strings.notesEmpty),
         ),
+        page(Icons.sell_outlined, strings.tags, () => TagList(session: _session)),
         page(
           Icons.check,
           strings.doneList,
@@ -224,6 +226,7 @@ class _ShellState extends State<Shell> {
           strings.droppedList,
           () => EntryList(session: _session, entries: _session.dropped, empty: strings.droppedEmpty),
         ),
+        page(Icons.archive_outlined, strings.archivedProjects, () => ProjectList(session: _session, archived: true)),
         page(Icons.delete_outline, strings.trash, () => TrashList(session: _session)),
         if (!_session.isExample) page(Icons.notifications_outlined, strings.log, () => DeliveryLog(session: _session)),
         page(Icons.settings_outlined, strings.settings, () => SettingsList(session: _session)),

@@ -38,9 +38,15 @@ class TimedReminder {
   final bool enabled;
   final DateTime updatedAt;
 
-  TimedReminder stamped(DateTime now) => switch (offsetMin) {
-    final offset? => TimedReminder.relative(id, offset, updatedAt: now, level: level, enabled: enabled),
-    null => TimedReminder.absolute(id, wall!, updatedAt: now, zone: zone, level: level, enabled: enabled),
+  /// The same time with a level of its own, or with that of the task when [level] is null.
+  TimedReminder withLevel(NagLevel? level) => switch (offsetMin) {
+    final offset? => TimedReminder.relative(id, offset, updatedAt: updatedAt, level: level, enabled: enabled),
+    null => TimedReminder.absolute(id, wall!, updatedAt: updatedAt, zone: zone, level: level, enabled: enabled),
+  };
+
+  TimedReminder stamped(DateTime now, {String? id}) => switch (offsetMin) {
+    final offset? => TimedReminder.relative(id ?? this.id, offset, updatedAt: now, level: level, enabled: enabled),
+    null => TimedReminder.absolute(id ?? this.id, wall!, updatedAt: now, zone: zone, level: level, enabled: enabled),
   };
 }
 
@@ -69,15 +75,16 @@ class RemindedTask {
   final bool open;
   final DateTime updatedAt;
 
-  RemindedTask copyWith({bool? open, List<TimedReminder>? reminders, DateTime? updatedAt}) => RemindedTask(
-    dueDate: dueDate,
-    dueMinute: dueMinute,
-    dueZone: dueZone,
-    level: level,
-    reminders: reminders ?? this.reminders,
-    open: open ?? this.open,
-    updatedAt: updatedAt ?? this.updatedAt,
-  );
+  RemindedTask copyWith({bool? open, NagLevel? level, List<TimedReminder>? reminders, DateTime? updatedAt}) =>
+      RemindedTask(
+        dueDate: dueDate,
+        dueMinute: dueMinute,
+        dueZone: dueZone,
+        level: level ?? this.level,
+        reminders: reminders ?? this.reminders,
+        open: open ?? this.open,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 }
 
 /// The settings that the rules read (section 2.3 of the spec), in minutes after midnight.

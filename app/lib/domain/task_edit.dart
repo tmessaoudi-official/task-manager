@@ -1,5 +1,6 @@
 import 'package:timezone/timezone.dart';
 
+import 'nag_plan.dart';
 import 'runs.dart';
 
 /// A reminder that counts from the due of a task that has none (DAT-010, invariants 2 and 3).
@@ -48,6 +49,10 @@ class TaskEdit {
       _end(counting),
     );
   }
+
+  /// Another level (NAG-002). A reminder that has come keeps the one it came with.
+  (RemindedTask, List<Run>) level(NagLevel level) =>
+      level == task.level ? (task, runs) : (task.copyWith(level: level, updatedAt: now), runs);
 
   /// The reminders as the editor leaves them (REM-020). Those that changed are stamped.
   (RemindedTask, List<Run>) reminders(List<TimedReminder> next) {

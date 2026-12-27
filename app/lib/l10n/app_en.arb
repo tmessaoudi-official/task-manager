@@ -272,14 +272,6 @@
   "levelAlarm": "alarm",
   "subtasks": "Sub-tasks",
   "addSubtask": "Add a sub-task",
-  "estimate": "Estimate: {length}",
-  "@estimate": {
-    "placeholders": {
-      "length": {
-        "type": "String"
-      }
-    }
-  },
   "language": "Language",
   "system": "As on the phone",
   "theme": "Theme",
@@ -336,5 +328,108 @@
         "type": "int"
       }
     }
-  }
+  },
+  "tags": "Tags",
+  "tagsEmpty": "No tag yet. Type @name in a new task.",
+  "addTag": "Add a tag",
+  "removeTag": "Remove the tag {name}",
+  "@removeTag": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newProject": "New project",
+  "rename": "Rename",
+  "name": "Name",
+  "nameEmpty": "Type a name",
+  "nameTooLong": "At most {count} characters",
+  "@nameTooLong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nameOneWord": "A tag is a single word",
+  "nameTaken": "This name is in use",
+  "archivedProjects": "Archived projects",
+  "archivedEmpty": "No archived project",
+  "willUnarchive": "{name} will be unarchived",
+  "@willUnarchive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteProjectText": "Delete the project “{name}”? There is no Undo.",
+  "@deleteProjectText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteProjectItems": "{count, plural, one{What happens to {count} task or note in it?} other{What happens to the {count} tasks and notes in it?}}",
+  "@deleteProjectItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toInbox": "Move to the Inbox",
+  "toTrash": "Move to Trash",
+  "deleteTagText": "Delete the tag “{name}” and take it off everything? There is no Undo.",
+  "@deleteTagText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "redo": "Redo",
+  "bodyTooLong": "A text has at most 100,000 characters. The change was not taken.",
+  "color": "Colour",
+  "colorSlate": "Slate",
+  "colorRed": "Red",
+  "colorOrange": "Orange",
+  "@colorOrange": {
+    "x-same": true
+  },
+  "colorAmber": "Amber",
+  "colorGreen": "Green",
+  "colorTeal": "Teal",
+  "colorBlue": "Blue",
+  "colorViolet": "Violet",
+  "@colorViolet": {
+    "x-same": true
+  },
+  "colorPink": "Pink",
+  "howMany": "How many",
+  "unitMinutes": "minutes",
+  "@unitMinutes": {
+    "x-same": true
+  },
+  "unitHours": "hours",
+  "unitDays": "days",
+  "custom": "Other…",
+  "duplicate": "Duplicate",
+  "duplicated": "Duplicated",
+  "reminderOwn": "At a date and time…",
+  "reminderCustom": "Another time before…",
+  "mostBefore": "At most 28 days before",
+  "mostEstimate": "At most 24 hours",
+  "levelOfTask": "As the task ({level})",
+  "@levelOfTask": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "estimateField": "Estimate",
+  "estimateNone": "No estimate"
 }

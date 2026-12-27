@@ -4,6 +4,7 @@ import '../domain/nag_plan.dart';
 import '../domain/quick_add.dart' show Language;
 import '../domain/settings.dart';
 import 'actions.dart';
+import 'dialogs.dart';
 import 'format.dart';
 import 'lists.dart';
 import 'session.dart';
@@ -22,21 +23,7 @@ class SettingsList extends StatelessWidget {
       title: Text(title),
       subtitle: Text(values[session.setting(setting)]!),
       onTap: () async {
-        final chosen = await showDialog<(T,)>(
-          context: context,
-          builder: (context) => SimpleDialog(
-            title: Text(title),
-            children: [
-              for (final MapEntry(key: value, value: label) in values.entries)
-                ListTile(
-                  title: Text(label),
-                  trailing: value == session.setting(setting) ? const Icon(Icons.check) : null,
-                  selected: value == session.setting(setting),
-                  onTap: () => Navigator.pop(context, (value,)),
-                ),
-            ],
-          ),
-        );
+        final chosen = await chooseOne(context, title: title, values: values, current: session.setting(setting));
         if (chosen != null) session.set(setting, chosen.$1);
       },
     );
