@@ -28,8 +28,9 @@ List<Change> changesOf(Entry? before, Entry after) {
   final was = _due(before), due = _due(after);
   return [
     if (was != due) change(EventKind.rescheduled, was, due),
-    if (before.completedAt == null && after.completedAt != null) change(EventKind.completed),
-    if (before.completedAt != null && after.completedAt == null) change(EventKind.reopened),
+    if (before.isOpen && after.completedAt != null) change(EventKind.completed),
+    if (before.isOpen && after.isDropped) change(EventKind.dropped),
+    if (!before.isOpen && after.isOpen) change(EventKind.reopened),
   ];
 }
 

@@ -5,13 +5,26 @@ import 'package:nagdone/domain/runs.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 2, 10);
-  Entry entry({DateTime? due, int? minute, DateTime? completed, DateTime? deleted, String title = 'call mum'}) => Entry(
+  Entry entry({
+    DateTime? due,
+    int? minute,
+    DateTime? completed,
+    DateTime? deleted,
+    bool dropped = false,
+    String title = 'call mum',
+  }) => Entry(
     id: 'i',
     title: title,
     sortKey: 'V',
-    task: RemindedTask(updatedAt: now, dueDate: due, dueMinute: minute, open: completed == null && deleted == null),
+    task: RemindedTask(
+      updatedAt: now,
+      dueDate: due,
+      dueMinute: minute,
+      open: completed == null && deleted == null && !dropped,
+    ),
     completedAt: completed,
     deletedAt: deleted,
+    isDropped: dropped,
   );
   final day = DateTime.utc(2026, 12, 28);
 
@@ -22,9 +35,18 @@ void main() {
     expect(changesOf(entry(), entry(title: 'call dad')), isEmpty);
   });
 
+  test('TSK-003: dropped, opened again, and back from Trash as it was', () {
+    expect(changesOf(entry(), entry(dropped: true)), [(kind: EventKind.dropped, from: null, to: null)]);
+    expect(changesOf(entry(dropped: true), entry()), [(kind: EventKind.reopened, from: null, to: null)]);
+    expect(changesOf(entry(dropped: true, deleted: now), entry(dropped: true)), [
+      (kind: EventKind.restored, from: null, to: null),
+    ]);
+  });
+
   test('TSK-014: Trash is no event of its own, coming back is one, whatever the state of the task', () {
     expect(changesOf(entry(), entry(deleted: now)), isEmpty);
     expect(changesOf(entry(completed: now), entry(deleted: now)), isEmpty);
+    expect(changesOf(entry(deleted: now), entry(deleted: now, title: 'moved with its parent')), isEmpty);
     expect(changesOf(entry(deleted: now), entry()), [(kind: EventKind.restored, from: null, to: null)]);
     expect(changesOf(entry(deleted: now, completed: now), entry(completed: now)), [
       (kind: EventKind.restored, from: null, to: null),

@@ -198,11 +198,11 @@ void main() {
       await look('16-browse');
       for (final (index, page)
           in (french
-                  ? ['À venir', 'Projets', 'Notes', 'Terminé', 'Corbeille', 'Réglages']
-                  : ['Upcoming', 'Projects', 'Notes', 'Done', 'Trash', 'Settings'])
+                  ? ['À venir', 'Projets', 'Notes', 'Terminé', 'Abandonné', 'Corbeille', 'Réglages']
+                  : ['Upcoming', 'Projects', 'Notes', 'Done', 'Dropped', 'Trash', 'Settings'])
               .indexed) {
         await tap(find.text(page));
-        await look('${17 + index}-${['upcoming', 'projects', 'notes', 'done', 'trash', 'settings'][index]}');
+        await look('${17 + index}-${['upcoming', 'projects', 'notes', 'done', 'dropped', 'trash', 'settings'][index]}');
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
@@ -219,7 +219,17 @@ void main() {
       expect(session.done, hasLength(2));
       await tap(find.text(say('Undo', 'Annuler')));
       expect(session.done, isEmpty);
-      await tap(find.byTooltip(say('Delete', 'Supprimer')));
+      await tap(find.byType(PopupMenuButton<void Function()>));
+      await look('23b-menu');
+      await tap(find.text(say('Drop', 'Abandonner')));
+      await look('23c-drop-too');
+      await tap(find.text(say('Yes', 'Oui')));
+      expect(session.dropped, hasLength(2));
+      await look('23d-dropped', contrast: false);
+      await tap(find.text(say('Undo', 'Annuler')));
+      expect(session.dropped, isEmpty);
+      await tap(find.byType(PopupMenuButton<void Function()>));
+      await tap(find.text(say('Delete', 'Supprimer')));
       expect(session.trash, hasLength(2));
       await look('24-deleted');
       await tap(find.text(say('Browse', 'Parcourir')).last);
@@ -230,6 +240,13 @@ void main() {
       await look('26-restored', contrast: false);
       await tap(find.text(say('Undo', 'Annuler')));
       expect(session.trash, hasLength(2));
+      await tap(find.byTooltip(say('Delete forever', 'Supprimer définitivement')).first);
+      await look('26b-delete-forever');
+      await tap(find.text(say('Cancel', 'Retour')));
+      expect(session.trash, hasLength(2));
+      await tap(find.byTooltip(say('Delete forever', 'Supprimer définitivement')).first);
+      await tap(find.text(say('Delete forever', 'Supprimer définitivement')));
+      expect(session.trash, hasLength(1));
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 

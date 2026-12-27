@@ -66,6 +66,20 @@ class AppDatabase implements Storage {
   static const _created = {'projects', 'tags', 'items', 'item_tags', 'reminders', 'reminder_runs'};
   static const _updated = {'projects', 'tags', 'items', 'reminders', 'reminder_runs', 'settings'};
 
+  /// The mark of an item of which only the reminders that count are left (DAT-005).
+  static const _Row _erased = {'deleted_at': 0};
+
+  /// Where the text or the history of an item lives outside its own row.
+  static const _hanging = [
+    ('item_events', 'item_id'),
+    ('item_links', 'from_item_id'),
+    ('item_links', 'to_item_id'),
+    ('time_entries', 'item_id'),
+    ('note_suggestions', 'note_id'),
+    ('note_suggestions', 'task_id'),
+    ('suggestions', 'subject_id'),
+  ];
+
   final Database _db;
 
   /// For the rows that the domain does not know of: tags and what ties them to an item.
@@ -140,6 +154,7 @@ class AppDatabase implements Storage {
     runs: runs,
     completedAt: _instant(row['completed_at']),
     deletedAt: _instant(row['deleted_at']),
+    isDropped: row['status'] == 'dropped',
     task: RemindedTask(
       updatedAt: _instant(row['updated_at'])!,
       dueDate: _date(row['due_date']),
@@ -208,7 +223,13 @@ class AppDatabase implements Storage {
       for (final table in _columns.keys) {
         _write(table, wanted[table]!, now);
       }
-      _writeHistory(events, withdrawn, gone: _stored['items']!.keys.where((id) => !wanted['items']!.containsKey(id)));
+      _writeHistory(
+        events,
+        withdrawn,
+        gone: _stored['items']!.keys.where(
+          (id) => _stored['items']![id]!['deleted_at'] != 0 && (wanted['items']![id] ?? _erased)['deleted_at'] == 0,
+        ),
+      );
       for (final action in actions) {
         _db.execute('INSERT INTO applied_actions (id, action, applied_at) VALUES (?, ?, ?)', [
           action.id,
@@ -261,14 +282,17 @@ class AppDatabase implements Storage {
     }
   }
 
-  /// The history is only added to, and not read here: it grows for as long as the app is used. What a removed item left
-  /// goes with it (UIX-010).
+  /// The history is only added to, and not read here: it grows for as long as the app is used. What hangs on
+  /// an item that is removed or erased goes with it (UIX-010, DAT-005).
   void _writeHistory(Iterable<ItemEvent> events, Iterable<String> withdrawn, {required Iterable<String> gone}) {
     for (final id in withdrawn) {
       _db.execute('DELETE FROM item_events WHERE id = ?', [id]);
     }
     for (final id in gone) {
-      _db.execute('DELETE FROM item_events WHERE item_id = ?', [id]);
+      for (final (table, column) in _hanging) {
+        _db.execute('DELETE FROM $table WHERE $column = ?', [id]);
+      }
+      _db.execute('UPDATE reviews SET first_step_item_id = NULL WHERE first_step_item_id = ?', [id]);
     }
     for (final ItemEvent(:id, :item, :at, :change) in events) {
       _db.execute('INSERT INTO item_events (id, item_id, at, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?, ?)', [
@@ -316,7 +340,11 @@ class AppDatabase implements Storage {
         'parent_id': entry.parentId,
         'title': entry.title,
         'body': entry.body,
-        'status': entry.completedAt == null ? 'open' : 'done',
+        'status': entry.isDropped
+            ? 'dropped'
+            : entry.completedAt == null
+            ? 'open'
+            : 'done',
         'priority': entry.priority,
         'nag_level': task.level.name,
         'sort_key': entry.sortKey,
@@ -373,6 +401,7 @@ class AppDatabase implements Storage {
         wanted[table]![id] = {...row, 'deleted_at': row['deleted_at'] ?? at};
       }
     }
+    _purge(wanted, before: now.subtract(const Duration(days: 30)).millisecondsSinceEpoch);
     final perDevice = {
       for (final setting in Setting.all)
         if (setting.perDevice) setting.key,
@@ -384,6 +413,21 @@ class AppDatabase implements Storage {
       };
     }
     return wanted;
+  }
+
+  /// Takes out what was deleted before [before], or hung on an erased item, once nothing refers to it (DAT-005).
+  static void _purge(Map<String, Map<String, _Row>> wanted, {required int before}) {
+    bool isOld(_Row row) =>
+        row['deleted_at'] != null &&
+        ((row['deleted_at']! as int) <= before || wanted['items']![row['item_id']]?['deleted_at'] == 0);
+    wanted['item_tags']!.removeWhere((_, row) => isOld(row));
+    final named = {
+      for (final run in wanted['reminder_runs']!.values) run['reminder_id'],
+      for (final link in wanted['item_tags']!.values) link['tag_id'],
+    };
+    for (final table in ['reminders', 'tags']) {
+      wanted[table]!.removeWhere((id, row) => isOld(row) && !named.contains(id));
+    }
   }
 
   static String _later(String? last, String key) => last == null || key.compareTo(last) > 0 ? key : last;

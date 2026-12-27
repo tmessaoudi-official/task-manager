@@ -274,4 +274,55 @@ void main() {
       {'id': 'of other'},
     ]);
   });
+
+  test('DAT-005: a removed reminder or tag goes after 30 days, unless something still names it', () {
+    TimedReminder reminder(String id) => TimedReminder.relative(id, -30, updatedAt: now);
+    final database = open()
+      ..save(
+        Saved(
+          entries: [
+            task(runs: [run], reminders: [reminder('r'), reminder('unused')]),
+          ],
+        ),
+        now: now,
+      );
+    final bare = task(runs: [run], reminders: []);
+    Saved without() => Saved(
+      entries: [Entry(id: bare.id, title: bare.title, sortKey: bare.sortKey, runs: bare.runs, task: bare.task)],
+    );
+    List<Object?> left() => [
+      for (final table in ['reminders', 'item_tags', 'tags']) rows('SELECT id FROM $table').length,
+    ];
+    database.save(without(), now: now);
+    expect(left(), [2, 1, 1], reason: 'only marked');
+    database.save(without(), now: now.add(const Duration(days: 30) - const Duration(milliseconds: 1)));
+    expect(left(), [2, 1, 1]);
+    database.save(without(), now: now.add(const Duration(days: 30)));
+    expect(left(), [1, 0, 1], reason: 'a run names the first reminder, and the tag was never deleted');
+    expect(rows('SELECT id FROM reminders').single['id'], 'r');
+  });
+
+  test('DAT-005: an erased item keeps only the reminders of its runs, at once', () {
+    TimedReminder reminder(String id) => TimedReminder.relative(id, -30, updatedAt: now);
+    final whole = task(runs: [run], reminders: [reminder('r'), reminder('unused')]);
+    open()
+      ..save(Saved(entries: [whole]), now: now)
+      ..save(
+        Saved(
+          entries: [
+            Entry(
+              id: 't',
+              title: '-',
+              sortKey: 'V',
+              runs: whole.runs,
+              task: whole.task.copyWith(open: false, reminders: [reminder('r')]),
+              deletedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+            ),
+          ],
+        ),
+        now: now,
+      );
+    expect(rows('SELECT id FROM reminders').single['id'], 'r');
+    expect(rows('SELECT id FROM item_tags'), isEmpty);
+  });
 }

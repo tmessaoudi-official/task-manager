@@ -42,7 +42,7 @@ class EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final format = Format(context, session.days), strings = format.strings;
-    final task = entry.task, isDone = entry.completedAt != null;
+    final task = entry.task, isDone = entry.completedAt != null || entry.isDropped;
     final color = priorityColor(context, entry.priority);
     final facts = [
       if (entry.priority < 4) 'P${entry.priority}', // not shown: the mark of UIX-004, the same in every language
@@ -58,6 +58,12 @@ class EntryRow extends StatelessWidget {
     final row = ListTile(
       leading: entry.isNote
           ? const SizedBox.square(dimension: 48, child: Icon(Icons.notes))
+          : entry.isDropped
+          ? IconButton(
+              icon: const Icon(Icons.do_not_disturb_on_outlined),
+              tooltip: strings.reopen,
+              onPressed: () => toggleDone(context, session, entry),
+            )
           : Checkbox(
               value: isDone,
               semanticLabel: isDone ? strings.reopen : strings.complete,
@@ -458,7 +464,17 @@ class TrashList extends StatelessWidget {
           ListTile(
             title: Text(entry.title),
             subtitle: Text(strings.daysLeft(daysLeftInTrash(entry.deletedAt!, session.now))),
-            trailing: TextButton(onPressed: () => restore(context, session, entry), child: Text(strings.restore)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(onPressed: () => restore(context, session, entry), child: Text(strings.restore)),
+                IconButton(
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  tooltip: strings.deleteForever,
+                  onPressed: () => deleteForever(context, session, entry),
+                ),
+              ],
+            ),
           ),
       ],
     );

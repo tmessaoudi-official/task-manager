@@ -25,26 +25,63 @@ void editQuietly(BuildContext context, VoidCallback edit) {
 
 Future<void> toggleDone(BuildContext context, Session session, Entry entry) async {
   final messenger = ScaffoldMessenger.of(context), strings = Strings.of(context);
-  if (entry.completedAt != null) {
+  if (!entry.isOpen) {
     session.reopen(entry.id);
     return _report(messenger, session, strings, strings.reopened);
   }
-  final open = session.openSubtasks(entry.id);
-  final all = open == 0
-      ? false
-      : await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            content: Text(strings.subtasksToo(open)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.no)),
-              FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(strings.yes)),
-            ],
-          ),
-        );
+  final all = await _subtasksToo(context, session, entry, strings.subtasksToo);
   if (all == null) return;
   session.complete(entry.id, all: all);
   _report(messenger, session, strings, strings.completed);
+}
+
+Future<void> drop(BuildContext context, Session session, Entry entry) async {
+  final messenger = ScaffoldMessenger.of(context), strings = Strings.of(context);
+  final all = await _subtasksToo(context, session, entry, strings.subtasksDropToo);
+  if (all == null) return;
+  session.drop(entry.id, all: all);
+  _report(messenger, session, strings, strings.dropped);
+}
+
+/// Whether the open sub-tasks go along (TSK-004); null when the user goes back.
+Future<bool?> _subtasksToo(BuildContext context, Session session, Entry entry, String Function(int) question) async {
+  final open = session.openSubtasks(entry.id), strings = Strings.of(context);
+  if (open == 0) return false;
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      content: Text(question(open)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.no)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(strings.yes)),
+      ],
+    ),
+  );
+}
+
+/// Asks first, for there is no way back (TSK-014).
+Future<void> deleteForever(BuildContext context, Session session, Entry entry) async {
+  final messenger = ScaffoldMessenger.of(context), strings = Strings.of(context);
+  final sure = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      content: Text(
+        [
+          strings.deleteForeverText(entry.title),
+          if (session.stillCounts(entry.id)) strings.deleteForeverScores,
+        ].join('\n\n'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(strings.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(strings.deleteForever)),
+      ],
+    ),
+  );
+  if (sure != true) return;
+  session.deleteForever(entry.id);
+  messenger
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(strings.deletedForever)));
 }
 
 void delete(BuildContext context, Session session, Entry entry) {

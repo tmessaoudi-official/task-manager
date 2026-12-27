@@ -219,6 +219,11 @@ class _ShellState extends State<Shell> {
           strings.doneList,
           () => EntryList(session: _session, entries: _session.done, empty: strings.doneEmpty),
         ),
+        page(
+          Icons.do_not_disturb_on_outlined,
+          strings.droppedList,
+          () => EntryList(session: _session, entries: _session.dropped, empty: strings.droppedEmpty),
+        ),
         page(Icons.delete_outline, strings.trash, () => TrashList(session: _session)),
         if (!_session.isExample) page(Icons.notifications_outlined, strings.log, () => DeliveryLog(session: _session)),
         page(Icons.settings_outlined, strings.settings, () => SettingsList(session: _session)),

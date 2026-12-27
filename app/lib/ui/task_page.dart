@@ -50,13 +50,19 @@ class _TaskPageState extends State<TaskPage> {
                 label: Text(entry.isOpen ? strings.complete : strings.reopen),
                 onPressed: () => toggleDone(context, _session, entry),
               ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: strings.delete,
-              onPressed: () {
-                Navigator.pop(context);
-                delete(context, _session, entry);
-              },
+            PopupMenuButton<void Function()>(
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                if (!entry.isNote && entry.isOpen)
+                  PopupMenuItem(value: () => drop(context, _session, entry), child: Text(strings.drop)),
+                PopupMenuItem(
+                  value: () {
+                    Navigator.pop(context);
+                    delete(context, _session, entry);
+                  },
+                  child: Text(strings.delete),
+                ),
+              ],
             ),
           ],
         ),

@@ -123,6 +123,29 @@
   },
   "complete": "Complete",
   "reopen": "Reopen",
+  "drop": "Drop",
+  "dropped": "Dropped",
+  "droppedList": "Dropped",
+  "droppedEmpty": "Nothing dropped",
+  "subtasksDropToo": "{count, plural, one{Drop the {count} open sub-task too?} other{Drop the {count} open sub-tasks too?}}",
+  "@subtasksDropToo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteForever": "Delete forever",
+  "deleteForeverText": "“{title}” and everything written in it are lost for good. There is no undo.",
+  "@deleteForeverText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteForeverScores": "Its reminders still count in your scores for up to 90 days.",
+  "deletedForever": "Deleted forever",
   "subtasksToo": "{count, plural, one{Complete the {count} open sub-task too?} other{Complete the {count} open sub-tasks too?}}",
   "@subtasksToo": {
     "placeholders": {

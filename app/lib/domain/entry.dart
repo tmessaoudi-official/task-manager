@@ -17,10 +17,14 @@ class Entry {
     this.runs = const [],
     this.completedAt,
     this.deletedAt,
+    this.isDropped = false,
   });
 
   final String id, title, sortKey, body;
   final bool isNote;
+
+  /// Closed without being done; it stays in the history (TSK-003).
+  final bool isDropped;
   final int priority;
   final int? estimate;
   final List<String> tags;
@@ -29,7 +33,10 @@ class Entry {
   final List<Run> runs;
   final DateTime? completedAt, deletedAt;
 
-  bool get isOpen => completedAt == null && deletedAt == null;
+  bool get isOpen => completedAt == null && deletedAt == null && !isDropped;
+
+  /// Only a row for the scores is left of it (DAT-005).
+  bool get isErased => deletedAt?.millisecondsSinceEpoch == 0;
 
   Entry copyWith({
     String? title,
@@ -41,12 +48,14 @@ class Entry {
     (DateTime?,)? deletedAt,
     (String?,)? projectId,
     (String?,)? parentId,
+    bool? isDropped,
   }) => Entry(
     id: id,
     sortKey: sortKey,
     isNote: isNote,
     estimate: estimate,
     tags: tags,
+    isDropped: isDropped ?? this.isDropped,
     title: title ?? this.title,
     body: body ?? this.body,
     priority: priority ?? this.priority,

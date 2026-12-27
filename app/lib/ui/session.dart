@@ -13,6 +13,7 @@ import '../domain/item_tree.dart';
 import '../domain/nag_plan.dart';
 import '../domain/names.dart';
 import '../domain/ports.dart';
+import '../domain/purge.dart';
 import '../domain/quick_add.dart';
 import '../domain/runs.dart';
 import '../domain/settings.dart';
@@ -110,7 +111,7 @@ class Session extends ChangeNotifier {
         .fold(null, (first, run) => first == null || run.scheduledAt.isBefore(first) ? run.scheduledAt : first),
   );
 
-  Iterable<ListedTask> get _tasks => _present.where((entry) => !entry.isNote).map(listed);
+  Iterable<ListedTask> get _tasks => _present.where((entry) => !entry.isNote && !entry.isDropped).map(listed);
   Map<TodayGroup, List<ListedTask>> get today => days.today(_tasks);
   List<UpcomingGroup> get upcoming => days.upcoming(_tasks);
 
@@ -127,6 +128,8 @@ class Session extends ChangeNotifier {
   List<Entry> get notes => _sorted((entry) => entry.isNote);
   List<Entry> get done =>
       _sorted((entry) => entry.completedAt != null)..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+  List<Entry> get dropped =>
+      _sorted((entry) => entry.isDropped)..sort((a, b) => b.task.updatedAt.compareTo(a.task.updatedAt));
   List<Entry> ofProject(String id) => _sorted((entry) => entry.projectId == id && entry.isOpen && !_isUnderOpen(entry));
   List<Entry> subtasks(String id) => _sorted((entry) => entry.parentId == id);
   List<Entry> get trash => _entries.values.where((entry) => isInTrash(entry.deletedAt, now)).toList();
@@ -295,13 +298,38 @@ class Session extends ChangeNotifier {
     );
   }
 
-  void _passAll() => _entries.updateAll((_, entry) => entry.deletedAt == null ? _passed(entry) : entry);
+  void _passAll() {
+    _purge([
+      for (final entry in _entries.values)
+        if (isPurgeDue(entry, now)) entry.id,
+    ]);
+    _entries.updateAll((_, entry) => entry.deletedAt == null ? _passed(entry) : entry);
+  }
 
-  Entry _closed(Entry entry, RunEnd end, {bool deleted = false}) => entry.copyWith(
+  Entry? _leftOf(String id) => leftOf(_entries[id]!, now: now, zone: zone, dayStart: setting(Setting.dayStart));
+
+  /// Whether reminders of the item stay for the scores when it is deleted for good.
+  bool stillCounts(String id) => _leftOf(id) != null;
+
+  void _purge(List<String> ids) {
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      final left = _leftOf(id);
+      left == null ? _entries.remove(id) : _entries[id] = left;
+    }
+    _entries.updateAll((_, entry) => ids.contains(entry.parentId) ? entry.copyWith(parentId: (null,)) : entry);
+  }
+
+  /// There is no way back, so the screen asks first (TSK-014).
+  void deleteForever(String id) {
+    _undo = null;
+    _purge([id]);
+    _changed();
+  }
+
+  Entry _closed(Entry entry, RunEnd end) => entry.copyWith(
     task: entry.task.copyWith(open: false, updatedAt: now),
     runs: _rules(entry).end(entry.runs, end),
-    completedAt: deleted ? null : (now,),
-    deletedAt: deleted ? (now,) : null,
   );
 
   ItemTree get _tree => ItemTree([
@@ -310,7 +338,7 @@ class Session extends ChangeNotifier {
         id: entry.id,
         parentId: entry.parentId,
         projectId: entry.projectId,
-        isOpen: entry.completedAt == null,
+        isOpen: entry.completedAt == null && !entry.isDropped,
         isNote: entry.isNote,
         deletedAt: entry.deletedAt,
       ),
@@ -320,23 +348,33 @@ class Session extends ChangeNotifier {
 
   /// Completes the task and, when [all] is set, its open sub-tasks with it (TSK-004).
   void complete(String id, {bool all = false}) => _write([
-    _closed(_entries[id]!, RunEnd.done),
-    if (all)
-      for (final item in _tree.openSubtasks(id)) _closed(_entries[item.id]!, RunEnd.done),
+    for (final entry in _withSubtasks(id, all: all)) _closed(entry, RunEnd.done).copyWith(completedAt: (now,)),
   ]);
+
+  /// Closes the task without its being done, with its open sub-tasks when [all] is set (TSK-003, TSK-004).
+  void drop(String id, {bool all = false}) =>
+      _write([for (final entry in _withSubtasks(id, all: all)) _closed(entry, RunEnd.drop).copyWith(isDropped: true)]);
+
+  Iterable<Entry> _withSubtasks(String id, {required bool all}) => [
+    _entries[id]!,
+    if (all)
+      for (final item in _tree.openSubtasks(id)) _entries[item.id]!,
+  ];
 
   void reopen(String id) {
     final entry = _entries[id]!;
     _write([
       entry.copyWith(
         completedAt: (null,),
+        isDropped: false,
         task: entry.task.copyWith(open: true, updatedAt: now),
       ),
     ]);
   }
 
-  void delete(String id) =>
-      _write([for (final item in _tree.delete(id, now)) _closed(_entries[item.id]!, RunEnd.drop, deleted: true)]);
+  void delete(String id) => _write([
+    for (final item in _tree.delete(id, now)) _closed(_entries[item.id]!, RunEnd.changed).copyWith(deletedAt: (now,)),
+  ]);
 
   void restore(String id) => _write([
     for (final item in _tree.restore(id))
@@ -344,7 +382,7 @@ class Session extends ChangeNotifier {
         deletedAt: (null,),
         projectId: (item.projectId,),
         parentId: (item.parentId,),
-        task: _entries[item.id]!.task.copyWith(open: _entries[item.id]!.completedAt == null, updatedAt: now),
+        task: _entries[item.id]!.task.copyWith(open: item.isOpen, updatedAt: now),
       ),
   ]);
 
@@ -550,7 +588,7 @@ class Session extends ChangeNotifier {
   }
 
   String? titleOfRun(String id) =>
-      _entries.values.where((entry) => entry.runs.any((run) => run.id == id)).firstOrNull?.title;
+      _entries.values.where((entry) => !entry.isErased && entry.runs.any((run) => run.id == id)).firstOrNull?.title;
 
   /// Ends when nothing more is on its way to the phone.
   Future<void> get settled async {

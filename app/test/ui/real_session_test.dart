@@ -228,6 +228,80 @@ void main() {
     expect(history(), told);
   });
 
+  test('TSK-003, TSK-004: a dropped task is in no list but its own, and can be opened again', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00');
+    session.capture([session.parse('find her number 14:00')], parentId: id);
+    session.drop(id, all: true);
+    await session.settled;
+    expect([session.today, session.inbox, session.upcoming, session.done, phone.armed], everyElement(isEmpty));
+    final again = await start();
+    expect(again.dropped, hasLength(2));
+    expect(again.dropped.expand((entry) => entry.runs).map((run) => run.outcome).toSet(), {RunOutcome.cancelled});
+    again.reopen(id);
+    await again.settled;
+    expect([again.dropped.single.title, times().first], ['find her number', at(15, 0)]);
+    expect(history().toSet(), {'10:00 created', '10:00 dropped', '10:00 reopened'});
+  });
+
+  test('NAG-013: after its reminder came, a dropped task let it go and a deleted one moved it', () async {
+    final session = await start();
+    final a = await capture(session, 'one 10:01'), b = await capture(session, 'two 10:01');
+    clock.at = at(10, 5);
+    session
+      ..drop(a)
+      ..delete(b);
+    expect([session[a]!.runs.single.outcome, session[b]!.runs.single.outcome], [RunOutcome.released, RunOutcome.moved]);
+  });
+
+  /// How many rows of [table] there are.
+  int count(String table) {
+    final raw = sqlite3.open('${folder.path}/app.db');
+    try {
+      return raw.select('SELECT count(*) AS n FROM $table').first['n'] as int;
+    } finally {
+      raw.close();
+    }
+  }
+
+  test('DAT-005, TSK-014: Delete forever leaves no word, and no way back', () async {
+    final session = await start(), id = await capture(session, 'call mum 15:00 @phone');
+    session.capture([session.parse('find her number')], parentId: id);
+    final sub = session.subtasks(id).single.id;
+    session
+      ..delete(id)
+      ..deleteForever(id);
+    expect([session.takeRefused(), session.canUndo, session[id], session[sub]!.parentId], [false, false, null, null]);
+    expect([count('items'), count('reminders'), count('reminder_runs'), count('item_tags')], [1, 0, 0, 0]);
+    expect((await start()).trash.single.id, sub);
+  });
+
+  test('DAT-005, INS-002: a reminder that counts outlives the text by 90 days', () async {
+    final session = await start(), id = await capture(session, 'call mum 10:01 @phone');
+    session.edit(id, body: 'her number');
+    clock.at = at(10, 5);
+    session
+      ..complete(id)
+      ..delete(id)
+      ..deleteForever(id);
+    expect(session.takeRefused(), isFalse);
+    var again = await start();
+    expect([again.trash, again.done, again.inbox, history()], everyElement(isEmpty));
+    expect([again[id]!.title, again[id]!.body, again[id]!.runs.single.outcome], ['-', '', RunOutcome.kept]);
+    clock.at = DateTime.utc(2027, 3, 3);
+    again = await start();
+    expect([again[id], count('items'), count('reminders'), count('reminder_runs')], [null, 0, 0, 0]);
+  });
+
+  test('DAT-005: what is older than 30 days in Trash goes by itself, and not a minute before', () async {
+    final session = await start(), id = await capture(session, 'call mum');
+    session.delete(id);
+    clock.at = clock.at.add(const Duration(days: 30) - const Duration(minutes: 1));
+    expect((await start()).trash, hasLength(1));
+    clock.at = clock.at.add(const Duration(minutes: 1));
+    await start();
+    expect([count('items'), count('item_events')], [0, 0]);
+  });
+
   test('DAT-010: a refused change leaves no event, and none for the next change', () async {
     final session = await start();
     session.capture([session.parse('call mum')], body: 'x' * 100001);

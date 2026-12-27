@@ -16,5 +16,10 @@ void main() {
     expect([entry.isOpen, done.isOpen, gone.isOpen], [true, false, false]);
     expect(done.copyWith(completedAt: (null,)).isOpen, isTrue);
     expect(gone.copyWith(title: 'b').isOpen, isFalse);
+    final dropped = entry.copyWith(isDropped: true);
+    expect(
+      [dropped.isOpen, dropped.copyWith(title: 'b').isOpen, dropped.copyWith(isDropped: false).isOpen],
+      [false, false, true],
+    );
   });
 }
