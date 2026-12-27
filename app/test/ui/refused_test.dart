@@ -153,4 +153,26 @@ void main() {
     expect(await offered('trip\n${('y' * 400 + '\n') * 49}'), [true, true]);
     expect(await offered('trip\n${'z' * 100001}'), [false, false]);
   });
+
+  testWidgets('TSK-004, NAG-002: a sub-task typed as a note keeps its date and the usual level', (tester) async {
+    final session = Session(clock: MovingClock(), zone: UTC)
+      ..set(Setting.onboardingDone, true)
+      ..set(Setting.language, Language.en);
+    session.capture([session.parse('trip')]);
+    final trip = session.inbox.single.id;
+    await tester.pumpWidget(NagdoneApp(session: session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.inbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('trip'));
+    await tester.pumpAndSettle();
+    final field = find.widgetWithText(TextField, 'Add a sub-task');
+    await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(field, '// milk tomorrow 15:00');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final milk = session.subtasks(trip).single;
+    expect([milk.title, milk.isNote, milk.task.dueMinute, milk.runs.length], ['milk', false, 15 * 60, 1]);
+    expect(milk.task.level, session.setting(Setting.defaultLevel));
+  });
 }
