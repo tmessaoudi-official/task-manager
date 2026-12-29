@@ -114,4 +114,4 @@ double counting in a "what if"; "ask once" with nothing that remembers it.
 
 - Maximum imagination: every brainstorm holds one unconventional option. No AI service in any phase. [Ruled: user 2026-11-29]
 - Good practices are the floor: what we write follows best practice, whatever stands there already. [Ruled: user 2026-10-03]
-- Certification: `advisor()` at each gate, one panel with these lenses at a milestone's end. [Ruled: user 2026-12-23]
+- Certification: one fresh reviewer at each gate, two for a risky change, one panel with these lenses at a milestone's end. [Ruled: user 2026-12-23 and 2026-12-26]

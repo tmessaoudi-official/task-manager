@@ -17,11 +17,12 @@ The spec decides what the app does: [`docs/spec/`](docs/spec/README.md). Where t
   twenty emulator jobs, about 40 minutes.
 - **People keep data in it now**: a change of `docs/spec/schema.sql` needs a new version and a migration (DAT-007), never an edit alone.
   `app/assets/schema_1.sql` and the copy in the plugin's assets equal the files of the spec; a test compares them.
-- A cloud session works on its `claude/…` branch, never on `master`. No force-push, no amended pushed commits, no `Co-Authored-By`.
+- No force-push, no amended pushed commits, no `Co-Authored-By`. A cloud session never pushes `master`: see below.
 
 ## Checks
 
-From the repository root. The Dart ones need `bash spikes/toolchain.sh` once and `. var/toolchain/env.sh` in each shell.
+From the repository root. The Dart ones need `. var/toolchain/env.sh` in each shell, after `bash spikes/toolchain.sh` once; in a cloud
+session after `.claude/cloud-setup.sh --wait` instead.
 
 | What | Command |
 |---|---|
@@ -36,5 +37,18 @@ CI (`.github/workflows/ci.yml`) runs all of them, plus the recurrence cross-chec
 
 ## Gates
 
-Before work and before calling it done: `advisor()`. At the end of a milestone: one panel of reviewers on a frozen commit, one for
-each lens of [`.claude/rules/expertise-core.md`](.claude/rules/expertise-core.md) that the milestone touches. [Ruled: user 2026-12-23]
+Before work and before calling it done: one fresh reviewer, two for a risky change. At the end of a milestone: one panel of reviewers on a frozen commit, one for
+each lens of [`.claude/rules/expertise-core.md`](.claude/rules/expertise-core.md) that the milestone touches. [Ruled: user 2026-12-23, the reviewer 2026-12-26]
+
+## A cloud session
+
+- **Branch**: work on the branch the harness gave you (`claude/…` or `ccr-…`), never on `master`; the developer lands it on the PC. CI runs on it when the app,
+  the packages, the tools or the documents change.
+- **Commits** are unsigned, in the name of the developer (`git config user.name`, `user.email`), with no trailer of any kind.
+- **Flutter** is installed in the background while the environment is made (6 GB, about 8 minutes). Before the first Dart check run
+  `.claude/cloud-setup.sh --wait`: it waits for that run, or starts it again if it failed or was cut off, and ends with `ok`, or with
+  another word and the end of `var/cloud-setup.log`. After `cut off`, or when the command was stopped for its time limit, run it
+  again; after `failed` read the log, then run it once more. Never call `spikes/toolchain.sh` directly there: only the script holds the lock. The Python checks need none of this.
+- **Never hand out a package built there**: it has another signing key, so the phone takes it only after an uninstall, and that deletes the
+  user's tasks. The package for the phone is built on the PC.
+- **Not possible there**: the phone, and a proof of alarms or notifications. Write what waits for them in the plan and the handoff.

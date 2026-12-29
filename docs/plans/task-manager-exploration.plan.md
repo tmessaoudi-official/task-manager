@@ -92,7 +92,7 @@ Rollback: `git checkout 6d4f3f7 -- docs/spec tools README.md` and delete `docs/s
 
 ### Resume brief (updated 2026-12-21; read this first)
 
-State on 2026-12-21: all steps are complete (17 did what step 10 had deferred). The reviewed spec is on the branch `claude/lucid-thompson-p19frw`; `origin/master` still holds the version from before the review. Read `docs/resume/README.md` too.
+State on 2026-12-21: all steps are complete (17 did what step 10 had deferred). The reviewed spec is on the branch `claude/lucid-thompson-p19frw`; `origin/master` still holds the version from before the review. Read `docs/resume/README.md` too. (Since then that branch has landed on `master`; the state of today is in `docs/resume/handoff.md`.)
 
 Verified on 2026-12-21: `python3 tools/check-spec.py` gives `RESULT: PASS (0 findings)`, 247 requirements, 23 tables, 119 quick-add rows; per milestone P0=9 M1=115 M2=30 M3=28 M4=15 M5=20 M6=8 P2=16 P3=4 P4=2 (after plain notes moved to M1 on 2026-12-22). `sabotage.py` catches 29 of 29, and the seven cases added in step 17 are missed by the checker as it was before (e585519). `reminder_model.py` and `run_lifecycle.py` pass and their controls fail as they should.
 

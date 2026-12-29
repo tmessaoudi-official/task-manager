@@ -2,7 +2,7 @@
 
 A local-first task and note app for the phone that nags you until it's done. Phase 1 is an Android app that works fully offline: reminders that insist until you decide, an honest record of kept and broken promises, reminders tied to real-world moments, notes that turn into tasks, and rules that adapt to how you actually work. No AI service is involved and none is planned. iPhone, sync and a desktop app follow in Phase 2.
 
-**Status: specification written (2026-11-29) and reviewed (2026-12-21). Phase 0 is running: the open technical questions are answered by experiments before features are built. The app itself is a skeleton with its first rules (quick-add, reminder chain, time zones), no screens yet.**
+**Status: specification written (2026-11-29) and reviewed (2026-12-21). The Android app saves and rings since 2026-12-27: version 0.3.0 has tasks, projects, tags, notes, history and Trash. It has no backup yet, which comes next. What else is missing is in [`handoff.md`](docs/resume/handoff.md) and the plan it names.**
 
 ## Documents
 
@@ -20,7 +20,7 @@ A local-first task and note app for the phone that nags you until it's done. Pha
 
 ## Stack
 
-Flutter with an in-repository Kotlin plugin for alarms, notifications, the widget and Bluetooth cues. User data is in SQLite through drift; native code keeps its own small store. Phase 1 requests no network permission. Versions and their sources are in [`docs/spec/15-pins.md`](docs/spec/15-pins.md). Sync (self-hosted), the desktop app and calendar integration are Phase 2 and described in [`docs/spec/14-later-phases.md`](docs/spec/14-later-phases.md).
+Flutter with an in-repository Kotlin plugin for alarms, notifications, the widget and Bluetooth cues. User data is in SQLite, today through `sqlite3` directly (the spec names drift; which of the two stays is open); native code keeps its own small store. Phase 1 requests no network permission. Versions and their sources are in [`docs/spec/15-pins.md`](docs/spec/15-pins.md). Sync (self-hosted), the desktop app and calendar integration are Phase 2 and described in [`docs/spec/14-later-phases.md`](docs/spec/14-later-phases.md).
 
 ## Licence
 
